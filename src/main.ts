@@ -140,6 +140,8 @@ function passo() {
     else if (tem('grama') && !tem('plantado')) txt = 'Toque num canteiro de grama para arar';
     else if (tem('plantado')) txt = 'Agora é esperar crescer';
   }
+  const parado = !save.plots.some((p) => p.k === 'plantado');
+  if (!txt && parado && save.moedas < R.custoPlantio(save, save.semente) && R.ocupado(save) > 0) txt = 'Faltou moeda? Venda a colheita no celeiro, no botão do lado';
   if (el.textContent !== txt) el.textContent = txt;
   // a faixa da mira (cartas.ts) fica no mesmo lugar
   el.hidden = !txt || !$('mira').hidden;
@@ -204,7 +206,7 @@ function agir(i: number, acao: R.Acao): boolean {
     return false;
   }
   fazenda.sync(save, now, i);
-  if (r.moedas > 0 || (acao === 'colher' && (r.info?.pedido || r.info?.panela))) flutua(i, `+${r.moedas}`, 'ouro');
+  if (r.moedas > 0) flutua(i, `+${r.moedas}`, 'ouro');
   if (r.moedas < 0 && acao !== 'limpar') flutua(i, `${r.moedas}`, '');
   if (r.xp > 0) flutua(i, `+${r.xp} xp`, 'xp', r.moedas > 0 ? 180 : 0, r.moedas ? 30 : 0);
   esconderDica();
@@ -232,25 +234,14 @@ function colheitaEspecial(i: number, crop: R.CropId, info: R.InfoColheita) {
     track('colheita_sorte', { sorte: info.sorte, cultura: crop });
   }
   if (info.replantou) flutua(i, 'semente extra!', 'xp', 380, -80);
-  if (info.panela) {
-    const pan = save.fogao[info.panela.k];
-    if (info.panela.completo && pan) {
-      aviso(`${R.RECEITA[pan.r].nome} foi para o fogo!`, true);
-      tarefas.desenhar();
-    } else if (pan) flutua(i, `cozinha: falta ${R.faltaNaPanela(pan).join(', ')}`, 'pedido', 260, 56);
-  }
-  if (info.pedido) {
-    const ped = save.pedidos!.lista[info.pedido.k];
-    if (info.pedido.completo) {
-      setTimeout(() => som.comprar(), 200);
-      aviso(`Pedido de ${info.pedido.quem} entregue!${info.carta ? ` Veio uma carta: ${R.CARTA[info.carta].nome.toLowerCase()}.` : ''}`, true);
-      track('pedido_entregue', { itens: ped.itens.length });
-    } else {
-      const falta = ped.itens.reduce((a, [, n], j) => a + n - ped.feito[j], 0);
-      flutua(i, `pedido: falta${falta > 1 ? 'm' : ''} ${falta}`, 'pedido', 260, 56);
-    }
-  }
+  if (info.guardou) flutua(i, `+${R.quantas(crop, info.guardou)} no celeiro`, 'pedido', 260, 56);
+  if (info.vendeu && !celeiroCheioAvisado) {
+    celeiroCheioAvisado = true;
+    aviso('Celeiro cheio: o que não coube foi vendido. Venda ou amplie o celeiro.');
+  } else if (!info.vendeu) celeiroCheioAvisado = false;
+  tarefas.desenhar();
 }
+let celeiroCheioAvisado = false;
 
 // ---------- ponteiro: tocar age; arrastar repete a mesma ação nos canteiros do caminho ----------
 
@@ -351,9 +342,8 @@ function desenharDica() {
     case 'colher':
       if (p.k === 'plantado') {
         const pv = R.previaColheita(save, dicaDe, now);
-        const ped = R.pedidoPara(save, p.crop, now) >= 0;
-        const pan = !ped && R.panelaPara(save, p.crop) >= 0;
-        html = `Colher ${R.CROP[p.crop].nome.toLowerCase()} <span class="apagado">· ${ped ? 'vai para o pedido' : pan ? 'vai para a cozinha' : `+${pv.venda}`}</span>${linhaBonus(pv.bonus, 'na venda')}`;
+        const cheio = R.ocupado(save) >= R.capacidade(save);
+        html = `Colher ${R.CROP[p.crop].nome.toLowerCase()} <span class="apagado">· ${cheio ? `celeiro cheio, vende por ${pv.venda}` : 'vai para o celeiro'}</span>${linhaBonus(pv.bonus, 'na hora')}`;
       }
       break;
     case 'tratar':
@@ -589,9 +579,6 @@ function contar(ns: R.Novidade[]) {
         txt.push('Um viajante parou na porteira com uma carta.');
         bom = true;
         break;
-      case 'pedido-perdido':
-        txt.push(`O prazo de ${n.quem} venceu. O que você entregou foi vendido: +${n.moedas}.`);
-        break;
       case 'estacao':
         txt.push(`Começou o ${n.nome.toLowerCase()}! Meta nova no caderno.`);
         bom = true;
@@ -732,6 +719,9 @@ Object.assign(window, {
     },
     posCanteiro,
     tela: (i: number) => fazenda.naTela(i, 0.15),
+    get galinhas() {
+      return (fazenda as unknown as { galinhas: { noite: string; dorme: number; alt: number; o: { position: { x: number; z: number } } }[] }).galinhas.map((g) => `${g.noite} ${g.dorme.toFixed(2)} ${g.alt.toFixed(2)} ${g.o.position.x.toFixed(1)},${g.o.position.z.toFixed(1)}`);
+    },
     hora(h: number | null) {
       fazenda.ceu.fixa = h;
     },

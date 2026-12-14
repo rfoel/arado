@@ -17,7 +17,10 @@ test('ciclo completo: arar, plantar, esperar, colher', () => {
   assert.equal(R.acaoPara(s, i, t0 + 15_000), 'colher');
   const r = R.colher(s, i, t0 + 15_000, () => 0.99);
   assert.ok(r.ok);
-  // colhida na hora: fresquinha, +10%
+  // colhida na hora: a alface vai para o celeiro e o bônus de fresquinha (+10%) vira moeda
+  assert.equal(s.moedas, R.MOEDAS_INICIAIS - 10 + Math.round(16 * 1.1) - 16);
+  assert.equal(R.temNo(s, 'alface'), 1);
+  assert.ok(R.venderItem(s, 'alface').ok);
   assert.equal(s.moedas, R.MOEDAS_INICIAIS - 10 + Math.round(16 * 1.1));
   assert.equal(s.plots[i].k, 'grama');
   assert.equal(s.xp, 2);
@@ -118,10 +121,10 @@ test('cartas da mão', () => {
   assert.ok(R.plantar(s, j, 'alface', 0).ok);
   assert.equal(s.moedas, antes);
   assert.equal(s.efeitos.gratis, 4);
-  // colheita com uma alface do lado (+10% e +1 xp): 16 * 1,1 = 18, * 1,5 = 27 moedas; xp (1 + 1) * 2
+  // colheita com uma alface do lado (+10% e +1 xp): 16 * 1,1 = 18, * 1,5 = 27; 16 ficam no celeiro, 11 na hora; xp (1 + 1) * 2
   const r = R.colher(s, i, 10 * MIN, () => 0.99);
   assert.ok(r.ok);
-  assert.equal(r.moedas, 27);
+  assert.equal(r.moedas, 27 - 16);
   assert.equal(r.xp, 4);
 
   // adubo precisa de um canteiro plantado e não pronto
@@ -226,58 +229,88 @@ test('sorte na colheita: gigante, dourada e semente extra', () => {
   const s = sitio();
   planta(s, 0, 'milho', VERAO);
   const pronto = VERAO + 6 * 60_000;
-  const base = R.previaColheita(s, 0, pronto).venda;
+  const base = R.previaColheita(s, 0, pronto).venda - R.CROP.milho.venda;
   const seq = [0.03, 0.01]; // gigante; semente extra
   const r = R.colher(s, 0, pronto, () => seq.shift()!);
   assert.ok(r.ok && r.info);
   assert.equal(r.info.sorte, 'gigante');
   assert.equal(r.moedas, base * 3);
+  assert.equal(r.info.guardou, 3);
+  assert.equal(R.temNo(s, 'milho'), 3);
   assert.equal(r.info.replantou, true);
   assert.equal(s.plots[0].k, 'plantado');
   assert.deepEqual(s.col.milho, [1, 1, 0]);
   const r2 = R.colher(s, 0, pronto + 6 * 60_000, () => 0.001);
   assert.ok(r2.ok && r2.info?.sorte === 'dourada');
   assert.deepEqual(s.col.milho, [2, 1, 1]);
+  assert.equal(R.temNo(s, 'milho'), 8);
 });
 
-test('pedidos: aceitar, entregar colhendo e receber o prêmio', () => {
+test('celeiro: guarda até a capacidade, vende o resto, amplia', () => {
+  const s = sitio();
+  s.estoque = { ovo: R.CELEIRO_BASE - 1 };
+  planta(s, 0, 'milho', VERAO);
+  const r = R.colher(s, 0, VERAO + 6 * 60_000, () => 0.03); // gigante: 3, só cabe 1
+  assert.ok(r.ok && r.info);
+  assert.equal(r.info.guardou, 1);
+  assert.equal(r.info.vendeu, 2);
+  assert.equal(R.ocupado(s), R.capacidade(s));
+  s.moedas = 10_000;
+  assert.ok(R.ampliarCeleiro(s).ok);
+  assert.equal(R.capacidade(s), R.CELEIRO_BASE + R.CELEIRO_MAIS);
+  assert.equal(s.moedas, 10_000 - R.PRECO_CELEIRO[0]);
+  const m = s.moedas;
+  assert.ok(R.venderTudo(s).ok);
+  assert.equal(s.moedas, m + (R.CELEIRO_BASE - 1) * R.ITEM.ovo.venda + R.CROP.milho.venda);
+  assert.equal(R.ocupado(s), 0);
+  assert.equal(R.venderTudo(s).ok, false);
+});
+
+test('pedidos: entregar com o que está no celeiro e receber o prêmio', () => {
   const s = sitio();
   const q = R.quadroDeAgora(s, VERAO);
   assert.equal(q.lista.length, 3);
   assert.deepEqual(R.gerarPedido(1, 2, 0, 5), R.gerarPedido(1, 2, 0, 5));
-  q.lista[0] = { quem: 0, itens: [['alface', 2]], feito: [0], moedas: 50, xp: 3, carta: 'temporal', prazo: HORA, aceito: 0, fim: 0 };
-  // sem aceitar, a colheita é vendida
-  planta(s, 0, 'alface', VERAO);
-  const r0 = R.colher(s, 0, VERAO + 31_000, SEM_SORTE);
-  assert.ok(r0.ok && !r0.info?.pedido);
-  assert.ok(R.aceitarPedido(s, 0, VERAO).ok);
-  planta(s, 0, 'alface', VERAO);
-  planta(s, 10, 'alface', VERAO);
-  const moedas = s.moedas;
+  q.lista[0] = { quem: 0, itens: [['alface', 2]], moedas: 50, xp: 3, carta: 'temporal', criado: VERAO, prazo: HORA, fim: 0 };
   s.mao = [];
-  const r1 = R.colher(s, 0, VERAO + 31_000, SEM_SORTE);
-  assert.ok(r1.ok && r1.info?.pedido && !r1.info.pedido.completo);
-  const r2 = R.colher(s, 10, VERAO + 31_000, SEM_SORTE);
-  assert.ok(r2.ok && r2.info?.pedido?.completo);
-  assert.equal(r2.info!.carta, 'temporal');
+  s.estoque = { alface: 1 };
+  assert.equal(R.podeEntregar(s, q.lista[0]), false);
+  assert.equal(R.entregarPedido(s, 0, VERAO).ok, false);
+  s.estoque.alface = 3;
+  const m = s.moedas;
+  const r = R.entregarPedido(s, 0, VERAO + 1000);
+  assert.ok(r.ok);
+  assert.equal(r.carta, 'temporal');
   assert.deepEqual(s.mao, ['temporal']);
+  assert.equal(s.moedas - m, 32 + 50);
+  assert.equal(R.temNo(s, 'alface'), 1);
   assert.equal(s.pedidos!.lista[0].fim, 1);
-  // ganhou o bônus de fresquinha das duas e o prêmio (valor das alfaces + 50)
-  assert.equal(s.moedas - moedas, 2 + 2 + (32 + 50));
+  assert.equal(R.entregarPedido(s, 0, VERAO + 1000).ok, false);
 });
 
-test('pedido vencido devolve o valor do que foi entregue', () => {
+test('pedido vencido não se entrega e dá lugar a um novo', () => {
   const s = sitio();
   const q = R.quadroDeAgora(s, VERAO);
-  q.lista[1] = { quem: 1, itens: [['cenoura', 3]], feito: [2], moedas: 40, xp: 2, carta: null, prazo: HORA, aceito: VERAO, fim: 0 };
-  const m = s.moedas;
-  const { novidades } = R.atualizar(s, VERAO + HORA + 1);
-  assert.ok(novidades.some((n) => n.tipo === 'pedido-perdido' && n.moedas === 60));
-  assert.equal(s.moedas, m + 60);
-  assert.equal(s.pedidos!.lista[1].fim, 2);
-  // na rodada seguinte o quadro troca o perdido por um novo
-  R.atualizar(s, VERAO + R.RODADA * 2);
+  q.lista[1] = { quem: 1, itens: [['cenoura', 3]], moedas: 40, xp: 2, carta: null, criado: VERAO, prazo: HORA, fim: 0 };
+  s.estoque = { cenoura: 3 };
+  assert.equal(R.prazoRestante(q.lista[1], VERAO + HORA + 1) < 0, true);
+  R.atualizar(s, VERAO + HORA + 1);
+  assert.equal(s.pedidos!.lista[1].criado, VERAO + HORA + 1);
   assert.equal(s.pedidos!.lista[1].fim, 0);
+});
+
+test('save de antes do estoque: pedido aceito e panela juntando devolvem para o celeiro', () => {
+  const velho = JSON.parse(JSON.stringify(R.novoSitio(VERAO)));
+  velho.estoque = { ovo: 2, laranja: 1 };
+  delete velho.celeiro;
+  velho.pedidos = { rodada: R.rodadaDe(VERAO), lista: [{ quem: 0, itens: [['cenoura', 3]], feito: [2], moedas: 40, xp: 2, carta: null, prazo: HORA, aceito: VERAO, fim: 0 }] };
+  velho.fogao = [{ r: 'bolo', feito: [1], ini: 0 }, { r: 'suco', feito: [], ini: VERAO }];
+  const s = R.validar(velho)!;
+  assert.ok(s);
+  assert.equal(s.pedidos, null);
+  assert.deepEqual(s.estoque, { ovo: 4, laranja: 1, cenoura: 3 });
+  assert.equal(s.celeiro, 0);
+  assert.deepEqual(s.fogao, [null, { r: 'suco', ini: VERAO }]);
 });
 
 test('praga: para de crescer, tratar devolve o crescimento, milho protege, espalha', () => {
@@ -395,22 +428,65 @@ test('nomes no plural e pedidos de gente diferente', () => {
   }
 });
 
-test('ninho: ovos a cada OVO_TEMPO, até encher; recolher guarda no celeiro', () => {
+test('ninho: ovos enquanto as galinhas estão acordadas, até encher; recolher guarda no celeiro', () => {
   const s = sitio();
   s.colheitas = 10;
-  s.ninho = VERAO;
-  assert.equal(R.ovosNoNinho(s, VERAO + R.OVO_TEMPO * 2.5), 2);
-  assert.ok(R.recolherOvos(s, VERAO + R.OVO_TEMPO * 2.5).ok);
-  assert.equal(s.estoque.ovo, 2);
+  // começo de uma manhã do jogo (hora ACORDA)
+  const dia = Math.ceil(VERAO / R.DIA_DO_JOGO) * R.DIA_DO_JOGO;
+  const manha = dia + (R.ACORDA - 0.3 + 1) * R.DIA_DO_JOGO;
+  assert.ok(!R.dormindo(manha + 1000));
+  assert.ok(R.dormindo(manha - 1000));
+  const um = R.OVO_GALINHA / R.GALINHAS_INICIAIS; // um ovo das 4 juntas
+  s.ninho = manha;
+  s.ovosP = 0;
+  assert.equal(R.ovosNoNinho(s, manha + um * 2.5), 2);
+  assert.ok(R.recolherOvos(s, manha + um * 2.5).ok);
+  assert.equal(R.temNo(s, 'ovo'), 2);
   // o meio ovo que estava vindo continua vindo
-  assert.equal(R.ovosNoNinho(s, VERAO + R.OVO_TEMPO * 3), 1);
-  assert.equal(R.ovosNoNinho(s, VERAO + R.OVO_TEMPO * 100), R.NINHO_MAX);
-  assert.ok(R.recolherOvos(s, VERAO + R.OVO_TEMPO * 100).ok);
-  assert.equal(R.ovosNoNinho(s, VERAO + R.OVO_TEMPO * 100), 0);
-  assert.equal(R.recolherOvos(s, VERAO + R.OVO_TEMPO * 100).ok, false);
+  assert.equal(R.ovosNoNinho(s, manha + um * 3), 1);
+  // de noite ninguém bota: do pôr ao nascer, nada muda
+  const noite = manha + (R.DORME - R.ACORDA) * R.DIA_DO_JOGO;
+  assert.ok(R.dormindo(noite + 1000));
+  assert.equal(R.acordadas(noite, noite + (1 - R.DORME + R.ACORDA) * R.DIA_DO_JOGO), 0);
+  assert.equal(R.ovosNoNinho(s, manha + R.DIA_DO_JOGO * 5), R.ninhoMax(s));
+  assert.ok(R.recolherOvos(s, manha + R.DIA_DO_JOGO * 5).ok);
+  assert.equal(R.ovosNoNinho(s, manha + R.DIA_DO_JOGO * 5), 0);
+  assert.equal(R.recolherOvos(s, manha + R.DIA_DO_JOGO * 5).ok, false);
   // sitio novo: o ninho só abre depois das primeiras colheitas
   const novo = R.novoSitio(0);
-  assert.equal(R.ovosNoNinho(novo, R.OVO_TEMPO * 10), 0);
+  assert.equal(R.ovosNoNinho(novo, R.DIA_DO_JOGO * 10), 0);
+});
+
+test('galinheiro: mais galinhas, mais ovos e ninho maior', () => {
+  const s = sitio();
+  s.colheitas = 10;
+  s.moedas = 5000;
+  const dia = Math.ceil(VERAO / R.DIA_DO_JOGO) * R.DIA_DO_JOGO;
+  const manha = dia + (R.ACORDA - 0.3 + 1) * R.DIA_DO_JOGO;
+  s.ninho = manha;
+  assert.equal(R.comprarGalinha(s, manha).ok, false); // sem galinheiro
+  s.xp = 0;
+  assert.equal(R.construirGalinheiro(s).ok, false); // nível baixo
+  s.xp = 5000;
+  assert.ok(R.construirGalinheiro(s).ok);
+  assert.equal(s.moedas, 5000 - R.PRECO_GALINHEIRO);
+  // 4 galinhas por um tempo, depois 8: o que já estava vindo não se perde
+  const t = R.OVO_GALINHA / 4; // 1 ovo com 4
+  for (let k = 0; k < 4; k++) assert.ok(R.comprarGalinha(s, manha + t).ok);
+  assert.equal(s.galinhas, 8);
+  assert.equal(R.ovosNoNinho(s, manha + t), 1);
+  assert.equal(R.ovosNoNinho(s, manha + t * 2), 3);
+  assert.equal(R.ninhoMax(s), 12);
+  while (s.galinhas < R.GALINHAS_MAX) assert.ok(R.comprarGalinha(s, manha).ok);
+  assert.equal(R.comprarGalinha(s, manha).ok, false);
+  // save antigo ganha as 4 galinhas
+  const velho = JSON.parse(JSON.stringify(R.novoSitio(0)));
+  delete velho.galinhas;
+  delete velho.galinheiro;
+  delete velho.ovosP;
+  const v = R.validar(velho)!;
+  assert.equal(v.galinhas, 4);
+  assert.equal(v.galinheiro, 0);
 });
 
 test('laranjeiras dão fruta de tempos em tempos', () => {
@@ -421,26 +497,23 @@ test('laranjeiras dão fruta de tempos em tempos', () => {
   assert.equal(R.colherArvore(s, 0, VERAO + 1000).ok, false);
   assert.ok(R.colherArvore(s, 0, VERAO + R.FRUTA_TEMPO).ok);
   assert.ok(R.venderItem(s, 'laranja').ok);
-  assert.equal(s.estoque.laranja, 0);
+  assert.equal(R.temNo(s, 'laranja'), 0);
 });
 
-test('cozinha: junta as colheitas, cozinha e serve', () => {
+test('cozinha: só começa com tudo no celeiro, cozinha e serve', () => {
   const s = sitio();
-  s.estoque = { ovo: 2, laranja: 0 };
+  s.estoque = { ovo: 2 };
   assert.equal(R.cozinhar(s, 0, 'mexidos', VERAO).ok, false); // falta ovo
+  assert.deepEqual(R.faltaPara(s, R.RECEITA.bolo), ['3 cenouras']);
+  assert.equal(R.cozinhar(s, 0, 'bolo', VERAO).ok, false);
+  s.estoque.cenoura = 4;
   assert.ok(R.cozinhar(s, 0, 'bolo', VERAO).ok);
-  assert.equal(s.estoque.ovo, 0);
-  assert.equal(R.estadoPanela(s.fogao[0]!, VERAO), 'juntando');
-  assert.deepEqual(R.faltaNaPanela(s.fogao[0]!), ['3 cenouras']);
-  for (const i of [0, 2, 4]) planta(s, i, 'cenoura', VERAO);
-  let r: R.Resultado | null = null;
-  for (const i of [0, 2, 4]) r = R.colher(s, i, VERAO + 60_000, SEM_SORTE);
-  assert.ok(r?.ok && r.info?.panela?.completo);
+  assert.deepEqual(s.estoque, { cenoura: 1 });
   const p = s.fogao[0]!;
-  assert.equal(R.estadoPanela(p, VERAO + 60_000), 'cozinhando');
-  assert.equal(R.servir(s, 0, VERAO + 61_000).ok, false);
+  assert.equal(R.estadoPanela(p, VERAO + 1000), 'cozinhando');
+  assert.equal(R.servir(s, 0, VERAO + 1000).ok, false);
   const m = s.moedas;
-  assert.ok(R.servir(s, 0, VERAO + 60_000 + R.RECEITA.bolo.tempo * 1000).ok);
+  assert.ok(R.servir(s, 0, VERAO + R.RECEITA.bolo.tempo * 1000).ok);
   assert.equal(s.moedas, m + R.RECEITA.bolo.venda);
   assert.equal(s.fogao[0], null);
   // começa com um fogão; o segundo se compra
@@ -459,10 +532,4 @@ test('cozinha: junta as colheitas, cozinha e serve', () => {
   assert.equal(R.validar(velho)!.fogao.length, 2);
   delete velho.fogao;
   assert.equal(R.validar(velho)!.fogao.length, 1);
-  // desistir devolve ovos e vende o que juntou
-  s.estoque.ovo = 2;
-  R.cozinhar(s, 1, 'bolo', VERAO);
-  s.fogao[1]!.feito = [1];
-  assert.ok(R.desistirPanela(s, 1).ok);
-  assert.equal(s.estoque.ovo, 2);
 });

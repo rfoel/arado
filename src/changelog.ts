@@ -22,6 +22,20 @@ export const NEXT = 'next';
 /** Todas as entradas, a mais nova primeiro (incluindo a NEXT, para os scripts). */
 export const ENTRIES: Release[] = [
   {
+    version: NEXT,
+    date: '',
+    title: 'Celeiro com estoque e galinheiro',
+    changes: [
+      'Galinheiro (a partir do nível 3, no celeiro): com ele dá para ter até 10 galinhas. Cada galinha bota no seu ritmo, então mais galinhas dão mais ovos, e o ninho cresce junto.',
+      'As galinhas dormem à noite: quando escurece, param de botar e vão dormir. Com galinheiro, sobem a rampa e entram; sem ele, se aninham juntinhas perto do feno. De manhã saem de novo.',
+      'A colheita agora vai para o celeiro em vez de virar moeda na hora. Venda quando quiser, uma coisa por vez ou tudo de uma vez, no botão do celeiro aqui do lado. Os bônus (vizinhança, fresquinha, estação, Dia de feira) continuam pagando na hora.',
+      'O celeiro começa com 40 lugares e dá para ampliar. Cheio, o que não couber é vendido.',
+      'Pedidos sem "aceitar": junte no celeiro o que pedem e toque em Entregar. Cada pedido vale por um prazo desde que aparece.',
+      'A cozinha usa o que está no celeiro: com todos os ingredientes guardados, o prato vai direto para o fogo. O que estava juntando numa panela ou num pedido aceito voltou para o celeiro.',
+      'Com o zoom bem longe, as nuvens não tapam mais a roça: a que fica no caminho da vista se encolhe e volta quando você gira a câmera.',
+    ],
+  },
+  {
     version: '0.10.0',
     date: '2026-12-14',
     title: 'Fogão novo à venda',

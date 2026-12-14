@@ -129,8 +129,8 @@
       <button id="btn-pedidos" class="icone" aria-label="Pedidos">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h14v16.5H5z" fill="#dcb078" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /><path d="M7.5 7.5h9v11h-9z" fill="#fffaf0" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" transform="rotate(-3 12 13)" /><path d="M9.5 11h5M9.5 13.8h5M9.5 16.4h3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /><circle cx="12" cy="7.3" r="1.4" fill="#cb4a31" stroke="currentColor" stroke-width="1.4" /></svg>
       </button>
-      <button id="btn-cozinha" class="icone" aria-label="Cozinha" hidden>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5c0-1 .8-1.5 1.5-2.5M12 5c0-1 .8-1.5 1.5-2.5M16 5.5c0-1 .8-1.5 1.5-2.5" fill="none" stroke="#857058" stroke-width="1.6" stroke-linecap="round" /><path d="M4 10h16v6.5a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z" fill="#cb4a31" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /><path d="M3 10h18M1.5 12h2.5M20 12h2.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+      <button id="btn-cozinha" class="icone" aria-label="Celeiro">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 10.5 12 3.5l8.5 7v10h-17z" fill="#cb4a31" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /><path d="M8.5 20.5v-7h7v7z" fill="#fbf1d8" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" /><path d="m8.5 13.5 7 7M15.5 13.5l-7 7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /><path d="M10.5 8.5h3v2.5h-3z" fill="#fbf1d8" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" /></svg>
       </button>
       <button id="btn-caderno" class="icone" aria-label="Caderno do sítio">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3.5h12.5a1.5 1.5 0 0 1 1.5 1.5v15a1.5 1.5 0 0 1-1.5 1.5H5z" fill="#3f8f3a" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /><path d="M8 3.5v18" stroke="currentColor" stroke-width="2" /><path d="M11 8h5v3.5h-5z" fill="#fbf1d8" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" /><path d="M3.5 7h3M3.5 12h3M3.5 17h3" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
@@ -215,7 +215,7 @@
     <div id="pedidos" class="overlay" hidden>
       <div class="cartao largo">
         <h2>Pedidos</h2>
-        <p class="sub">Aceite um pedido e as colheitas certas vão direto para ele. Fechou, paga bem mais.</p>
+        <p class="sub">Junte no celeiro o que pedem e entregue de uma vez: paga bem mais do que vender.</p>
         <div id="pedidos-lista" class="pedidos-lista"></div>
         <p id="pedidos-rodada" class="sub"></p>
         <button class="botao" data-fechar>Voltar para a roça</button>
@@ -224,9 +224,14 @@
 
     <div id="cozinha" class="overlay" hidden>
       <div class="cartao largo">
-        <h2>Cozinha</h2>
-        <p class="sub">Ovos e laranjas do celeiro, mais as próximas colheitas, viram pratos que valem bem mais.</p>
+        <h2>Celeiro</h2>
+        <p class="sub">O que você colhe fica guardado aqui. Venda quando quiser, entregue nos pedidos ou cozinhe.</p>
+        <div id="lugares" class="lugares"></div>
         <div id="estoque" class="estoque"></div>
+        <div id="celeiro-acoes" class="celeiro-acoes"></div>
+        <div id="galinheiro" class="galinheiro"></div>
+        <h3 class="titulo-cozinha">Cozinha</h3>
+        <p id="cozinha-sub" class="sub">Pratos valem bem mais do que os ingredientes.</p>
         <div id="fogoes" class="fogoes"></div>
         <div id="receitas" class="receitas" hidden></div>
         <button class="botao" data-fechar>Voltar para a roça</button>

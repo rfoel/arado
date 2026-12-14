@@ -89,45 +89,42 @@ export class Painel {
     box.innerHTML = '';
     q.lista.forEach((p, k) => {
       const el = document.createElement('article');
-      el.className = `pedido${p.aceito && !p.fim ? ' aceito' : ''}${p.fim ? ' fechado' : ''}`;
+      const aberto = R.pedidoAberto(p, now);
+      const pode = aberto && R.podeEntregar(s, p);
+      el.className = `pedido${pode ? ' aceito' : ''}${p.fim || !aberto ? ' fechado' : ''}`;
       const itens = p.itens
-        .map(([id, n], j) => {
+        .map(([id, n]) => {
           const c = R.CROP[id];
-          const feito = p.feito[j] >= n;
-          return `<li class="${feito ? 'ok' : ''}"><img src="${this.jogo.icones[id]}" alt=""><span><b>${p.aceito ? `${p.feito[j]}/${n}` : n}</b> ${n === 1 ? c.um : c.varios}</span></li>`;
+          const tem = Math.min(n, R.temNo(s, id));
+          return `<li class="${p.fim || tem >= n ? 'ok' : ''}"><img src="${this.jogo.icones[id]}" alt=""><span><b>${p.fim ? n : `${tem}/${n}`}</b> ${n === 1 ? c.um : c.varios}</span></li>`;
         })
         .join('');
       const carta = p.carta ? `<span class="premio-carta" title="${R.CARTA[p.carta].nome}">+ ${ICONE[p.carta]}</span>` : '';
       let rodape = '';
-      if (p.fim === 1) rodape = '<p class="carimbo">Entregue</p>';
-      else if (p.fim === 2) rodape = '<p class="carimbo perdido">Venceu o prazo</p>';
-      else if (p.aceito) rodape = `<p class="prazo">Faltam ${R.fmtTempo(Math.ceil(R.prazoRestante(p, now) / 1000))}</p><button class="link" data-k="${k}" data-acao="desistir">Desistir</button>`;
-      else rodape = `<p class="prazo">Prazo de ${R.fmtTempo(p.prazo / 1000)} depois de aceitar</p><button class="botao pequeno" data-k="${k}" data-acao="aceitar">Aceitar</button>`;
+      if (p.fim) rodape = '<p class="carimbo">Entregue</p>';
+      else if (!aberto) rodape = '<p class="carimbo perdido">Venceu o prazo</p>';
+      else
+        rodape = `<p class="prazo">Vale por mais ${R.fmtTempo(Math.ceil(R.prazoRestante(p, now) / 1000))}</p>
+          <button class="botao pequeno" data-k="${k}" ${pode ? '' : 'disabled'}>Entregar</button>`;
       el.innerHTML = `<h3>${R.QUEM[p.quem].replace(/^./, (x) => x.toUpperCase())}</h3><ul>${itens}</ul>
         <p class="paga">${MOEDA}<b>${R.recompensa(s, p)}</b><span>+${p.xp} xp</span>${carta}</p>${rodape}`;
       box.appendChild(el);
     });
-    for (const b of box.querySelectorAll<HTMLButtonElement>('button[data-acao]')) {
+    for (const b of box.querySelectorAll<HTMLButtonElement>('button[data-k]')) {
       b.onclick = () => {
         const k = Number(b.dataset.k);
-        if (b.dataset.acao === 'aceitar') {
-          if (this.falhou(R.aceitarPedido(s, k, Date.now()))) return;
-          som.carta();
-          track('pedido_aceito', { itens: s.pedidos!.lista[k].itens.length });
-          this.jogo.aviso('Pedido aceito: as próximas colheitas certas vão para ele.', true);
-        } else {
-          const r = R.desistirPedido(s, k, Date.now());
-          if (this.falhou(r)) return;
-          som.clique();
-          track('pedido_desistiu');
-          if (r.moedas) this.jogo.aviso(`O que já tinha sido entregue foi vendido: +${r.moedas}.`);
-        }
+        const r = R.entregarPedido(s, k, Date.now());
+        if (this.falhou(r)) return;
+        som.colher();
+        track('pedido_entregue', { itens: s.pedidos!.lista[k].itens.length, carta: r.carta ?? '' });
+        const carta = r.carta ? ` e a carta ${R.CARTA[r.carta].nome}` : '';
+        this.jogo.aviso(`Pedido entregue: +${r.moedas} moedas, +${r.xp} xp${carta}.`, true);
         this.jogo.mudou();
         this.desenharPedidos();
       };
     }
     const prox = (q.rodada + 1) * R.RODADA - now;
-    $('pedidos-rodada').textContent = `Os pedidos que ninguém aceitou trocam em ${R.fmtTempo(Math.ceil(prox / 1000))}.`;
+    $('pedidos-rodada').textContent = `As colheitas saem do celeiro. Pedidos novos em ${R.fmtTempo(Math.ceil(prox / 1000))}.`;
   }
 
   // ---------- caderno ----------
@@ -295,7 +292,7 @@ export class Painel {
 
     // bolinhas: pedido fechável ou quadro novo; escolha pendente no caderno
     const q = s.pedidos;
-    const novo = !!q && q.lista.some((p) => !p.aceito && !p.fim) && !q.lista.some((p) => p.aceito && !p.fim);
+    const novo = !!q && q.lista.some((p) => R.pedidoAberto(p, now) && R.podeEntregar(s, p));
     $('btn-pedidos').classList.toggle('novidade', novo);
     $('btn-caderno').classList.toggle('novidade', !!s.escolha);
     // janelas abertas acompanham o relógio

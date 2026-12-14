@@ -25,8 +25,13 @@ cores da paleta `COR` em `src/models.ts`, risquinhos com `risco()`.
   almanaque (`col`, `vistos`). Interface disso em `src/painel.ts`. Notificação push ainda não existe.
 - Ritmo rápido (pedido do Rafael em 2026-12-14: "sempre ter coisa acontecendo", joga, sai e volta): culturas de 15 s a
   2 h, eventos por hora, e tarefas fora da horta, cada uma com seu relógio: ninho (`ninho`, ovos), laranjeiras
-  (`arvores`) e cozinha com 2 fogões (`fogao`, `RECEITAS`; a panela junta colheitas como um pedido), estoque em
-  `estoque`. Na tela: `src/tarefas.ts` (bolinhas que seguem a câmera em cima do ninho, das laranjeiras e do celeiro;
+  (`arvores`) e cozinha (`fogao`, `RECEITAS`; só começa com os ingredientes no celeiro).
+  Estoque (2026-12-14, pedido do Rafael: "ao invés de vender direto"): a colheita vai para `estoque` (colheitas, ovos,
+  laranjas; `guardar`, capacidade `capacidade`/`s.celeiro`, cheio vende o resto), o bônus paga na hora; pedidos se
+  entregam do estoque (`entregarPedido`). Janela do celeiro em `src/tarefas.ts` (`#cozinha`).
+  Galinheiro (2026-12-14): `galinheiro`, `galinhas` (4 a 10), ovos contados só com as galinhas acordadas
+  (`acordadas`, `dormindo`: dormem de `DORME` a `ACORDA` no dia do jogo); `ovosP` guarda o que já estava no ninho. Na cena,
+  `GALINHEIRO` no `scene.ts` e o modelo `galinheiro()` (porta e rampa em `GALINHEIRO_PORTA`/`GALINHEIRO_RAMPA`). Na tela: `src/tarefas.ts` (bolinhas que seguem a câmera em cima do ninho, das laranjeiras e do celeiro;
   posições em `NINHO`, `LARANJEIRAS`, `CELEIRO` no `scene.ts`).
 - Sol: dia do jogo de 12 min (`horaDoJogo`), só enfeite; céu, luz e chuva em `src/ceu.ts`, interface das cartas em
   `src/cartas.ts`.
@@ -55,7 +60,7 @@ cores da paleta `COR` em `src/models.ts`, risquinhos com `risco()`.
   (`.github/workflows/release.yml`, OIDC: papel `DeployRole` do `sst.config.ts`, em `AWS_DEPLOY_ROLE`, variável do
   repositório; o papel só aceita o environment `production`). Push na `main` é deploy: só com o OK do Rafael.
 - Depurar no console: `arado.save`, `arado.adiantar(segundos)`, `arado.hora(0 a 1)` (fixa a hora do céu; `null` volta),
-  `arado.olhar([x, y, z], [x, z])` (põe a câmera).
+  `arado.olhar([x, y, z], [x, z])` (põe a câmera), `arado.galinhas` (o que cada galinha está fazendo).
 - SEO no `<head>` do `index.html` (canonical, Open Graph, JSON-LD), `public/robots.txt`, `public/sitemap.xml` e
   `public/og.jpg` (1200x630, captura do jogo com a marca; refazer quando o visual mudar). Slogan: "Plante hoje, colha
   amanhã." (escolhido pelo Rafael; ele não quer "fazendinha 3D grátis no navegador": genérico).

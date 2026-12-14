@@ -1083,6 +1083,49 @@ function ninhoNovo(ovos: number): THREE.Object3D {
   return bake(g, CONTORNO);
 }
 
+/** Galinheiro de madeira sobre pés, de frente para +z: portinha no alto e rampa até o chão (a base em GALINHEIRO_RAMPA). */
+export const GALINHEIRO_PISO = 0.5;
+export const GALINHEIRO_PORTA: V3 = [0, GALINHEIRO_PISO, 0.62];
+export const GALINHEIRO_RAMPA: V3 = [0, 0, 1.5];
+export function galinheiro(): THREE.Object3D {
+  return proto('galinheiro', 1, () => {
+    const g = new THREE.Group();
+    const y0 = GALINHEIRO_PISO;
+    const fundo = 1.2;
+    // pés
+    for (const x of [-0.68, 0.68]) for (const z of [-0.5, 0.5]) p(g, GEO.box, COR.madeiraEscura, [x, y0 / 2, z], [0.12, y0, 0.12]);
+    // casinha: frente com empena
+    const sh = new THREE.Shape();
+    for (const [x, y] of [[-0.8, 0], [0.8, 0], [0.8, 0.95], [0, 1.45], [-0.8, 0.95]]) (x === -0.8 && y === 0 ? sh.moveTo(x, y) : sh.lineTo(x, y));
+    sh.closePath();
+    const corpo = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: fundo, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.02, bevelSegments: 2 }), col(COR.madeiraClara));
+    corpo.position.set(0, y0, -fundo / 2);
+    g.add(corpo);
+    for (const x of [-0.5, -0.2, 0.2, 0.5]) risco(g, COR.madeiraEscura, [x, y0 + 0.55, fundo / 2 + 0.035], [0.018, 0.95, 0.012]);
+    for (const x of [-0.81, 0.81]) p(g, GEO.box, COR.branco, [x, y0 + 0.48, fundo / 2], [0.09, 0.98, 0.09]);
+    // telhado vermelho
+    aguas(g, 0.8, y0 + 0.95, 0, y0 + 1.45, 0.2, fundo + 0.3, COR.vermelho, COR.vermelhoEscuro, 1);
+    // portinha escura e janelinha redonda
+    p(g, GEO.box, 0x4a3a30, [0, y0 + 0.24, fundo / 2 + 0.03], [0.4, 0.46, 0.04]);
+    p(g, GEO.box, COR.branco, [0, y0 + 0.5, fundo / 2 + 0.04], [0.5, 0.07, 0.05]);
+    p(g, GEO.cyl16, COR.branco, [0, y0 + 1.08, fundo / 2 + 0.02], [0.17, 0.05, 0.17], [Math.PI / 2, 0, 0]);
+    p(g, GEO.cyl16, 0x4a3a30, [0, y0 + 1.08, fundo / 2 + 0.04], [0.11, 0.05, 0.11], [Math.PI / 2, 0, 0]);
+    // rampa com travessinhas
+    const [, , rz] = GALINHEIRO_RAMPA;
+    const dz = rz - GALINHEIRO_PORTA[2];
+    const len = Math.hypot(dz, y0);
+    const ang = Math.atan2(y0, dz);
+    p(g, GEO.box, COR.madeira, [0, y0 / 2, GALINHEIRO_PORTA[2] + dz / 2], [0.36, 0.05, len], [ang, 0, 0]);
+    for (let k = 1; k < 5; k++) {
+      const f = k / 5;
+      p(g, GEO.box, COR.madeiraEscura, [0, y0 * (1 - f) + 0.04, GALINHEIRO_PORTA[2] + dz * f], [0.36, 0.035, 0.04], [ang, 0, 0]);
+    }
+    // palha saindo pela porta
+    for (let j = 0; j < 4; j++) risco(g, COR.palhaEscura, [-0.12 + j * 0.08, y0 + 0.03, fundo / 2 + 0.06], [0.02, 0.015, 0.14], [0, j - 1.5, 0]);
+    return bake(g, CONTORNO);
+  });
+}
+
 /** Laranjeira do sítio: copa redonda; com `frutas`, carregada de laranjas. */
 export function laranjeira(frutas: boolean): THREE.Object3D {
   return proto(frutas ? 'laranjeira-cheia' : 'laranjeira', 1, () => {

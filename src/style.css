@@ -497,7 +497,7 @@ button.carta:not(:disabled):hover { transform: translateY(-5px) rotate(-1deg); }
 .pedido li { display: flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 500; }
 .pedido li img { width: 30px; height: 30px; }
 .pedido li b { font-family: var(--titulo); font-weight: 900; font-size: 17px; }
-.pedido li.ok { text-decoration: line-through; text-decoration-thickness: 2px; color: var(--folha-escura); }
+.pedido li.ok { color: var(--folha-escura); }
 .pedido .paga { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; margin: 0 0 4px; font-size: 13px; color: var(--apagado); }
 .pedido .paga .moeda { width: 18px; height: 18px; }
 .pedido .paga b { font-family: var(--titulo); font-weight: 900; font-size: 21px; color: var(--tinta); margin-right: 4px; }
@@ -544,12 +544,25 @@ button.carta:not(:disabled):hover { transform: translateY(-5px) rotate(-1deg); }
 @keyframes balanca { 50% { translate: 0 -5px; } }
 
 /* ---------- cozinha ---------- */
-.estoque { display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; margin: 0 0 12px; }
-.estoque .item { display: flex; align-items: center; gap: 4px; font-size: 14px; }
-.estoque .item svg { width: 30px; height: 30px; }
-.estoque .item b { font-family: var(--titulo); font-weight: 900; font-size: 22px; }
-.estoque .link { margin: 0 0 0 4px; font-size: 13px; }
-.estoque .link:disabled { opacity: 0.4; cursor: default; }
+.lugares { display: flex; align-items: center; gap: 8px; margin: 0 auto 10px; max-width: 320px; font-size: 13.5px; }
+.lugares .barra { flex: 1; width: auto; }
+.lugares.cheio b { color: var(--tomate); }
+.estoque { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; margin: 0 0 10px; }
+.estoque .vazio { grid-column: 1 / -1; text-align: center; font-size: 14px; opacity: 0.7; margin: 6px 0; }
+.estoque .item { --cx: var(--cx-branca); border: 0 solid transparent; border-image: var(--cx) 32 fill / 14px / 0 3px 3px 0 stretch; padding: 6px 8px 8px; display: flex; flex-direction: column; align-items: center; gap: 1px; font-size: 13px; line-height: 1.15; text-align: center; }
+.estoque .item svg, .estoque .item img { width: 30px; height: 30px; }
+.estoque .item b { font-family: var(--titulo); font-weight: 900; font-size: 20px; }
+.estoque .link { margin: 2px 0 0; font-size: 12.5px; white-space: nowrap; }
+.celeiro-acoes { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin: 0 0 14px; }
+.celeiro-acoes .botao { flex: 1 1 200px; width: auto; margin: 0; }
+.galinheiro { --cx: var(--cx-creme-fundo); border: 0 solid transparent; border-image: var(--cx) 32 fill / 16px / 0 3px 3px 0 stretch; padding: 10px 14px 12px; margin: 0 0 14px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: center; text-align: left; }
+.galinheiro:empty { display: none; }
+.galinheiro svg { width: 44px; height: 44px; flex: none; }
+.galinheiro div { flex: 1 1 180px; }
+.galinheiro h3 { font-family: var(--titulo); font-weight: 900; font-size: 19px; margin: 0; }
+.galinheiro p { margin: 2px 0 0; font-size: 13.5px; }
+.galinheiro .botao { margin: 0; }
+.titulo-cozinha { font-family: var(--titulo); font-weight: 900; font-size: 22px; margin: 4px 0 0; text-align: center; }
 .fogoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 10px; }
 .fogao { --cx: var(--cx-branca); border: 0 solid transparent; border-image: var(--cx) 32 fill / 16px / 0 3px 3px 0 stretch; padding: 10px 14px 13px 11px; display: flex; flex-direction: column; gap: 6px; align-items: center; }
 .fogao.livre { --cx: var(--cx-creme-fundo); }
@@ -562,7 +575,7 @@ button.carta:not(:disabled):hover { transform: translateY(-5px) rotate(-1deg); }
 .ings { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; font-size: 14px; }
 .ing { display: inline-flex; align-items: center; gap: 2px; font-family: var(--titulo); font-weight: 900; font-size: 16px; }
 .ing svg, .ing img { width: 24px; height: 24px; }
-.ing.ok { color: var(--folha-escura); text-decoration: line-through; }
+.ing.ok { color: var(--folha-escura); }
 .receitas { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; max-height: 38vh; overflow-y: auto; margin: 0 -4px 12px; padding: 2px 4px; }
 .receita { --cx: var(--cx-branca); border: 0 solid transparent; border-image: var(--cx) 32 fill / 12px / 0 3px 3px 0 stretch; background: none; padding: 7px 12px 10px 9px; cursor: pointer; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; text-align: left; }
 .receita b { font-family: var(--titulo); font-weight: 900; font-size: 17px; }

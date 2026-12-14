@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { col } from './toon';
-import { arvorePronta, COLS, estagio, ovosNoNinho, ROWS, type CropId, type Save } from './rules';
+import { arvorePronta, COLS, dormindo, estagio, horaDoJogo, ACORDA, DORME, ovosNoNinho, ROWS, type CropId, type Save } from './rules';
 import { Ceu } from './ceu';
 import * as M from './models';
 
@@ -67,7 +67,20 @@ interface Galinha {
   /** há quanto tempo anda atrás do alvo (desiste se ficar presa) */
   anda: number;
   cercado: { x0: number; x1: number; z0: number; z1: number };
+  /** de noite: 'cama' (vai dormir no chão), 'rampa' (subindo para o galinheiro), 'dentro'; de dia: 'solta' */
+  noite: 'solta' | 'cama' | 'rampa' | 'dentro' | 'descendo';
+  /** onde dorme sem galinheiro */
+  cama: THREE.Vector3;
+  /** quanto está dormindo (0 a 1): agacha e esconde a cabeça */
+  dorme: number;
+  /** altura extra (na rampa) */
+  alt: number;
 }
+
+/** cores das galinhas, na ordem em que chegam */
+const CORES_GALINHA = [0xfdf8ea, 0xfdf8ea, 0xc98a52, 0x4a4038, 0xfdf8ea, 0xb5683a, 0xfdf8ea, 0x6b5a4c, 0xe8d3a8, 0xc98a52];
+/** onde fica o galinheiro (x, z, giro): a porta olha para o terreiro */
+export const GALINHEIRO: [number, number, number] = [10.4, 2.1, -0.75];
 
 /** raio do corpo da galinha no chão */
 const GALINHA = 0.45;
@@ -106,6 +119,14 @@ export class Fazenda {
   private parts: Particula[] = [];
   private nuvens: THREE.Object3D[] = [];
   private galinhas: Galinha[] = [];
+  private galinheiroG!: THREE.Object3D;
+  private temGalinheiro = false;
+  private cercado = { x0: 0, x1: 0, z0: 0, z1: 0 };
+  /** porta e base da rampa do galinheiro, no mundo */
+  private porta = new THREE.Vector3();
+  private rampa = new THREE.Vector3();
+  /** hora fixa do céu (depuração) também põe as galinhas para dormir */
+  private noite = false;
   /** no que as galinhas não entram (feno, moita): círculos no chão */
   private obstaculos: { x: number; z: number; r: number }[] = [];
   private relogio = new THREE.Clock();
@@ -268,7 +289,9 @@ export class Fazenda {
 
     for (let j = 0; j < 12; j++) {
       const n = por(M.nuvem(), -55 + j * 10 + Math.random() * 6, (j % 2 ? 1 : -1) * (14 + Math.random() * 30), 0, 13 + Math.random() * 6);
-      n.scale.setScalar(1.1 + Math.random() * 0.5);
+      n.userData.escala = 1.1 + Math.random() * 0.5;
+      n.userData.f = 1;
+      n.scale.setScalar(n.userData.escala);
       this.nuvens.push(n);
     }
 
@@ -283,19 +306,57 @@ export class Fazenda {
     // o ninho, no canto do terreiro
     this.ninhoG = por(new THREE.Group(), NINHO[0], NINHO[1], -0.4) as THREE.Group;
     this.obstaculos.push({ x: NINHO[0], z: NINHO[1], r: 0.7 });
-    const cercado = { x0: meiaL + 1.4, x1: meiaL + 6.5, z0: -3.6, z1: 3.2 };
-    for (const cor of [0xfdf8ea, 0xfdf8ea, 0xc98a52, 0x4a4038]) {
-      const m = M.galinha(cor);
-      const o = por(m.o, 0, 0, Math.random() * 6);
-      const g: Galinha = { o, m, passo: 0, pressa: 0, corre: false, ciclo: Math.random() * 6, acao: '', ta: 0, olha: new THREE.Vector3(), troca: 0, tx: 0, tz: 0, cab: new THREE.Vector3(), toque: 0, alvo: new THREE.Vector3(), espera: Math.random() * 3, fase: Math.random() * 10, anda: 0, cercado };
+    this.cercado = { x0: meiaL + 1.4, x1: meiaL + 6.5, z0: -3.6, z1: 3.2 };
+    // o galinheiro (aparece quando é construído)
+    const [gx, gz, gr] = GALINHEIRO;
+    this.galinheiroG = por(M.galinheiro(), gx, gz, gr);
+    this.galinheiroG.visible = false;
+    this.galinheiroG.updateMatrixWorld();
+    this.porta.set(...M.GALINHEIRO_PORTA).applyMatrix4(this.galinheiroG.matrixWorld);
+    this.rampa.set(...M.GALINHEIRO_RAMPA).applyMatrix4(this.galinheiroG.matrixWorld);
+    for (let k = 0; k < 4; k++) this.novaGalinha();
+  }
+
+  /** Mais uma galinha no terreiro; `chegou` = acabou de ser comprada (sai pela porta do galinheiro). */
+  private novaGalinha(chegou = false) {
+    const k = this.galinhas.length;
+    const m = M.galinha(CORES_GALINHA[k % CORES_GALINHA.length]);
+    const o = m.o;
+    o.rotation.y = Math.random() * 6;
+    this.scene.add(o);
+    // sem galinheiro, dormem juntinhas na frente do feno
+    const cama = new THREE.Vector3(8.0 + (k % 3) * 0.95, 0, -0.3 + Math.floor(k / 3) * 0.95);
+    const g: Galinha = { o, m, passo: 0, pressa: 0, corre: false, ciclo: Math.random() * 6, acao: '', ta: 0, olha: new THREE.Vector3(), troca: 0, tx: 0, tz: 0, cab: new THREE.Vector3(), toque: 0, alvo: new THREE.Vector3(), espera: Math.random() * 3, fase: Math.random() * 10, anda: 0, cercado: this.cercado, noite: 'solta', cama, dorme: 0, alt: 0 };
+    if (chegou) {
+      o.position.copy(this.porta);
+      g.alt = this.porta.y;
+      g.noite = 'descendo';
+      g.alvo.copy(this.rampa);
+    } else {
       // nasce num lugar livre, longe das outras
-      for (let k = 0; k < 30; k++) {
+      for (let j = 0; j < 30; j++) {
         this.sortear(g);
         if (this.galinhas.every((q) => q.o.position.distanceTo(g.alvo) > 1)) break;
       }
       o.position.copy(g.alvo);
-      this.galinhas.push(g);
     }
+    this.galinhas.push(g);
+    return g;
+  }
+
+  /** As galinhas e o galinheiro iguais ao save. */
+  private syncGalinhas(s: Save) {
+    const tem = !!s.galinheiro;
+    if (tem !== this.temGalinheiro) {
+      this.temGalinheiro = tem;
+      this.galinheiroG.visible = tem;
+      const [gx, gz] = GALINHEIRO;
+      const k = this.obstaculos.findIndex((o) => o.x === gx && o.z === gz);
+      if (tem && k < 0) this.obstaculos.push({ x: gx, z: gz, r: 0.9 });
+      if (this.vistas[0]?.tileKey !== undefined) this.pulo(this.galinheiroG, 0.4);
+    }
+    const primeira = this.vistas[0]?.tileKey === undefined;
+    while (this.galinhas.length < s.galinhas) this.novaGalinha(!primeira && tem);
   }
 
   /** Escolhe um ponto do cercado fora dos obstáculos para a galinha ir. */
@@ -308,13 +369,92 @@ export class Fazenda {
     g.anda = 0;
   }
 
+  /** De noite vão dormir (no galinheiro, se tiver; senão juntinhas no chão); de manhã saem. */
+  private hora(g: Galinha, dt: number) {
+    const o = g.o;
+    const perto = (v: THREE.Vector3, d: number) => Math.hypot(o.position.x - v.x, o.position.z - v.z) < d;
+    if (this.noite) {
+      if (g.noite === 'dentro') return;
+      if (this.temGalinheiro) {
+        // quem estava descendo volta para dentro
+        if (g.noite === 'descendo') g.noite = 'rampa';
+        if (g.noite === 'rampa') {
+          g.alvo.copy(this.porta).setY(0);
+          // sobe pela rampa conforme chega perto da porta
+          const falta = Math.hypot(o.position.x - this.porta.x, o.position.z - this.porta.z) / this.rampa.distanceTo(new THREE.Vector3(this.porta.x, 0, this.porta.z));
+          g.alt = this.porta.y * Math.max(0, 1 - falta);
+          if (perto(this.porta, 0.1)) {
+            g.noite = 'dentro';
+            o.visible = false;
+          }
+          return;
+        }
+        g.noite = 'cama';
+        g.dorme = Math.max(0, g.dorme - dt * 3);
+        g.alvo.copy(this.rampa).setY(0);
+        g.corre = false;
+        if (perto(this.rampa, 0.3) || g.anda > 9) g.noite = 'rampa';
+        return;
+      }
+      g.noite = 'cama';
+      g.alvo.copy(g.cama);
+      g.corre = false;
+      g.acao = '';
+      const chegou = g.dorme > 0.3 || perto(g.cama, 0.12) || g.anda > 9;
+      if (chegou) g.alvo.copy(o.position).setY(0);
+      g.dorme = Math.min(1, Math.max(0, g.dorme + (chegou ? dt : -dt * 3)));
+      return;
+    }
+    // de dia
+    if (g.noite === 'dentro') {
+      o.visible = true;
+      o.position.copy(this.porta);
+      o.rotation.y = Math.atan2(this.rampa.x - this.porta.x, this.rampa.z - this.porta.z);
+      g.alt = this.porta.y;
+      g.noite = 'descendo';
+      g.espera = Math.random() * 2;
+    }
+    if (g.noite === 'descendo') {
+      // espera a vez na porta e desce a rampa
+      if (g.espera > 0) {
+        g.espera -= dt;
+        g.alvo.copy(o.position).setY(0);
+        return;
+      }
+      g.alvo.copy(this.rampa).setY(0);
+      const total = this.rampa.distanceTo(new THREE.Vector3(this.porta.x, 0, this.porta.z));
+      const falta = Math.hypot(o.position.x - this.rampa.x, o.position.z - this.rampa.z) / total;
+      g.alt = this.porta.y * Math.min(1, falta);
+      if (perto(this.rampa, 0.1)) {
+        g.alt = 0;
+        g.noite = 'solta';
+        g.espera = 0;
+        this.sortear(g);
+      }
+      return;
+    }
+    if (g.noite !== 'solta') {
+      g.dorme = Math.max(0, g.dorme - dt);
+      if (g.dorme <= 0) {
+        g.noite = 'solta';
+        g.alt = 0;
+        g.espera = Math.random() * 2;
+      }
+      g.alvo.copy(o.position).setY(0);
+    }
+  }
+
   /**
    * As galinhas andam até um ponto (às vezes correm), param, bicam, ciscam, sacodem as penas e escolhem outro,
    * sem atravessar o feno nem umas às outras.
    */
   private ciscar(dt: number, t: number) {
+    const h = this.ceu.fixa;
+    this.noite = h === null || h === undefined ? dormindo(Date.now()) : h >= DORME || h < ACORDA;
+    for (const g of this.galinhas) this.hora(g, dt);
     for (const g of this.galinhas) {
       const o = g.o;
+      if (g.noite === 'dentro') continue;
       const dx = g.alvo.x - o.position.x;
       const dz = g.alvo.z - o.position.z;
       const dist = Math.hypot(dx, dz);
@@ -335,7 +475,7 @@ export class Fazenda {
         g.ciclo += (passo / (2 * PERNA * Math.sin(ABRE + (ABRE_CORRE - ABRE) * g.pressa))) * Math.PI;
         // presa atrás de alguma coisa: desiste e fica por ali
         g.anda += dt;
-        if (g.anda > 7) g.alvo.copy(o.position).setY(0);
+        if (g.anda > 7 && g.noite === 'solta') g.alvo.copy(o.position).setY(0);
       } else {
         g.espera -= dt;
         if (g.acao) {
@@ -345,7 +485,7 @@ export class Fazenda {
             g.acao = g.acao === 'cisca' ? 'bica' : '';
             g.ta = 0;
           }
-        } else if (g.passo < 0.1) {
+        } else if (g.passo < 0.1 && g.noite === 'solta') {
           const r = Math.random() / dt;
           g.ta = 0;
           if (r < 0.6) g.acao = 'bica';
@@ -353,7 +493,7 @@ export class Fazenda {
           else if (r < 1.02) g.acao = 'sacode';
           else if (r < 1.1) g.acao = 'bate';
         }
-        if (g.espera <= 0 && !g.acao) {
+        if (g.espera <= 0 && !g.acao && g.noite === 'solta') {
           g.espera = 1.5 + Math.random() * 4;
           g.corre = Math.random() < 0.18;
           this.sortear(g);
@@ -401,7 +541,7 @@ export class Fazenda {
       }
       // o quadril desce quando as pernas estão abertas e sobe quando uma passa pela outra
       const apoio = abre * (1 - (2 * (c % Math.PI)) / Math.PI);
-      o.position.y = -PERNA * (1 - Math.cos(apoio)) * k + Math.abs(Math.sin(c)) * 0.035 * kr;
+      o.position.y = -PERNA * (1 - Math.cos(apoio)) * k + Math.abs(Math.sin(c)) * 0.035 * kr + g.alt - 0.15 * g.dorme;
       o.rotation.x = 0;
 
       // tronco: tomba para bicar, inclina na corrida e na curva, ginga com o passo
@@ -422,7 +562,10 @@ export class Fazenda {
       g.cab.x += (bica * 0.8 - inclina + g.olha.x * solta - g.cab.x) * rc;
       g.cab.y += (g.olha.y * solta + THREE.MathUtils.clamp(dif, -0.6, 0.6) * k - g.cab.y) * rc;
       g.cab.z += (g.olha.z * solta * (1 - k) - g.cab.z) * rc;
-      m.cabeca.rotation.set(g.cab.x, g.cab.y, g.cab.z + treme * 0.25);
+      // dormindo: a cabeça afunda no peito, virada de lado
+      m.cabeca.rotation.set(g.cab.x + 0.7 * g.dorme, g.cab.y + 0.5 * g.dorme, g.cab.z + treme * 0.25);
+      m.cabeca.position.y -= 0.07 * g.dorme;
+      m.tronco.scale.y *= 1 - 0.08 * g.dorme;
 
       // rabo e asas: seguem o passo, abrem na corrida, tremem na sacudida, batem quando ela se estica
       m.rabo.rotation.x = -g.tx * 0.4 + Math.sin(c * 2 + 1.2) * 0.1 * k + respira * 0.04 + bate * 0.2;
@@ -459,10 +602,13 @@ export class Fazenda {
         this.sortear(g);
       }
     }
+    const livre = (g: Galinha) => g.noite !== 'rampa' && g.noite !== 'dentro' && g.noite !== 'descendo';
     for (let i = 0; i < this.galinhas.length; i++) {
+      if (!livre(this.galinhas[i])) continue;
       const p = this.galinhas[i].o.position;
       for (const o of this.obstaculos) empurra(p, o.x, o.z, o.r + GALINHA, 1);
       for (let j = i + 1; j < this.galinhas.length; j++) {
+        if (!livre(this.galinhas[j])) continue;
         const q = this.galinhas[j].o.position;
         const f = empurra(p, q.x, q.z, GALINHA * 2, 0.5);
         if (f) {
@@ -487,8 +633,9 @@ export class Fazenda {
    * as trocas de estágio pelo tempo também animam, menos na primeira montagem.
    */
   sync(s: Save, now: number, anim = -1) {
+    this.syncGalinhas(s);
     // ninho e laranjeiras
-    const ovos = ovosNoNinho(s, now);
+    const ovos = Math.min(6, ovosNoNinho(s, now));
     if (ovos !== this.ninhoN) {
       const antes = this.ninhoN;
       this.ninhoN = ovos;
@@ -636,6 +783,27 @@ export class Fazenda {
     });
   }
 
+  /**
+   * Com a câmera longe (lá no alto), as nuvens ficam entre ela e a roça: a nuvem que estiver no caminho do olhar
+   * encolhe até sumir e volta quando sai dele.
+   */
+  private abrirNuvens(dt: number) {
+    const olho = this.camera.position;
+    const alvo = this.controls.target;
+    const linha = new THREE.Line3(olho, alvo);
+    const perto = new THREE.Vector3();
+    const k = 1 - Math.exp(-dt * (this.reduzido ? 40 : 5));
+    for (const n of this.nuvens) {
+      linha.closestPointToPoint(n.position, true, perto);
+      // um cone do olho até a roça (casa e celeiro inclusos, uns 16 de raio lá embaixo), mais o tamanho da nuvem
+      const raio = 5.5 * n.userData.escala + 16 * (perto.distanceTo(olho) / Math.max(1, olho.distanceTo(alvo)));
+      const quer = perto.distanceTo(n.position) < raio ? 0 : 1;
+      n.userData.f += (quer - n.userData.f) * k;
+      n.scale.setScalar(Math.max(0.001, n.userData.f) * n.userData.escala);
+      n.visible = n.userData.f > 0.02;
+    }
+  }
+
   private quadro() {
     const dt = Math.min(this.relogio.getDelta(), 0.05);
     const t = this.relogio.elapsedTime;
@@ -689,6 +857,7 @@ export class Fazenda {
         if (n.position.x > 60) n.position.x = -60;
       }
     }
+    this.abrirNuvens(dt);
     this.mold.scale.setScalar(1 + Math.sin(t * 5) * 0.012);
     this.ceu.quadro(dt, Date.now());
     this.renderer.render(this.scene, this.camera);
