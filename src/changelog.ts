@@ -22,8 +22,8 @@ export const NEXT = 'next';
 /** Todas as entradas, a mais nova primeiro (incluindo a NEXT, para os scripts). */
 export const ENTRIES: Release[] = [
   {
-    version: NEXT,
-    date: '',
+    version: '0.11.0',
+    date: '2026-12-14',
     title: 'Celeiro com estoque, mercado da hora e galinheiro',
     changes: [
       'Galinheiro (a partir do nível 3, no celeiro): com ele dá para ter até 10 galinhas. Cada galinha bota no seu ritmo, então mais galinhas dão mais ovos, e o ninho cresce junto.',

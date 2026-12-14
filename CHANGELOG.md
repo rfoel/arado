@@ -2,6 +2,22 @@
 
 _Gerado de `src/changelog.ts`: não edite à mão._
 
+## 0.11.0 — 2026-12-14
+
+**Celeiro com estoque, mercado da hora e galinheiro**
+
+- Galinheiro (a partir do nível 3, no celeiro): com ele dá para ter até 10 galinhas. Cada galinha bota no seu ritmo, então mais galinhas dão mais ovos, e o ninho cresce junto.
+- As galinhas dormem à noite: quando escurece, param de botar e vão dormir. Com galinheiro, sobem a rampa e entram; sem ele, se aninham juntinhas perto do feno. De manhã saem de novo.
+- A colheita agora vai para o celeiro em vez de virar moeda na hora. Venda quando quiser, uma coisa por vez ou tudo de uma vez, no botão do celeiro aqui do lado. Os bônus (vizinhança, fresquinha, estação, Dia de feira) continuam pagando na hora.
+- Mercado da hora: o preço de venda muda a cada hora cheia. Em cada hora uma coisa paga o dobro e outra paga a metade, e o celeiro já mostra o que vai pagar o dobro na hora seguinte. Quando você tem guardado o que está em alta, aparece uma bolinha em cima do celeiro.
+- O celeiro começa com 40 lugares e dá para ampliar. Cheio, o que não couber é vendido.
+- Pedidos sem "aceitar": junte no celeiro o que pedem e toque em Entregar. Cada pedido vale por um prazo desde que aparece.
+- A cozinha agora fica na casa, com botão próprio do lado e a bolinha do prato em cima da casa. Ela usa o que está no celeiro: com todos os ingredientes guardados, o prato vai direto para o fogo. O que estava juntando numa panela ou num pedido aceito voltou para o celeiro.
+- Ajustes de cara nova: som, conta, Novidades e Mandar feedback em linhas fáceis de tocar.
+- O botão de comprar mais um fogão não sai mais da caixinha.
+- O aviso que sobe da colheita ("faltam", "no celeiro") voltou a ser um texto pequeno, em vez de uma faixa branca atravessando a roça.
+- Com o zoom bem longe, as nuvens não tapam mais a roça: a que fica no caminho da vista se encolhe e volta quando você gira a câmera.
+
 ## 0.10.0 — 2026-12-14
 
 **Fogão novo à venda**
