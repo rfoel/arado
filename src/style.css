@@ -289,7 +289,7 @@ button { font-family: inherit; color: inherit; font-weight: inherit; }
 }
 .flutua.ouro { color: var(--sol); }
 .flutua.xp { color: #a9e07f; font-size: 22px; }
-.flutua.pedido { color: var(--kraft); font-size: 19px; }
+.flutua.guarda { color: var(--kraft); font-size: 19px; }
 .flutua.grande { font-size: 44px; color: #f7b4cb; animation-duration: 1.8s; }
 .flutua.grande.ouro { color: var(--sol); }
 @keyframes flutua {
@@ -538,7 +538,7 @@ button.carta:not(:disabled):hover { transform: translateY(-5px) rotate(-1deg); }
 }
 /* o biquinho apontando para baixo */
 .bolha::after { content: ''; position: absolute; left: 50%; bottom: -9px; width: 12px; height: 12px; margin-left: -7px; background: var(--branco); border-right: 2.5px solid var(--tinta); border-bottom: 2.5px solid var(--tinta); transform: rotate(45deg); }
-.bolha svg { width: 30px; height: 30px; flex: none; }
+.bolha svg, .bolha img { width: 30px; height: 30px; flex: none; }
 .bolha.cheio, .bolha.pronto { --cx: var(--cx-verde); color: #fff; -webkit-text-stroke: 3px var(--tinta); paint-order: stroke fill; }
 .bolha.cheio::after, .bolha.pronto::after { background: var(--folha); }
 .bolha:active { scale: 0.92; }
@@ -717,7 +717,7 @@ button.carta:not(:disabled):hover { transform: translateY(-5px) rotate(-1deg); }
   /* no celular rola a janela inteira, não uma caixinha dentro dela */
   .receitas, .caderno, .novidades-lista { max-height: none; overflow: visible; }
   .bolha { height: 42px; min-width: 42px; }
-  .bolha svg { width: 26px; height: 26px; }
+  .bolha svg, .bolha img { width: 26px; height: 26px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

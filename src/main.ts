@@ -234,7 +234,7 @@ function colheitaEspecial(i: number, crop: R.CropId, info: R.InfoColheita) {
     track('colheita_sorte', { sorte: info.sorte, cultura: crop });
   }
   if (info.replantou) flutua(i, 'semente extra!', 'xp', 380, -80);
-  if (info.guardou) flutua(i, `+${R.quantas(crop, info.guardou)} no celeiro`, 'pedido', 260, 56);
+  if (info.guardou) flutua(i, `+${R.quantas(crop, info.guardou)} no celeiro`, 'guarda', 260, 56);
   if (info.vendeu && !celeiroCheioAvisado) {
     celeiroCheioAvisado = true;
     aviso('Celeiro cheio: o que não coube foi vendido. Venda ou amplie o celeiro.');

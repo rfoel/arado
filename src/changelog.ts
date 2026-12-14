@@ -35,6 +35,7 @@ export const ENTRIES: Release[] = [
       'A cozinha agora fica na casa, com botão próprio do lado e a bolinha do prato em cima da casa. Ela usa o que está no celeiro: com todos os ingredientes guardados, o prato vai direto para o fogo. O que estava juntando numa panela ou num pedido aceito voltou para o celeiro.',
       'Ajustes de cara nova: som, conta, Novidades e Mandar feedback em linhas fáceis de tocar.',
       'O botão de comprar mais um fogão não sai mais da caixinha.',
+      'O aviso que sobe da colheita ("faltam", "no celeiro") voltou a ser um texto pequeno, em vez de uma faixa branca atravessando a roça.',
       'Com o zoom bem longe, as nuvens não tapam mais a roça: a que fica no caminho da vista se encolhe e volta quando você gira a câmera.',
     ],
   },
