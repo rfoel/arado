@@ -1,6 +1,6 @@
 {
   "name": "arado",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -13,7 +13,8 @@
     "test": "tsx --test test/*.test.ts",
     "typecheck": "tsc -p . && tsc -p server && pnpm --filter @arado/emails typecheck",
     "emails": "pnpm --filter @arado/emails dev",
-    "deploy": "sst deploy --stage production"
+    "deploy": "sst deploy --stage production",
+    "changelog": "tsx scripts/changelog.ts"
   },
   "packageManager": "pnpm@11.24.0",
   "dependencies": {
@@ -25,9 +26,12 @@
     "three": "^0.187.0"
   },
   "devDependencies": {
+    "@semantic-release/exec": "^7.1.0",
+    "@semantic-release/git": "^11.0.1",
     "@types/aws-lambda": "^8.10.165",
     "@types/node": "^26.6.11",
     "@types/three": "^0.187.0",
+    "semantic-release": "^25.0.9",
     "sst": "^4.17.2",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",

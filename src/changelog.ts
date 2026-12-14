@@ -1,0 +1,36 @@
+// Novidades de cada versão: fonte única. Aparece no jogo (Ajustes → Novidades), na página /novidades e no feed
+// novidades.xml (scripts/news-page.ts; o widget do Pegada lê o feed), no CHANGELOG.md e nas notas dos Releases do
+// GitHub (scripts/changelog.ts). Escrito para quem joga, em português.
+//
+// Mudou algo para quem joga: adicione no TOPO uma entrada com version NEXT e date '' no mesmo commit (feat: ou fix:).
+// No push para a main, o semantic-release calcula o número pelos commits, troca o NEXT pela versão e pela data, sobe o
+// package.json e cria a tag e o Release (release.config.js). Um feat:/fix: sem entrada NEXT não é lançado (nem vai
+// para produção).
+
+export interface Release {
+  version: string;
+  /** AAAA-MM-DD */
+  date: string;
+  /** Uma frase curta sobre a versão. */
+  title: string;
+  changes: string[];
+}
+
+/** Versão ainda não lançada: o semantic-release troca pelo número e pela data ao lançar. */
+export const NEXT = 'next';
+
+/** Todas as entradas, a mais nova primeiro (incluindo a NEXT, para os scripts). */
+export const ENTRIES: Release[] = [
+  {
+    version: '0.1.0',
+    date: '2026-12-14',
+    title: 'O Arado abre a porteira',
+    changes: [
+      'Are, plante e colha em 25 canteiros. São 8 culturas, da alface (30 segundos) à melancia (8 horas), e elas crescem pelo relógio de verdade, mesmo com o jogo fechado.',
+      'Cada colheita dá moedas e xp. Subir de nível libera sementes novas, e as moedas limpam o mato para abrir mais canteiros.',
+      'Feira do dia: três cartas novas todo dia à meia-noite, como a Chuva (tudo cresce 2x mais rápido por 3 minutos), o Adubo e o Saco de sementes. As compradas ficam na sua mão até você usar.',
+      'O sol anda pelo céu: um dia inteiro da roça dura 12 minutos, com amanhecer, pôr do sol e noite de lua.',
+      'Conta opcional: entre com seu email (um código, sem senha) e o sítio fica guardado para jogar no celular e no computador.',
+    ],
+  },
+];

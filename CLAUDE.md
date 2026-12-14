@@ -35,7 +35,11 @@ nessas pastas**.
   SES de noreply@arado.cc. Deploy só com o OK do Rafael.
 - Pegada: o script do site entra com o id em `PEGADA_SITE` (`sst.config.ts`); eventos do navegador em
   `src/analytics.ts`, do servidor em `server/analytics.ts` (secret `PegadaKey`). Nada de email nas props.
-- Repositório privado rfoel/arado. Cada push na `main` testa e faz o deploy de produção
-  (`.github/workflows/deploy.yml`, OIDC: papel `DeployRole` do `sst.config.ts`, em `AWS_DEPLOY_ROLE`, variável do
+- Versões e changelog como na Retrucada: `src/changelog.ts` é a fonte das Novidades (no jogo, em /novidades, no feed
+  novidades.xml que o Pegada lê, no CHANGELOG.md e nos Releases). Mudou algo para quem joga: commit `feat:`/`fix:` com
+  uma entrada `version: NEXT, date: ''` no topo, escrita para quem joga. Sem ela, a versão não sai nem vai para
+  produção; `chore:`, `refactor:`, `docs:` não lançam. O semantic-release (release.config.js) carimba a versão.
+- Repositório privado rfoel/arado. Cada push na `main` testa, lança a versão e faz o deploy de produção
+  (`.github/workflows/release.yml`, OIDC: papel `DeployRole` do `sst.config.ts`, em `AWS_DEPLOY_ROLE`, variável do
   repositório; o papel só aceita o environment `production`). Push na `main` é deploy: só com o OK do Rafael.
 - Depurar no console: `arado.save`, `arado.adiantar(segundos)`, `arado.hora(0 a 1)` (fixa a hora do céu; `null` volta).

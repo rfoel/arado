@@ -8,6 +8,8 @@ import * as R from './rules';
 import { iniciarAnalytics, track } from './analytics';
 import { Conta } from './conta';
 import { Cartas } from './cartas';
+import { ENTRIES, NEXT } from './changelog';
+import { VERSION } from './version';
 
 const CHAVE = 'arado:v1';
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -350,6 +352,48 @@ $('btn-ajustes').onclick = () => {
   $('btn-recomecar').textContent = 'Recomeçar o sítio do zero';
   $('ajustes').hidden = false;
 };
+// novidades: a lista de src/changelog.ts; a bolinha avisa que saiu versão nova desde a última vez que você olhou
+const VISTAS = 'arado:novidades';
+const novidades = ENTRIES.filter((r) => import.meta.env.DEV || r.version !== NEXT);
+const ultimaNovidade = novidades[0]?.version ?? '';
+function bolinhaNovidades() {
+  let vista: string | null = null;
+  try {
+    vista = localStorage.getItem(VISTAS);
+    // quem chega agora não tem nada de "novo" para ver: começa marcado como visto
+    if (vista === null) localStorage.setItem(VISTAS, (vista = ultimaNovidade));
+  } catch {
+    // sem localStorage: sem bolinha
+  }
+  const novo = !!vista && vista !== ultimaNovidade;
+  $('btn-novidades').classList.toggle('novo', novo);
+  $('btn-ajustes').classList.toggle('novo', novo);
+}
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+const dataCurta = (d: string) => {
+  const [y, m, dia] = d.split('-').map(Number);
+  return y ? `${dia} ${MESES[m - 1]} ${y}` : '';
+};
+$('versao').textContent = `versão ${VERSION}`;
+$('btn-novidades').onclick = () => {
+  som.clique();
+  $('novidades-lista').innerHTML = novidades
+    .map(
+      (r) => `<article><p class="meta">${r.version === NEXT ? 'Próxima versão' : `Versão ${esc(r.version)} · ${dataCurta(r.date)}`}</p>
+        <h3>${esc(r.title)}</h3><ul>${r.changes.map((c) => `<li>${esc(c)}</li>`).join('')}</ul></article>`,
+    )
+    .join('');
+  try {
+    localStorage.setItem(VISTAS, ultimaNovidade);
+  } catch {}
+  bolinhaNovidades();
+  track('novidades_abertas');
+  $('ajustes').hidden = true;
+  $('novidades').hidden = false;
+};
+bolinhaNovidades();
+
 let confirmaRecomecar = false;
 $('btn-recomecar').onclick = () => {
   if (!confirmaRecomecar) {

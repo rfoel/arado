@@ -1,7 +1,9 @@
-# A cada push na main: confere testes, tipos e build, e faz o deploy de produção (SST, sst.config.ts).
-# A AWS confia no GitHub por OIDC: o job de deploy assume o papel em vars.AWS_DEPLOY_ROLE (variável do repositório:
-# o `if` do job não enxerga as do environment), que só aceita este repositório no environment production. Mesmo molde do Gatobu, sem semantic-release.
-name: Deploy
+# A cada push na main: confere testes, tipos e build, lança a versão (semantic-release: tag, Release, package.json e
+# changelog, ver release.config.js) e faz o deploy de produção. Mesmo molde da Retrucada e do Gatobu.
+#
+# A AWS confia no GitHub por OIDC: o deploy assume o papel em vars.AWS_DEPLOY_ROLE (variável do repositório: o `if`
+# do job não enxerga as do environment), que só aceita este repositório no environment production (sst.config.ts).
+name: Release
 
 on:
   push:
@@ -9,13 +11,19 @@ on:
   workflow_dispatch:
 
 jobs:
-  check:
-    name: Testes e build
+  release:
+    name: Release
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      contents: write
+      issues: write
+      pull-requests: write
+    outputs:
+      sha: ${{ steps.head.outputs.sha }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
 
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v5
@@ -24,13 +32,23 @@ jobs:
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
+
+      # Teste quebrado, erro de tipo ou de build para tudo antes de lançar
       - run: pnpm test
       - run: pnpm typecheck
       - run: pnpm build
 
+      - run: pnpm exec semantic-release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # Commit que vai para produção: o da versão nova, se saiu uma (o semantic-release commita o package.json)
+      - id: head
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
   deploy:
     name: Deploy de produção
-    needs: check
+    needs: release
     # Desligado até existir a variável AWS_DEPLOY_ROLE (no repositório)
     if: vars.AWS_DEPLOY_ROLE != ''
     runs-on: ubuntu-latest
@@ -45,6 +63,8 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.release.outputs.sha }}
 
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v5
