@@ -24,51 +24,60 @@ export function newsPage({ dev = false } = {}): string {
 </article>`,
     )
     .join('\n');
-  const desc = 'O que mudou no Arado, a fazendinha 3D no navegador: sementes, cartas, clima e melhorias, versão por versão.';
+  const desc = 'O que mudou no arado, o jogo de fazenda de plantar hoje e colher amanhã: sementes, cartas, clima e melhorias, versão por versão.';
   return `<!doctype html>
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Novidades · Arado</title>
+<title>Novidades · arado</title>
 <meta name="description" content="${desc}" />
 <link rel="canonical" href="${SITE}/novidades" />
 <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-<link rel="alternate" type="application/rss+xml" title="Novidades do Arado" href="${SITE}/novidades.xml" />
+<link rel="alternate" type="application/rss+xml" title="Novidades do arado" href="${SITE}/novidades.xml" />
 <meta property="og:type" content="website" />
-<meta property="og:site_name" content="Arado" />
-<meta property="og:title" content="Novidades · Arado" />
+<meta property="og:site_name" content="arado" />
+<meta property="og:locale" content="pt_BR" />
+<meta property="og:title" content="Novidades · arado" />
 <meta property="og:description" content="${desc}" />
 <meta property="og:url" content="${SITE}/novidades" />
-<meta name="theme-color" content="#3f8f3a" />
+<meta property="og:image" content="${SITE}/og.jpg" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta name="twitter:card" content="summary_large_image" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+<meta name="theme-color" content="#f5d57a" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700;800&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Londrina+Solid:wght@900&family=Fredoka:wght@500;600&display=swap" rel="stylesheet" />
 <style>
-  :root { --tinta: #2b2118; --kraft: #f1e3c3; --kraft-escuro: #e2cfa4; --folha: #3f8f3a; --apagado: #7a6a55; }
+  /* o mesmo papel e a mesma tinta do jogo (src/style.css) */
+  :root { --tinta: #3a2a20; --kraft: #fbf1d8; --kraft-escuro: #ecd9a8; --folha: #4b9a46; --apagado: #857058; --titulo: 'Londrina Solid', 'Arial Narrow', sans-serif; }
   * { box-sizing: border-box; }
-  body { margin: 0; background: linear-gradient(#7cc3e8, #b9e0ef 240px, #e6f0d8 480px); background-attachment: fixed; color: var(--tinta); font: 700 17px/1.55 Nunito, system-ui, sans-serif; padding: 28px 16px 60px; }
+  body { margin: 0; background: linear-gradient(#f5d57a, #f8dd91 240px, #fbe8ae 480px); background-attachment: fixed; color: var(--tinta); font: 500 17px/1.55 Fredoka, system-ui, sans-serif; padding: 28px 16px 60px; }
   main { max-width: 720px; margin: 0 auto; }
   header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
-  .marca { display: flex; align-items: center; gap: 10px; color: var(--folha); text-decoration: none; font: 44px/1 'Lilita One', sans-serif; -webkit-text-stroke: 6px var(--tinta); paint-order: stroke fill; }
+  .marca { display: flex; align-items: center; gap: 12px; color: var(--folha); text-decoration: none; font: 900 54px/1 var(--titulo); letter-spacing: 1.5px; -webkit-text-stroke: 7px var(--tinta); paint-order: stroke fill; text-shadow: 3px 4px 0 var(--tinta); transform: rotate(-2deg); }
   .marca img { width: 56px; height: 56px; }
-  .jogar { background: var(--folha); color: #fff; text-decoration: none; font: 22px 'Lilita One', sans-serif; padding: 10px 22px 9px; border-radius: 12px; box-shadow: inset 0 0 0 2.5px var(--tinta), 0 4px 0 var(--tinta); }
-  h1 { font: 36px/1.15 'Lilita One', sans-serif; font-weight: 400; margin: 10px 0 18px; }
-  article { background: var(--kraft); border-radius: 16px; box-shadow: 0 0 0 3px var(--tinta), 0 5px 0 rgba(43, 33, 24, 0.3); padding: 18px 22px; margin: 0 0 22px; scroll-margin-top: 16px; }
-  article:target { box-shadow: 0 0 0 3px var(--tinta), 0 0 0 6px var(--folha), 0 5px 0 rgba(43, 33, 24, 0.3); }
-  .meta { margin: 0; color: var(--apagado); font-weight: 800; font-size: 14px; text-transform: uppercase; letter-spacing: 0.5px; }
+  .jogar { background: var(--folha); color: #fff; text-decoration: none; font: 900 26px var(--titulo); letter-spacing: 0.5px; -webkit-text-stroke: 4px var(--tinta); paint-order: stroke fill; padding: 8px 24px 9px; border: 3px solid var(--tinta); border-radius: 12px 9px 13px 10px; box-shadow: 3px 4px 0 var(--tinta); transform: rotate(1.5deg); }
+  h1 { font: 900 42px/1.15 var(--titulo); margin: 10px 0 18px; }
+  article { background: var(--kraft); border: 3px solid var(--tinta); border-radius: 15px 11px 16px 10px / 11px 15px 10px 16px; box-shadow: 4px 5px 0 var(--tinta); padding: 18px 22px; margin: 0 0 24px; scroll-margin-top: 16px; }
+  article:nth-of-type(odd) { transform: rotate(-0.4deg); }
+  article:nth-of-type(even) { transform: rotate(0.35deg); }
+  article:target { box-shadow: 0 0 0 4px var(--folha), 0 0 0 7px var(--tinta), 4px 5px 0 7px var(--tinta); }
+  .meta { margin: 0; color: var(--apagado); font-weight: 600; font-size: 14px; text-transform: uppercase; letter-spacing: 0.5px; }
   .meta a { color: inherit; text-decoration: none; }
-  .meta a:hover { text-decoration: underline; }
-  h2 { font: 26px/1.2 'Lilita One', sans-serif; font-weight: 400; margin: 4px 0 8px; }
+  .meta a:hover { text-decoration: underline wavy; text-underline-offset: 3px; }
+  h2 { font: 900 30px/1.15 var(--titulo); margin: 4px 0 8px; }
   ul { margin: 0; padding-left: 20px; }
   li { margin: 6px 0; }
-  @media (max-width: 480px) { .marca { font-size: 34px; } .marca img { width: 44px; height: 44px; } h1 { font-size: 30px; } article { padding: 16px; } }
+  @media (max-width: 480px) { .marca { font-size: 42px; } .marca img { width: 44px; height: 44px; } h1 { font-size: 34px; } article { padding: 16px; } }
 </style>
 </head>
 <body>
 <main>
   <header>
-    <a class="marca" href="/"><img src="/favicon.svg" alt="" />Arado</a>
+    <a class="marca" href="/"><img src="/favicon.svg" alt="" />arado</a>
     <a class="jogar" href="/">Jogar</a>
   </header>
   <h1>Novidades</h1>
@@ -91,9 +100,9 @@ export function newsFeed(): string {
 </item>`;
   return `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0"><channel>
-<title>Novidades do Arado</title>
+<title>Novidades do arado</title>
 <link>${SITE}/novidades</link>
-<description>O que mudou no Arado, versão por versão.</description>
+<description>O que mudou no arado, versão por versão.</description>
 <language>pt-BR</language>
 ${entries.map(item).join('\n')}
 </channel></rss>

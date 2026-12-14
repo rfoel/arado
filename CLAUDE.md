@@ -46,4 +46,8 @@ cores da paleta `COR` em `src/models.ts`, risquinhos com `risco()`.
 - Repositório privado rfoel/arado. Cada push na `main` testa, lança a versão e faz o deploy de produção
   (`.github/workflows/release.yml`, OIDC: papel `DeployRole` do `sst.config.ts`, em `AWS_DEPLOY_ROLE`, variável do
   repositório; o papel só aceita o environment `production`). Push na `main` é deploy: só com o OK do Rafael.
-- Depurar no console: `arado.save`, `arado.adiantar(segundos)`, `arado.hora(0 a 1)` (fixa a hora do céu; `null` volta).
+- Depurar no console: `arado.save`, `arado.adiantar(segundos)`, `arado.hora(0 a 1)` (fixa a hora do céu; `null` volta),
+  `arado.olhar([x, y, z], [x, z])` (põe a câmera).
+- SEO no `<head>` do `index.html` (canonical, Open Graph, JSON-LD), `public/robots.txt`, `public/sitemap.xml` e
+  `public/og.jpg` (1200x630, captura do jogo com a marca; refazer quando o visual mudar). Slogan: "Plante hoje, colha
+  amanhã." (escolhido pelo Rafael; ele não quer "fazendinha 3D grátis no navegador": genérico).

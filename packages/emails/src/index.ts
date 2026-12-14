@@ -12,5 +12,5 @@ export interface Email {
 /** Email com o código de login. siteUrl: o endereço do site (link do rodapé), ou vazio. */
 export async function loginCodeEmail(code: string, siteUrl = ''): Promise<Email> {
   const props = { code, siteUrl: siteUrl.replace(/\/$/, '') };
-  return { subject: `Seu código do Arado: ${code}`, html: await render(LoginCodeEmail(props)), text: loginCodeText(props) };
+  return { subject: `Seu código do arado: ${code}`, html: await render(LoginCodeEmail(props)), text: loginCodeText(props) };
 }

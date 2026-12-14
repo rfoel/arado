@@ -847,27 +847,58 @@ export function lago(): THREE.Object3D {
   return bake(g, CONTORNO, false);
 }
 
-/** Galinha ciscando: de frente para +z. */
-export function galinha(cor = COR.branco): THREE.Object3D {
-  const g = new THREE.Group();
-  const asa = new THREE.Color(cor).multiplyScalar(0.9).getHex();
-  for (const l of [-1, 1]) {
-    p(g, GEO.cyl, COR.bico, [l * 0.08, 0.1, 0], [0.02, 0.2, 0.02]);
-    for (const a of [-0.5, 0, 0.5]) p(g, GEO.cap, COR.bico, [l * 0.08 + Math.sin(a) * 0.045, 0.018, 0.045 * Math.cos(a)], [0.028, 0.045, 0.028], [Math.PI / 2, 0, -a]);
-    p(g, GEO.sph, asa, [l * 0.2, 0.38, -0.03], [0.07, 0.14, 0.2], [0.25, 0, 0]);
-    const olho = p(g, GEO.sph, TINTA, [l * 0.088, 0.68, 0.27], [0.02, 0.024, 0.02]);
-    olho.userData.noOutline = true;
-  }
-  p(g, GEO.sph, cor, [0, 0.37, -0.02], [0.24, 0.23, 0.3]);
-  p(g, GEO.sph, cor, [0, 0.42, 0.14], [0.2, 0.21, 0.2]);
-  p(g, GEO.sph, cor, [0, 0.62, 0.2], [0.135, 0.16, 0.135]);
-  // rabo em leque
-  for (const [x, a] of [[0, 0], [-0.08, 0.35], [0.08, -0.35]]) p(g, GEO.sph, x ? asa : cor, [x, 0.56, -0.3], [0.075, 0.19, 0.05], [-0.6, 0, a]);
-  // crista, barbela e bico
-  for (const [y, z, r] of [[0.79, 0.14, 0.045], [0.81, 0.2, 0.055], [0.78, 0.26, 0.045]]) p(g, GEO.sph, COR.crista, [0, y, z], [r * 0.7, r, r]);
-  p(g, GEO.sph, COR.crista, [0, 0.54, 0.32], [0.035, 0.055, 0.035]);
-  p(g, GEO.cone, COR.bico, [0, 0.63, 0.35], [0.045, 0.1, 0.04], [Math.PI / 2, 0, 0]);
-  return bake(g, CONTORNO_FINO);
+/** As partes da galinha que se mexem (quem anima é a cena). */
+export interface Galinha3D {
+  o: THREE.Group;
+  corpo: THREE.Object3D;
+  cabeca: THREE.Object3D;
+  rabo: THREE.Object3D;
+  /** esquerda e direita */
+  asas: [THREE.Object3D, THREE.Object3D];
+  pernas: [THREE.Object3D, THREE.Object3D];
+}
+
+/** Galinha de frente para +z, montada em partes com o pivô na junta (quadril, ombro, pescoço, base do rabo). */
+export function galinha(cor = COR.branco): Galinha3D {
+  const o = new THREE.Group();
+  const escuro = new THREE.Color(cor).multiplyScalar(0.88).getHex();
+  const parte = (x: number, y: number, z: number, monta: (g: THREE.Group) => void) => {
+    const g = new THREE.Group();
+    monta(g);
+    const b = bake(g, CONTORNO_FINO);
+    b.position.set(x, y, z);
+    o.add(b);
+    return b;
+  };
+  const corpo = parte(0, 0, 0, (g) => {
+    p(g, GEO.sph, cor, [0, 0.37, -0.02], [0.24, 0.23, 0.3]);
+    p(g, GEO.sph, cor, [0, 0.42, 0.14], [0.2, 0.21, 0.2]);
+  });
+  const lados = [-1, 1] as const;
+  const perna = (l: number) =>
+    parte(l * 0.08, 0.2, 0, (g) => {
+      p(g, GEO.cyl, COR.bico, [0, -0.1, 0], [0.02, 0.2, 0.02]);
+      for (const a of [-0.5, 0, 0.5]) p(g, GEO.cap, COR.bico, [Math.sin(a) * 0.045, -0.182, 0.045 * Math.cos(a)], [0.028, 0.045, 0.028], [Math.PI / 2, 0, -a]);
+    });
+  const asa = (l: number) =>
+    parte(l * 0.2, 0.47, -0.02, (g) => {
+      p(g, GEO.sph, escuro, [0, -0.09, 0], [0.07, 0.14, 0.2], [0.25, 0, 0]);
+      // pontas das penas
+      for (const [dz, dy] of [[-0.14, -0.13], [-0.2, -0.07]]) p(g, GEO.sph, escuro, [l * 0.01, dy, dz], [0.05, 0.06, 0.09], [0.5, 0, 0]);
+    });
+  const rabo = parte(0, 0.46, -0.24, (g) => {
+    for (const [x, a, h] of [[0, 0, 0.2], [-0.07, 0.4, 0.17], [0.07, -0.4, 0.17], [-0.12, 0.75, 0.13], [0.12, -0.75, 0.13]])
+      p(g, GEO.sph, x ? escuro : cor, [x, 0.1, -0.06 + Math.abs(x) * 0.2], [0.07, h, 0.045], [-0.6, 0, a]);
+  });
+  const cabeca = parte(0, 0.5, 0.16, (g) => {
+    p(g, GEO.sph, cor, [0, 0.02, 0], [0.13, 0.13, 0.13]);
+    p(g, GEO.sph, cor, [0, 0.12, 0.04], [0.135, 0.16, 0.135]);
+    for (const [y, z, r] of [[0.29, -0.02, 0.045], [0.31, 0.04, 0.055], [0.28, 0.1, 0.045]]) p(g, GEO.sph, COR.crista, [0, y, z], [r * 0.7, r, r]);
+    p(g, GEO.sph, COR.crista, [0, 0.04, 0.16], [0.035, 0.055, 0.035]);
+    p(g, GEO.cone, COR.bico, [0, 0.13, 0.19], [0.045, 0.1, 0.04], [Math.PI / 2, 0, 0]);
+    for (const l of lados) p(g, GEO.sph, TINTA, [l * 0.088, 0.18, 0.11], [0.02, 0.024, 0.02]).userData.noOutline = true;
+  });
+  return { o, corpo, cabeca, rabo, asas: [asa(-1), asa(1)], pernas: [perna(-1), perna(1)] };
 }
 
 /** Fardos de feno empilhados. */

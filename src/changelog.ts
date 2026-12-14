@@ -22,6 +22,16 @@ export const NEXT = 'next';
 /** Todas as entradas, a mais nova primeiro (incluindo a NEXT, para os scripts). */
 export const ENTRIES: Release[] = [
   {
+    version: NEXT,
+    date: '',
+    title: 'Galinha que anda como galinha',
+    changes: [
+      'As galinhas agora andam passo a passo, balançam a cabeça, mexem o rabo e de vez em quando sacodem as penas (antes iam pulando).',
+      'O espantalho saiu de dentro do poço e ganhou um canto só dele, ao lado da cerca.',
+      'A página de Novidades e o email do código de entrada ficaram com a cara nova do jogo.',
+    ],
+  },
+  {
     version: '0.4.0',
     date: '2026-12-14',
     title: 'Câmera solta e cara de gibi',

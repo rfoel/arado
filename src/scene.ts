@@ -36,6 +36,15 @@ interface Particula {
 
 interface Galinha {
   o: THREE.Object3D;
+  m: M.Galinha3D;
+  /** quanto está andando agora (0 parada, 1 no passo): suaviza a troca entre andar e ciscar */
+  passo: number;
+  /** ciclo das pernas */
+  ciclo: number;
+  /** tempo que falta da sacudida de penas */
+  sacode: number;
+  /** há quanto tempo está encostada em outra galinha */
+  toque: number;
   alvo: THREE.Vector3;
   espera: number;
   bica: number;
@@ -46,7 +55,7 @@ interface Galinha {
 }
 
 /** raio do corpo da galinha no chão */
-const GALINHA = 0.4;
+const GALINHA = 0.45;
 
 const easeOutBack = (k: number) => 1 + 2.4 * Math.pow(k - 1, 3) + 1.4 * Math.pow(k - 1, 2);
 
@@ -174,7 +183,7 @@ export class Fazenda {
     por(M.celeiro(), 9.3, -6.8, -0.5);
     por(M.lago(), -10, 5, 0, 0.09);
     por(M.poco(), -6.3, -2.2, 0.4);
-    por(M.espantalho(), -meiaL - 1.3, 2.2 - meiaP, 0.5);
+    por(M.espantalho(), -meiaL - 1.6, 1.2, 0.9);
 
     const arvores: [number, number][] = [
       [-14, -11], [-6, -12], [-2, -13], [3, -12.5], [14.5, -11.5], [16.5, -3], [15, 4], [12, 9], [-15, -2], [-16, 9], [-7, 11], [7, 12], [-4, 15], [5, 17], [-19, -9], [19, -8],
@@ -238,8 +247,9 @@ export class Fazenda {
     this.obstaculos.push({ x: 6.2, z: -3.6, r: 0.8 });
     const cercado = { x0: meiaL + 1.4, x1: meiaL + 6.5, z0: -3.6, z1: 3.2 };
     for (const cor of [0xfdf8ea, 0xfdf8ea, 0xc98a52, 0x4a4038]) {
-      const o = por(M.galinha(cor), 0, 0, Math.random() * 6);
-      const g: Galinha = { o, alvo: new THREE.Vector3(), espera: Math.random() * 3, bica: 0, fase: Math.random() * 10, anda: 0, cercado };
+      const m = M.galinha(cor);
+      const o = por(m.o, 0, 0, Math.random() * 6);
+      const g: Galinha = { o, m, passo: 0, ciclo: Math.random() * 6, sacode: 0, toque: 0, alvo: new THREE.Vector3(), espera: Math.random() * 3, bica: 0, fase: Math.random() * 10, anda: 0, cercado };
       // nasce num lugar livre, longe das outras
       for (let k = 0; k < 30; k++) {
         this.sortear(g);
@@ -267,30 +277,63 @@ export class Fazenda {
       const dx = g.alvo.x - o.position.x;
       const dz = g.alvo.z - o.position.z;
       const dist = Math.hypot(dx, dz);
-      if (dist > 0.08) {
+      const andando = dist > 0.08;
+      if (andando) {
         const ang = Math.atan2(dx, dz);
         let dif = ang - o.rotation.y;
         dif = Math.atan2(Math.sin(dif), Math.cos(dif));
-        o.rotation.y += dif * Math.min(1, dt * 6);
-        const passo = Math.min(dist, dt * 0.9);
-        o.position.x += (dx / dist) * passo;
-        o.position.z += (dz / dist) * passo;
-        o.position.y = Math.abs(Math.sin(t * 11 + g.fase)) * 0.05;
-        o.rotation.x = Math.sin(t * 11 + g.fase) * 0.06;
+        o.rotation.y += dif * Math.min(1, dt * 5);
+        // anda para onde está olhando (vira antes de sair), devagar se ainda está de lado
+        const vel = 0.85 * Math.max(0.25, Math.cos(dif));
+        const passo = Math.min(dist, dt * vel);
+        o.position.x += Math.sin(o.rotation.y) * passo;
+        o.position.z += Math.cos(o.rotation.y) * passo;
+        g.ciclo += dt * vel * 13;
         // presa atrás de alguma coisa: desiste e fica por ali
         g.anda += dt;
         if (g.anda > 7) g.alvo.copy(o.position).setY(0);
-        continue;
+      } else {
+        g.espera -= dt;
+        // bicada: abaixa a cabeça de vez em quando enquanto espera
+        g.bica = Math.max(0, g.bica - dt);
+        if (g.bica === 0 && g.sacode === 0 && Math.random() < dt * 0.9) g.bica = 0.55;
+        // e às vezes sacode as penas
+        if (g.sacode === 0 && g.bica === 0 && Math.random() < dt * 0.25) g.sacode = 0.7;
+        if (g.espera <= 0) {
+          g.espera = 1.5 + Math.random() * 4;
+          this.sortear(g);
+        }
       }
+      g.sacode = Math.max(0, g.sacode - dt);
+      g.passo += ((andando ? 1 : 0) - g.passo) * Math.min(1, dt * 8);
+
+      // pose: passo de verdade (uma perna de cada vez), o corpo gingando e a cabeça indo e voltando
+      const k = g.passo;
+      const c = g.ciclo;
+      const m = g.m;
+      const bica = Math.sin((1 - g.bica / 0.55) * Math.PI) * (g.bica > 0 ? 1 : 0);
+      const treme = g.sacode > 0 ? Math.sin(g.sacode * 45) * Math.sin((g.sacode / 0.7) * Math.PI) : 0;
+      const respira = Math.sin(t * 2.2 + g.fase);
+      m.pernas[0].rotation.x = Math.sin(c) * 0.75 * k;
+      m.pernas[1].rotation.x = -Math.sin(c) * 0.75 * k;
+      // a perna que vai para a frente sobe um pouco
+      m.pernas[0].position.y = 0.2 + Math.max(0, -Math.cos(c)) * 0.04 * k;
+      m.pernas[1].position.y = 0.2 + Math.max(0, Math.cos(c)) * 0.04 * k;
       o.position.y = 0;
-      g.espera -= dt;
-      // bicada: abaixa a cabeça de vez em quando enquanto espera
-      g.bica = Math.max(0, g.bica - dt);
-      if (g.bica === 0 && Math.random() < dt * 0.9) g.bica = 0.5;
-      o.rotation.x = Math.sin((1 - g.bica / 0.5) * Math.PI) * (g.bica > 0 ? 0.5 : 0);
-      if (g.espera <= 0) {
-        g.espera = 1.5 + Math.random() * 4;
-        this.sortear(g);
+      o.rotation.x = 0;
+      m.corpo.rotation.z = Math.sin(c) * 0.05 * k + treme * 0.05;
+      m.corpo.rotation.x = bica * 0.3;
+      m.corpo.position.y = Math.abs(Math.cos(c)) * 0.012 * k + respira * 0.004;
+      m.cabeca.position.set(0, 0.5 - bica * 0.2 + m.corpo.position.y, 0.16 + Math.sin(c * 2) * 0.04 * k + bica * 0.12);
+      m.cabeca.rotation.x = bica * 1.15 + Math.sin(c * 2 + 0.8) * 0.06 * k;
+      m.cabeca.rotation.y = (1 - k) * (1 - bica) * Math.sin(t * 0.9 + g.fase * 3) * 0.35;
+      m.rabo.rotation.x = -bica * 0.35 + Math.sin(c * 2 + 1.2) * 0.1 * k + respira * 0.04;
+      m.rabo.rotation.z = Math.sin(c) * 0.12 * k + treme * 0.3;
+      m.rabo.position.y = 0.46 + bica * 0.07;
+      for (const l of [0, 1]) {
+        const lado = l ? 1 : -1;
+        m.asas[l].rotation.z = lado * (0.04 + (Math.sin(c * 2) * 0.5 + 0.5) * 0.1 * k + Math.abs(treme) * 0.7 + respira * 0.015);
+        m.asas[l].rotation.x = Math.sin(c + l * Math.PI) * 0.12 * k + bica * 0.2;
       }
     }
     // colisão: empurra para fora dos obstáculos (a galinha contorna deslizando) e separa as que se encostam
@@ -309,6 +352,14 @@ export class Fazenda {
       p.z += ez * f;
       return f;
     };
+    // quem fica de cara com outra por um tempo muda de ideia e vai para outro canto
+    for (const g of this.galinhas) {
+      g.toque = Math.max(0, g.toque - dt);
+      if (g.toque > 0.5) {
+        g.toque = 0;
+        this.sortear(g);
+      }
+    }
     for (let i = 0; i < this.galinhas.length; i++) {
       const p = this.galinhas[i].o.position;
       for (const o of this.obstaculos) empurra(p, o.x, o.z, o.r + GALINHA, 1);
@@ -316,6 +367,8 @@ export class Fazenda {
         const q = this.galinhas[j].o.position;
         const f = empurra(p, q.x, q.z, GALINHA * 2, 0.5);
         if (f) {
+          this.galinhas[i].toque += dt * 2;
+          this.galinhas[j].toque += dt * 2;
           // a outra recua o mesmo tanto, para o lado oposto
           const ex = p.x - q.x;
           const ez = p.z - q.z;

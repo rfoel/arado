@@ -512,7 +512,8 @@ conta = new Conta(
 void conta.init();
 iniciarAnalytics();
 
-// para depurar no console: arado.save, arado.adiantar(segundos), arado.hora(0 a 1, ou null para voltar ao relógio)
+// para depurar no console: arado.save, arado.adiantar(segundos), arado.hora(0 a 1, ou null para voltar ao relógio),
+// arado.olhar([x, y, z], [x, z])
 Object.assign(window, {
   arado: {
     get save() {
@@ -522,6 +523,11 @@ Object.assign(window, {
     tela: (i: number) => fazenda.naTela(i, 0.15),
     hora(h: number | null) {
       fazenda.ceu.fixa = h;
+    },
+    /** põe a câmera em `de`, olhando para `para` (x, z no chão) */
+    olhar(de: [number, number, number], para: [number, number]) {
+      fazenda.camera.position.set(...de);
+      fazenda.controls.target.set(para[0], 0, para[1]);
     },
     adiantar(seg: number) {
       for (const p of save.plots) if (p.k === 'plantado') p.t -= seg * 1000;
