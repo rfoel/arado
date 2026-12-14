@@ -22,8 +22,8 @@ export const NEXT = 'next';
 /** Todas as entradas, a mais nova primeiro (incluindo a NEXT, para os scripts). */
 export const ENTRIES: Release[] = [
   {
-    version: NEXT,
-    date: '',
+    version: '0.7.0',
+    date: '2026-12-14',
     title: 'Vizinhança, pedidos, estações e surpresas na roça',
     changes: [
       'Cada planta agora tem um jeito com as vizinhas: girassol faz as do lado venderem mais, milho espanta a praga, tomate gosta de milho, abóbora quer espaço, cenoura faz quem está do lado crescer mais rápido. Plantas iguais lado a lado também rendem mais. Passe o dedo ou o mouse num canteiro para ver o bônus.',
