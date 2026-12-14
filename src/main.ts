@@ -1,7 +1,7 @@
 import './style.css';
 import { Fazenda, posCanteiro } from './scene';
 import { iconesDasSementes } from './scene';
-import { bake, outlineMat } from './toon';
+import { bake, outlineMat, TINTA } from './toon';
 import { planta } from './models';
 import { som } from './audio';
 import * as R from './rules';
@@ -60,7 +60,7 @@ function hud() {
 
 const icones = iconesDasSementes(
   R.CROPS.map((c) => c.id),
-  (id) => bake(planta(id, 3), outlineMat(0x2b2118, 0.018)),
+  (id) => bake(planta(id, 3), outlineMat(TINTA, 0.02)),
 );
 
 const pacotes = new Map<R.CropId, HTMLButtonElement>();

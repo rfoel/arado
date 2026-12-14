@@ -22,6 +22,17 @@ export const NEXT = 'next';
 /** Todas as entradas, a mais nova primeiro (incluindo a NEXT, para os scripts). */
 export const ENTRIES: Release[] = [
   {
+    version: NEXT,
+    date: '',
+    title: 'O sítio virou desenho',
+    changes: [
+      'Visual novo, de ilustração feita à mão: contorno de tinta, sombras riscadas, céu amarelo de papel e chão de palha.',
+      'Todas as plantas foram redesenhadas: milho com pendão e espigas, tomate na estaca, morango que dá flor antes da fruta, girassol de pétalas dobradas.',
+      'Casa com varanda, chaminé e floreiras; celeiro com silo e bandeirinha; lago com vitória-régia e taboas.',
+      'Novos moradores: galinhas ciscando perto do celeiro, um espantalho, fardos de feno e um poço.',
+    ],
+  },
+  {
     version: '0.1.0',
     date: '2026-12-14',
     title: 'O Arado abre a porteira',

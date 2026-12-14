@@ -1,21 +1,54 @@
-// Estilo anime/aquarela (o mesmo do Kaitenmate, da Retrucada e do Gatobu): cel shading (luz em duas cores chapadas com
-// corte nítido) e contorno fino colorido por casco invertido.
+// Estilo de ilustração a nanquim (nasceu do cel shading do Gatobu): luz em duas cores chapadas com corte nítido,
+// hachura na sombra e contorno grosso de pena por casco invertido.
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+
+/** Tinta do desenho (contornos, traços). */
+export const TINTA = 0x3a2a20;
+const PX = typeof devicePixelRatio === 'number' ? Math.min(devicePixelRatio, 2) : 1;
 
 {
   const C = THREE.ShaderChunk as Record<string, string>;
   const src = C.lights_physical_pars_fragment;
-  C.lights_physical_pars_fragment = src
-    .replace(
-      /(void RE_Direct_Physical\([^{]*\{\s*float dotNL = saturate\( dot\( geometryNormal, directLight\.direction \) \);)/,
-      '$1\n\tdotNL = smoothstep( 0.12, 0.16, dotNL );',
-    )
-    .replace('reflectedLight.directSpecular += irradiance * specularBRDF', 'reflectedLight.directSpecular += 0.2 * irradiance * specularBRDF');
+  // celLuz: quanto de luz direta chega no ponto (0 na sombra). Na sombra entra a hachura, lá no fim do shader.
+  C.lights_physical_pars_fragment =
+    'float celSombra = 1.0;\nfloat celLuz = 1.0;\n' +
+    src
+      .replace(
+        /(void RE_Direct_Physical\([^{]*\{\s*float dotNL = saturate\( dot\( geometryNormal, directLight\.direction \) \);)/,
+        '$1\n\tdotNL = smoothstep( 0.12, 0.16, dotNL );\n\tcelLuz = min( celLuz, dotNL * celSombra );',
+      )
+      .replace('reflectedLight.directSpecular += irradiance * specularBRDF', 'reflectedLight.directSpecular += 0.2 * irradiance * specularBRDF');
+  C.lights_fragment_begin = C.lights_fragment_begin.replace(
+    /directLight\.color \*= (\( directLight\.visible && receiveShadow \) \? getShadow\( directionalShadowMap[^\n]*: 1\.0);/,
+    'float celS = $1;\n\t\t#ifdef STANDARD\n\t\tcelSombra = celS;\n\t\t#endif\n\t\tdirectLight.color *= celS;',
+  );
+  // hachura de nanquim na tela: riscos na diagonal, meio tortos e falhados, só onde não bate luz
+  C.opaque_fragment =
+    `#if defined( STANDARD ) && ! defined( SEM_TINTA )
+{
+	vec2 fc = gl_FragCoord.xy / ${PX.toFixed(2)};
+	float d = ( fc.x + fc.y ) * 0.7071;
+	float e = ( fc.x - fc.y ) * 0.7071;
+	float u = ( d + sin( e * 0.045 + sin( d * 0.021 ) * 2.0 ) * 0.9 ) / 7.0;
+	float fila = floor( u );
+	float falha = smoothstep( -0.75, -0.55, sin( e * 0.075 + fila * 12.9898 ) );
+	float traco = ( 1.0 - smoothstep( 0.1, 0.17, abs( fract( u ) - 0.5 ) ) ) * falha;
+	float sombra = 1.0 - smoothstep( 0.2, 0.8, celLuz );
+	outgoingLight = mix( outgoingLight, outgoingLight * vec3( 0.6, 0.5, 0.48 ), traco * sombra );
+}
+#endif
+` + C.opaque_fragment;
 }
 
 export function cel(params: THREE.MeshStandardMaterialParameters): THREE.MeshStandardMaterial {
   return new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: 0.12, ...params });
+}
+
+/** Tira a hachura de um material (nuvem, água). */
+export function semTinta<T extends THREE.Material>(m: T): T {
+  m.defines = { ...m.defines, SEM_TINTA: '' };
+  return m;
 }
 
 const celCache = new Map<number, THREE.MeshStandardMaterial>();
@@ -47,8 +80,14 @@ export function keyed<T extends THREE.Material>(key: string, make: () => T): T {
 /** Contorno "casco invertido": cópia inflada pela normal e vista só por dentro. */
 export function outlineMat(color: number, width = 0.02): THREE.MeshBasicMaterial {
   const m = new THREE.MeshBasicMaterial({ color, side: THREE.BackSide });
+  // a largura varia ao longo da peça, como traço de pena
   m.onBeforeCompile = (sh) => {
-    sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n\ttransformed += normalize( normal ) * ${width.toFixed(4)};`);
+    sh.vertexShader = sh.vertexShader.replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>
+	float pena = 0.82 + 0.3 * sin( dot( position, vec3( 5.1, 6.3, 4.7 ) ) ) * sin( dot( position, vec3( -3.7, 2.9, 6.1 ) ) );
+	transformed += normalize( normal ) * ${width.toFixed(4)} * pena;`,
+    );
   };
   m.customProgramCacheKey = () => `outline${width}`;
   return m;

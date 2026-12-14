@@ -7,7 +7,7 @@ import { COLS, ROWS, estagio, type CropId, type Save } from './rules';
 import { Ceu } from './ceu';
 import * as M from './models';
 
-const NEVOA = 0xe6f0d8;
+const NEVOA = 0xfbe8ae;
 
 interface Vista {
   g: THREE.Group;
@@ -34,6 +34,15 @@ interface Particula {
   total: number;
 }
 
+interface Galinha {
+  o: THREE.Object3D;
+  alvo: THREE.Vector3;
+  espera: number;
+  bica: number;
+  fase: number;
+  cercado: { x0: number; x1: number; z0: number; z1: number };
+}
+
 const easeOutBack = (k: number) => 1 + 2.4 * Math.pow(k - 1, 3) + 1.4 * Math.pow(k - 1, 2);
 
 export function posCanteiro(i: number): THREE.Vector3 {
@@ -52,6 +61,7 @@ export class Fazenda {
   private tweens: Tween[] = [];
   private parts: Particula[] = [];
   private nuvens: THREE.Object3D[] = [];
+  private galinhas: Galinha[] = [];
   private relogio = new THREE.Clock();
   private ray = new THREE.Raycaster();
   private chao = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.15);
@@ -72,7 +82,7 @@ export class Fazenda {
     this.scene.environmentIntensity = 0.12;
     this.scene.fog = new THREE.Fog(NEVOA, 40, 85);
 
-    const hemi = new THREE.HemisphereLight(0xfff1dc, 0xb7c3d8, 1.3);
+    const hemi = new THREE.HemisphereLight(0xfff1dc, 0xe6d3ae, 2.1);
     this.scene.add(hemi);
     const sol = new THREE.DirectionalLight(0xfff0d0, 2.3);
     sol.position.set(9, 18, 8);
@@ -133,65 +143,54 @@ export class Fazenda {
 
   private montarCenario() {
     const s = this.scene;
-    const chao = new THREE.Mesh(new THREE.CircleGeometry(90, 64), col(0xa3d46a));
-    chao.rotation.x = -Math.PI / 2;
-    chao.receiveShadow = true;
-    s.add(chao);
+    s.add(M.chao(90, this.renderer.capabilities.getMaxAnisotropy()));
 
     const meiaL = (COLS * M.PITCH) / 2 + 0.55;
     const meiaP = (ROWS * M.PITCH) / 2 + 0.55;
-    // terra batida em volta dos canteiros e o caminho até a porteira
-    const terra = new THREE.Mesh(M.placa(meiaL * 2 - 0.3, meiaP * 2 - 0.3, 0.04, 0.9), col(0xc9b07a));
-    terra.position.y = 0.02;
-    terra.receiveShadow = true;
-    s.add(terra);
-    const caminho = new THREE.Mesh(M.placa(1.5, 14, 0.04, 0.6), col(0xd9be8a));
-    caminho.position.set(0, 0.02, meiaP + 7);
-    caminho.receiveShadow = true;
-    s.add(caminho);
+    const por = (o: THREE.Object3D, x: number, z: number, ry = 0, y = 0) => {
+      o.position.set(x, y, z);
+      o.rotation.y = ry;
+      s.add(o);
+      return o;
+    };
+    s.add(M.terreiro(meiaL, meiaP));
     s.add(M.cerca(meiaL, meiaP, 1.8));
 
-    const casa = M.casa();
-    casa.position.set(-9.5, 0, -6);
-    casa.rotation.y = 0.55;
-    s.add(casa);
-    const celeiro = M.celeiro();
-    celeiro.position.set(9.5, 0, -6.5);
-    celeiro.rotation.y = -0.5;
-    s.add(celeiro);
-    const lago = M.lago();
-    lago.position.set(-10, 0, 5);
-    s.add(lago);
+    // gramados embaixo das construções e das árvores (o resto é palha)
+    const gramados: [number, number, number, number][] = [
+      [-10, -6.5, 5.2, 3.6], [10.2, -6.5, 5.6, 3.8], [-10.5, 5.2, 5, 3.6], [10.5, 4.5, 4.2, 3.4], [0, -12.5, 9, 2.6], [-5.5, 13, 4.5, 3], [6, 14, 4.5, 3], [-17, -4, 3.5, 5], [17, -2, 3, 5],
+    ];
+    const naGrama = (x: number, z: number) => gramados.some(([gx, gz, rx, rz]) => ((x - gx) / rx) ** 2 + ((z - gz) / rz) ** 2 < 0.8);
+    for (const [x, z, rx, rz] of gramados) por(M.gramado(rx, rz), x, z, 0, 0.03);
+
+    por(M.casa(), -9.5, -6, 0.55);
+    por(M.celeiro(), 9.3, -6.8, -0.5);
+    por(M.lago(), -10, 5, 0, 0.09);
+    por(M.poco(), -6.3, -2.2, 0.4);
+    por(M.feno(), 8.3, -2.4, -0.3);
+    por(M.espantalho(), -meiaL - 1.3, 2.2 - meiaP, 0.5);
 
     const arvores: [number, number][] = [
-      [-14, -11], [-6, -12], [-2, -13], [3, -12.5], [14, -11], [16, -3], [15, 4], [12, 9], [-15, -2], [-16, 9], [-7, 11], [7, 12], [-4, 15], [5, 17], [-19, -9], [19, -8],
+      [-14, -11], [-6, -12], [-2, -13], [3, -12.5], [14.5, -11.5], [16.5, -3], [15, 4], [12, 9], [-15, -2], [-16, 9], [-7, 11], [7, 12], [-4, 15], [5, 17], [-19, -9], [19, -8],
     ];
-    for (const [x, z] of arvores) {
-      const a = M.arvore();
-      a.position.set(x, 0, z);
-      a.rotation.y = Math.random() * 6;
-      s.add(a);
-    }
-    for (const [x, z] of [[-6.5, -3.5], [6.8, -2.6], [-7, 6.5], [7.5, 6], [-12, -6], [12, 0], [3, 9], [-3, 9.5]]) {
-      const b = M.arbusto();
-      b.position.set(x, 0, z);
-      s.add(b);
-    }
+    for (const [x, z] of arvores) por(M.arvore(), x, z, Math.random() * 6);
+    for (const [x, z] of [[-6.5, -5], [6.2, -3.6], [-7, 7.5], [7.5, 6], [-12.6, -4.2], [12.5, 0], [3, 10], [-3, 10.5], [13, -3.6]]) por(M.arbusto(), x, z, Math.random() * 6);
 
     // morros ao longe, para o horizonte não ser uma linha reta
-    for (const [x, z, sx, sy, sz] of [[-30, -40, 22, 6, 12], [5, -48, 26, 8, 12], [36, -36, 20, 5, 12], [-48, -5, 12, 5, 20], [48, 4, 12, 4, 20]]) {
-      const m = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 12), col(0x93c75e));
-      m.position.set(x, 0, z);
-      m.scale.set(sx, sy, sz);
-      s.add(m);
-    }
+    for (const [x, z, sx, sy, sz] of [[-30, -40, 22, 6, 12], [5, -48, 26, 8, 12], [36, -36, 20, 5, 12], [-48, -5, 12, 5, 20], [48, 4, 12, 4, 20]]) por(M.morro(sx, sy, sz), x, z);
 
     // tufos de capim e flores, instanciados (um desenho cada)
     const livre = (x: number, z: number) => !(Math.abs(x) < meiaL + 0.6 && Math.abs(z) < meiaP + 0.6) && !(Math.abs(x) < 1.2 && z > 0);
-    const tufos = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.05, 0.12, 2, 6), col(0x86c254), 700);
-    const flores = new THREE.InstancedMesh(new THREE.SphereGeometry(0.08, 6, 4), new THREE.MeshStandardMaterial({ roughness: 1 }), 160);
+    const tufos = new THREE.InstancedMesh(M.tufoGeo(), new THREE.MeshStandardMaterial({ roughness: 1 }), 620);
+    const flores = new THREE.InstancedMesh(M.florGeo(), new THREE.MeshStandardMaterial({ roughness: 1 }), 150);
     const mtx = new THREE.Matrix4();
-    const cores = [0xffffff, 0xf7d23e, 0xf28ab0, 0xb89af0];
+    const giro = new THREE.Quaternion();
+    const eixo = new THREE.Vector3(0, 1, 0);
+    const tam = new THREE.Vector3();
+    const lugar = new THREE.Vector3();
+    const cores = [0xfdf8ea, 0xf7d23e, 0xf29ab4, 0xe5412d];
+    const palha = new THREE.Color(0xc79a3e);
+    const capim = new THREE.Color(0x7fae58);
     let nt = 0;
     let nf = 0;
     while (nt < tufos.count || nf < flores.count) {
@@ -200,23 +199,64 @@ export class Fazenda {
       const x = Math.cos(a) * d;
       const z = Math.sin(a) * d;
       if (!livre(x, z)) continue;
+      const grama = naGrama(x, z);
+      giro.setFromAxisAngle(eixo, Math.random() * 6.28);
+      mtx.compose(lugar.set(x, grama ? 0.08 : 0, z), giro, tam.setScalar(0.8 + Math.random() * 0.7));
       if (nt < tufos.count) {
-        mtx.makeTranslation(x, 0.1, z);
+        // na palha o capim é seco; no gramado, verde
+        tufos.setColorAt(nt, grama ? capim : palha);
         tufos.setMatrixAt(nt++, mtx);
-      } else {
-        mtx.makeTranslation(x, 0.06, z);
-        flores.setMatrixAt(nf, mtx);
-        flores.setColorAt(nf++, new THREE.Color(cores[nf % cores.length]));
+      } else if (grama || Math.random() < 0.25) {
+        flores.setColorAt(nf, new THREE.Color(cores[nf % cores.length]));
+        flores.setMatrixAt(nf++, mtx);
       }
     }
     tufos.receiveShadow = flores.receiveShadow = true;
     s.add(tufos, flores);
 
     for (let j = 0; j < 7; j++) {
-      const n = M.nuvem();
-      n.position.set(-50 + j * 16 + Math.random() * 8, 13 + Math.random() * 5, -40 + Math.random() * 35);
-      s.add(n);
+      const n = por(M.nuvem(), -50 + j * 16 + Math.random() * 8, -40 + Math.random() * 35, 0, 13 + Math.random() * 5);
+      n.scale.setScalar(1.1 + Math.random() * 0.5);
       this.nuvens.push(n);
+    }
+
+    // galinhas ciscando no terreiro do celeiro
+    const cercado = { x0: meiaL + 1.4, x1: meiaL + 6.5, z0: -3.6, z1: 3.2 };
+    for (const cor of [0xfdf8ea, 0xfdf8ea, 0xc98a52, 0x4a4038]) {
+      const o = por(M.galinha(cor), THREE.MathUtils.randFloat(cercado.x0, cercado.x1), THREE.MathUtils.randFloat(cercado.z0, cercado.z1), Math.random() * 6);
+      this.galinhas.push({ o, alvo: o.position.clone(), espera: Math.random() * 3, bica: 0, fase: Math.random() * 10, cercado });
+    }
+  }
+
+  /** As galinhas andam até um ponto, param, bicam o chão e escolhem outro. */
+  private ciscar(dt: number, t: number) {
+    for (const g of this.galinhas) {
+      const o = g.o;
+      const dx = g.alvo.x - o.position.x;
+      const dz = g.alvo.z - o.position.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist > 0.08) {
+        const ang = Math.atan2(dx, dz);
+        let dif = ang - o.rotation.y;
+        dif = Math.atan2(Math.sin(dif), Math.cos(dif));
+        o.rotation.y += dif * Math.min(1, dt * 6);
+        const passo = Math.min(dist, dt * 0.9);
+        o.position.x += (dx / dist) * passo;
+        o.position.z += (dz / dist) * passo;
+        o.position.y = Math.abs(Math.sin(t * 11 + g.fase)) * 0.05;
+        o.rotation.x = Math.sin(t * 11 + g.fase) * 0.06;
+        continue;
+      }
+      o.position.y = 0;
+      g.espera -= dt;
+      // bicada: abaixa a cabeça de vez em quando enquanto espera
+      g.bica = Math.max(0, g.bica - dt);
+      if (g.bica === 0 && Math.random() < dt * 0.9) g.bica = 0.5;
+      o.rotation.x = Math.sin((1 - g.bica / 0.5) * Math.PI) * (g.bica > 0 ? 0.5 : 0);
+      if (g.espera <= 0) {
+        g.espera = 1.5 + Math.random() * 4;
+        g.alvo.set(THREE.MathUtils.randFloat(g.cercado.x0, g.cercado.x1), 0, THREE.MathUtils.randFloat(g.cercado.z0, g.cercado.z1));
+      }
     }
   }
 
@@ -292,7 +332,7 @@ export class Fazenda {
 
   marcar(i: number) {
     this.mold.visible = i >= 0;
-    if (i >= 0) this.mold.position.copy(posCanteiro(i)).setY(0.22);
+    if (i >= 0) this.mold.position.copy(posCanteiro(i)).setY(0.24);
   }
 
   /** Terra (ou folhas, ou moedas) pulando do canteiro. */
@@ -383,6 +423,7 @@ export class Fazenda {
           v.brilho.position.y = Math.sin(t * 2.5 + v.fase) * 0.08;
         }
       }
+      this.ciscar(dt, t);
       for (const n of this.nuvens) {
         n.position.x += dt * 0.6;
         if (n.position.x > 60) n.position.x = -60;
@@ -403,8 +444,8 @@ export function iconesDasSementes(ids: CropId[], montar: (id: CropId) => THREE.O
   const out: Record<string, string> = {};
   for (const id of ids) {
     const scene = new THREE.Scene();
-    scene.add(new THREE.HemisphereLight(0xfff1dc, 0xb7c3d8, 1.4));
-    const sol = new THREE.DirectionalLight(0xfff0d0, 2.2);
+    scene.add(new THREE.HemisphereLight(0xfff1dc, 0xe6d3ae, 2.2));
+    const sol = new THREE.DirectionalLight(0xfff0d0, 1.1);
     sol.position.set(2, 4, 3);
     scene.add(sol);
     const o = montar(id);

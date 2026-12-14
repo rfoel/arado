@@ -6,9 +6,10 @@ Domínio **arado.cc**, registrado no Route 53 em 2026-12-14 (conta pessoal, perf
 renovação automática desligada); hosted zone `Z02059032M0DTF5VT0N8B`. Compras só com o OK dele.
 Responder em **português do Brasil**. Gerenciador de pacotes: **pnpm**.
 
-Irmão do Kaitenmate (`../kaitenmate`), da Retrucada (`../retrucada`) e do Gatobu (`../gatobu`), com o mesmo visual
-(cel shading e contorno, `src/toon.ts`, copiado do Gatobu): dá para ler e copiar de lá, mas **nunca altere nada
-nessas pastas**.
+Irmão do Kaitenmate (`../kaitenmate`), da Retrucada (`../retrucada`) e do Gatobu (`../gatobu`): dá para ler e copiar
+de lá, mas **nunca altere nada nessas pastas**. O visual saiu do cel shading do Gatobu e virou ilustração a nanquim
+(`src/toon.ts`): contorno grosso de pena, hachura na sombra (some com `semTinta`), céu e chão de palha amarelos,
+cores da paleta `COR` em `src/models.ts`, risquinhos com `risco()`.
 
 - Jogo original: nada de nomes, personagens, arte ou telas de jogos de fazenda existentes.
 - `src/rules.ts`: regras puras (sem three.js nem DOM, tempo passado de fora). Crescimento pelo `Date.now()`:

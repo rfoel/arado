@@ -12,7 +12,7 @@
   --sol: #f2b632;
   --tomate: #d9452b;
   --apagado: #7a6a55;
-  --ceu: linear-gradient(#7cc3e8 0%, #b9e0ef 40%, #e6f0d8 62%);
+  --ceu: linear-gradient(#f5d57a 0%, #f8dd91 40%, #fbe8ae 62%);
   --borda: 0 0 0 2.5px var(--tinta);
   --sombra: 0 4px 0 rgba(43, 33, 24, 0.3);
   --mola: cubic-bezier(0.34, 1.56, 0.64, 1);
@@ -38,6 +38,15 @@ button { font-family: inherit; color: inherit; font-weight: inherit; }
 
 #stage { position: fixed; inset: 0; touch-action: none; }
 #stage canvas { display: block; }
+/* grão de papel por cima do desenho */
+#stage::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.2;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 0.35 0 0 0 0 0.24 0 0 0 0 0.14 0 0 0 1.6 -0.7'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23g)'/%3E%3C/svg%3E");
+}
 
 /* ---------- topo ---------- */
 .hud {

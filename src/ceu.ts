@@ -2,6 +2,7 @@
 // chuva. Só enfeite: quem decide se chove é o save (src/rules.ts); aqui só se desenha.
 import * as THREE from 'three';
 import { horaDoJogo } from './rules';
+import { TINTA } from './toon';
 
 /**
  * Um momento do dia: cor do alto do céu, do horizonte (e da névoa), da luz direta (sol ou lua), da luz que vem do céu
@@ -17,22 +18,23 @@ interface Momento {
   ambiente: number;
 }
 
-const NOITE = { topo: 0x1d2c55, horizonte: 0x3f5384, luz: 0x8ea6ea, forca: 0.6, luzCeu: 0x7f95d4, ambiente: 0.75 };
-const DIA = { topo: 0x7cc3e8, horizonte: 0xe6f0d8, luz: 0xfff0d0, forca: 2.3, luzCeu: 0xfff1dc, ambiente: 1.3 };
+// De dia o céu é o papel amarelado da ilustração; a noite é azul de tinta.
+const NOITE = { topo: 0x252f58, horizonte: 0x4a5a8c, luz: 0x9db2ee, forca: 0.35, luzCeu: 0x8a9ed8, ambiente: 1.26 };
+const DIA = { topo: 0xf5d57a, horizonte: 0xfbe8ae, luz: 0xfff3d6, forca: 1.1, luzCeu: 0xfff4de, ambiente: 2.13 };
 const MOMENTOS: Momento[] = [
   { h: 0, ...NOITE },
   { h: 0.2, ...NOITE },
-  { h: 0.25, topo: 0x5a6fa0, horizonte: 0xf3a67f, luz: 0xff9a5c, forca: 1.1, luzCeu: 0xf2b48e, ambiente: 0.95 },
-  { h: 0.3, topo: 0x86b9df, horizonte: 0xffd29a, luz: 0xffbf7a, forca: 1.8, luzCeu: 0xffd9b0, ambiente: 1.1 },
+  { h: 0.25, topo: 0x7a6f9a, horizonte: 0xf3a67f, luz: 0xff9a5c, forca: 0.55, luzCeu: 0xf2b48e, ambiente: 1.5 },
+  { h: 0.3, topo: 0xf2b872, horizonte: 0xfbd79a, luz: 0xffc587, forca: 0.9, luzCeu: 0xffdcb4, ambiente: 1.82 },
   { h: 0.37, ...DIA },
   { h: 0.63, ...DIA },
-  { h: 0.7, topo: 0x7aa6d6, horizonte: 0xffc58a, luz: 0xffad62, forca: 1.8, luzCeu: 0xffcfa0, ambiente: 1.1 },
-  { h: 0.75, topo: 0x4f5f95, horizonte: 0xec8a6c, luz: 0xff8650, forca: 1.1, luzCeu: 0xe9a08a, ambiente: 0.95 },
+  { h: 0.7, topo: 0xf0a868, horizonte: 0xfbcb8e, luz: 0xffb06a, forca: 0.9, luzCeu: 0xffd2a4, ambiente: 1.82 },
+  { h: 0.75, topo: 0x6a5f95, horizonte: 0xec8a6c, luz: 0xff8650, forca: 0.55, luzCeu: 0xe9a08a, ambiente: 1.5 },
   { h: 0.8, ...NOITE },
   { h: 1, ...NOITE },
 ];
 /** Cinza da chuva, misturado nas cores conforme a força dela. */
-const CHUVOSO = new THREE.Color(0x8d99a6);
+const CHUVOSO = new THREE.Color(0x9a9c96);
 
 const cor = new THREE.Color();
 const c2 = new THREE.Color();
@@ -62,8 +64,15 @@ export class Ceu {
     private reduzido: boolean,
   ) {
     const fundo = { fog: false, depthWrite: false };
-    this.disco = new THREE.Mesh(new THREE.SphereGeometry(4.5, 24, 12), new THREE.MeshBasicMaterial({ color: 0xffe7a0, ...fundo }));
-    this.lua = new THREE.Mesh(new THREE.SphereGeometry(3, 24, 12), new THREE.MeshBasicMaterial({ color: 0xf1f0e4, ...fundo }));
+    this.disco = new THREE.Mesh(new THREE.SphereGeometry(4.5, 24, 12), new THREE.MeshBasicMaterial({ color: 0xfffbe6, ...fundo }));
+    this.lua = new THREE.Mesh(new THREE.SphereGeometry(3, 24, 12), new THREE.MeshBasicMaterial({ color: 0xf6f1dc, ...fundo }));
+    // contorno de tinta nos astros
+    const tinta = new THREE.MeshBasicMaterial({ color: TINTA, side: THREE.BackSide, ...fundo });
+    for (const astro of [this.disco, this.lua]) {
+      const aro = new THREE.Mesh(astro.geometry, tinta);
+      aro.scale.setScalar(1.07);
+      astro.add(aro);
+    }
     scene.add(this.disco, this.lua);
 
     const n = reduzido ? 250 : 900;
@@ -71,7 +80,7 @@ export class Ceu {
     for (let k = 0; k < n; k++) this.soltarGota(k, Math.random() * 16);
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
-    this.gotas = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: 0xd6e6f5, transparent: true, opacity: 0 }));
+    this.gotas = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: 0x6f8fa8, transparent: true, opacity: 0 }));
     this.gotas.frustumCulled = false;
     this.gotas.visible = false;
     scene.add(this.gotas);
