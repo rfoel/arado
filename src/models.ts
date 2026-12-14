@@ -1,6 +1,7 @@
 // Modelos do sítio, montados com formas simples e cores chapadas (col) e "assados" com bake para poucos desenhos
 // por quadro. Unidades: um canteiro tem TILE de lado; as plantas saem com a base em y = 0.
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { bake, col, outlineMat, proto, texMat } from './toon';
 import type { CropId } from './rules';
 
@@ -13,8 +14,9 @@ export const CONTORNO = outlineMat(0x2b2118, 0.024);
 const CONTORNO_FINO = outlineMat(0x2b2118, 0.012);
 
 const GEO = {
-  sph: new THREE.SphereGeometry(1, 12, 8),
-  ico: new THREE.IcosahedronGeometry(1, 1),
+  sph: new THREE.SphereGeometry(1, 16, 12),
+  ico: new THREE.IcosahedronGeometry(1, 3),
+  cap: new THREE.CapsuleGeometry(0.5, 1, 4, 10),
   cyl: new THREE.CylinderGeometry(1, 1, 1, 8),
   cone: new THREE.ConeGeometry(1, 1, 8),
   box: new THREE.BoxGeometry(1, 1, 1),
@@ -22,7 +24,41 @@ const GEO = {
 
 type V3 = [number, number, number];
 
+const caixas = new Map<string, THREE.BufferGeometry>();
+/** Caixa de quinas redondas no tamanho certo (escalar uma caixa unitária deformaria o arredondado). */
+function caixa(w: number, h: number, d: number): THREE.BufferGeometry {
+  const k = `${w}|${h}|${d}`;
+  let g = caixas.get(k);
+  if (!g) caixas.set(k, (g = new RoundedBoxGeometry(w, h, d, 3, Math.min(0.2, (Math.min(w, h, d) / 2) * 0.85))));
+  return g;
+}
+
+/** Placa de cantos bem redondos vista de cima (canteiros, terra, caminho), com a borda de cima boleada. */
+export function placa(w: number, d: number, h: number, r: number): THREE.BufferGeometry {
+  const s = new THREE.Shape();
+  const x = -w / 2;
+  const y = -d / 2;
+  s.moveTo(x + r, y);
+  s.lineTo(x + w - r, y);
+  s.quadraticCurveTo(x + w, y, x + w, y + r);
+  s.lineTo(x + w, y + d - r);
+  s.quadraticCurveTo(x + w, y + d, x + w - r, y + d);
+  s.lineTo(x + r, y + d);
+  s.quadraticCurveTo(x, y + d, x, y + d - r);
+  s.lineTo(x, y + r);
+  s.quadraticCurveTo(x, y, x + r, y);
+  const b = Math.min(0.05, h * 0.4);
+  const g = new THREE.ExtrudeGeometry(s, { depth: h - 2 * b, bevelEnabled: true, bevelThickness: b, bevelSize: b * 0.8, bevelSegments: 3, curveSegments: 8 });
+  g.rotateX(-Math.PI / 2);
+  g.translate(0, -h / 2 + b, 0);
+  return g;
+}
+
 function p(parent: THREE.Object3D, geo: THREE.BufferGeometry, cor: number | THREE.Material, pos: V3, esc: V3, rot: V3 = [0, 0, 0]) {
+  if (geo === GEO.box) {
+    geo = caixa(...esc);
+    esc = [1, 1, 1];
+  }
   const o = new THREE.Mesh(geo, typeof cor === 'number' ? col(cor) : cor);
   o.position.set(...pos);
   o.scale.set(...esc);
@@ -46,12 +82,15 @@ function folha(g: THREE.Object3D, a: number, tilt: number, len: number, larg: nu
 
 function prisma(w: number, h: number, len: number): THREE.BufferGeometry {
   const s = new THREE.Shape();
+  const t = 0.16;
   s.moveTo(-w / 2, 0);
   s.lineTo(w / 2, 0);
-  s.lineTo(0, h);
+  s.lineTo(t * (w / 2) / h, h - t);
+  s.quadraticCurveTo(0, h + t * 0.4, -t * (w / 2) / h, h - t);
   s.closePath();
-  const g = new THREE.ExtrudeGeometry(s, { depth: len, bevelEnabled: false });
-  g.translate(0, 0, -len / 2);
+  const b = Math.min(0.08, len / 4);
+  const g = new THREE.ExtrudeGeometry(s, { depth: len - 2 * b, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 3, curveSegments: 8 });
+  g.translate(0, 0, -len / 2 + b);
   return g;
 }
 
@@ -228,23 +267,23 @@ export function canteiro(tipo: 'mato' | 'grama' | 'arado' | 'plantado'): THREE.O
   return proto(`tile:${tipo}`, tipo === 'mato' ? 4 : 1, () => {
     const g = new THREE.Group();
     if (tipo === 'grama') {
-      p(g, GEO.box, 0x93cf5e, [0, 0.06, 0], [TILE, 0.12, TILE]);
-      for (let j = 0; j < 6; j++) p(g, GEO.cone, 0x7bbd4a, [rnd(-0.6, 0.6), 0.17, rnd(-0.6, 0.6)], [0.05, 0.12, 0.05]);
+      p(g, placa(TILE, TILE, 0.12, 0.28), 0x93cf5e, [0, 0.06, 0], [1, 1, 1]);
+      for (let j = 0; j < 6; j++) p(g, GEO.sph, 0x7bbd4a, [rnd(-0.55, 0.55), 0.13, rnd(-0.55, 0.55)], [0.07, 0.05, 0.07]);
     } else if (tipo === 'mato') {
-      p(g, GEO.box, 0x7cb34c, [0, 0.05, 0], [TILE, 0.1, TILE]);
+      p(g, placa(TILE, TILE, 0.1, 0.28), 0x7cb34c, [0, 0.05, 0], [1, 1, 1]);
       for (let j = 0; j < 9; j++) {
         const x = rnd(-0.6, 0.6);
         const z = rnd(-0.6, 0.6);
         const h = rnd(0.25, 0.45);
-        p(g, GEO.cone, j % 2 ? 0x6aa53f : 0x5e9a38, [x, 0.1 + h / 2, z], [0.07, h, 0.07], [rnd(-0.2, 0.2), 0, rnd(-0.2, 0.2)]);
+        p(g, GEO.cap, j % 2 ? 0x6aa53f : 0x5e9a38, [x, 0.1 + h / 2, z], [0.11, h * 0.6, 0.11], [rnd(-0.25, 0.25), 0, rnd(-0.25, 0.25)]);
       }
       p(g, GEO.ico, 0xa9a39a, [rnd(-0.5, 0.5), 0.14, rnd(-0.5, 0.5)], [0.16, 0.1, 0.13], [0, rnd(0, 3), 0]);
       if (Math.random() < 0.6) p(g, GEO.ico, 0x5fa043, [rnd(-0.4, 0.4), 0.22, rnd(-0.4, 0.4)], [0.24, 0.18, 0.24]);
     } else {
       const solo = tipo === 'plantado' ? 0x84552f : 0x9a6a40;
       const sulco = tipo === 'plantado' ? 0x6f4426 : 0x845632;
-      p(g, GEO.box, solo, [0, 0.07, 0], [TILE, 0.14, TILE]);
-      for (const z of [-0.45, 0, 0.45]) p(g, GEO.box, sulco, [0, 0.16, z], [TILE * 0.9, 0.07, 0.26]);
+      p(g, placa(TILE, TILE, 0.14, 0.28), solo, [0, 0.07, 0], [1, 1, 1]);
+      for (const z of [-0.45, 0, 0.45]) p(g, GEO.cap, sulco, [0, 0.15, z], [0.13, TILE * 0.44, 0.27], [0, 0, Math.PI / 2]);
     }
     return bake(g, CONTORNO);
   });
@@ -385,13 +424,25 @@ export function brilho(): THREE.Object3D {
 export function moldura(): THREE.Object3D {
   const g = new THREE.Group();
   const m = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false });
-  const L = TILE + 0.1;
-  const e = 0.07;
-  for (const [x, z, w, d] of [[0, L / 2, L + e, e], [0, -L / 2, L + e, e], [L / 2, 0, e, L], [-L / 2, 0, e, L]] as const) {
-    const b = new THREE.Mesh(GEO.box, m);
-    b.position.set(x, 0, z);
-    b.scale.set(w, 0.04, d);
-    g.add(b);
-  }
+  const anel = new THREE.Shape();
+  const furo = new THREE.Path();
+  const ret = (sh: THREE.Path, l: number, r: number) => {
+    const a = l / 2;
+    sh.moveTo(-a + r, -a);
+    sh.lineTo(a - r, -a);
+    sh.quadraticCurveTo(a, -a, a, -a + r);
+    sh.lineTo(a, a - r);
+    sh.quadraticCurveTo(a, a, a - r, a);
+    sh.lineTo(-a + r, a);
+    sh.quadraticCurveTo(-a, a, -a, a - r);
+    sh.lineTo(-a, -a + r);
+    sh.quadraticCurveTo(-a, -a, -a + r, -a);
+  };
+  ret(anel, TILE + 0.16, 0.34);
+  ret(furo, TILE + 0.02, 0.27);
+  anel.holes.push(furo);
+  const geo = new THREE.ShapeGeometry(anel, 10);
+  geo.rotateX(-Math.PI / 2);
+  g.add(new THREE.Mesh(geo, m));
   return g;
 }

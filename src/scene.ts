@@ -136,11 +136,11 @@ export class Fazenda {
     const meiaL = (COLS * M.PITCH) / 2 + 0.55;
     const meiaP = (ROWS * M.PITCH) / 2 + 0.55;
     // terra batida em volta dos canteiros e o caminho até a porteira
-    const terra = new THREE.Mesh(new THREE.BoxGeometry(meiaL * 2 - 0.3, 0.04, meiaP * 2 - 0.3), col(0xc9b07a));
+    const terra = new THREE.Mesh(M.placa(meiaL * 2 - 0.3, meiaP * 2 - 0.3, 0.04, 0.9), col(0xc9b07a));
     terra.position.y = 0.02;
     terra.receiveShadow = true;
     s.add(terra);
-    const caminho = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.04, 14), col(0xd9be8a));
+    const caminho = new THREE.Mesh(M.placa(1.5, 14, 0.04, 0.6), col(0xd9be8a));
     caminho.position.set(0, 0.02, meiaP + 7);
     caminho.receiveShadow = true;
     s.add(caminho);
@@ -183,7 +183,7 @@ export class Fazenda {
 
     // tufos de capim e flores, instanciados (um desenho cada)
     const livre = (x: number, z: number) => !(Math.abs(x) < meiaL + 0.6 && Math.abs(z) < meiaP + 0.6) && !(Math.abs(x) < 1.2 && z > 0);
-    const tufos = new THREE.InstancedMesh(new THREE.ConeGeometry(0.06, 0.24, 4), col(0x86c254), 700);
+    const tufos = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.05, 0.12, 2, 6), col(0x86c254), 700);
     const flores = new THREE.InstancedMesh(new THREE.SphereGeometry(0.08, 6, 4), new THREE.MeshStandardMaterial({ roughness: 1 }), 160);
     const mtx = new THREE.Matrix4();
     const cores = [0xffffff, 0xf7d23e, 0xf28ab0, 0xb89af0];
@@ -294,7 +294,7 @@ export class Fazenda {
   poeira(i: number, cores: number[], n = 14, forca = 1) {
     if (this.reduzido) n = Math.ceil(n / 3);
     const base = posCanteiro(i);
-    const geo = new THREE.IcosahedronGeometry(1, 0);
+    const geo = new THREE.IcosahedronGeometry(1, 2);
     for (let k = 0; k < n; k++) {
       const o = new THREE.Mesh(geo, col(cores[k % cores.length]));
       const s = 0.05 + Math.random() * 0.06;
