@@ -4,19 +4,31 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc -p . && vite build",
+    "dev": "DEV_LOGIN_CODES=1 tsx watch server/index.ts & vite",
+    "dev:client": "vite",
+    "server": "DEV_LOGIN_CODES=1 tsx watch server/index.ts",
+    "build": "tsc -p . && tsc -p server && vite build",
+    "build:web": "vite build",
     "preview": "vite preview",
     "test": "tsx --test test/*.test.ts",
-    "typecheck": "tsc -p ."
+    "typecheck": "tsc -p . && tsc -p server && pnpm --filter @arado/emails typecheck",
+    "emails": "pnpm --filter @arado/emails dev",
+    "deploy": "sst deploy --stage production"
   },
   "packageManager": "pnpm@11.24.0",
   "dependencies": {
+    "@arado/emails": "workspace:*",
+    "@aws-sdk/client-dynamodb": "^3.1189.0",
+    "@aws-sdk/client-sesv2": "^3.1189.0",
+    "@aws-sdk/lib-dynamodb": "^3.1189.0",
+    "pegada": "0.2.0",
     "three": "^0.187.0"
   },
   "devDependencies": {
+    "@types/aws-lambda": "^8.10.165",
     "@types/node": "^26.6.11",
     "@types/three": "^0.187.0",
+    "sst": "^4.17.2",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vite": "^8.3.8"

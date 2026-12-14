@@ -5,6 +5,9 @@ import { bake, outlineMat } from './toon';
 import { planta } from './models';
 import { som } from './audio';
 import * as R from './rules';
+import { iniciarAnalytics, track } from './analytics';
+import { Conta } from './conta';
+import { Cartas } from './cartas';
 
 const CHAVE = 'arado:v1';
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -17,9 +20,12 @@ function carregar(): R.Save {
   return R.novoSitio(Date.now());
 }
 let save = carregar();
+/** A conta (src/conta.ts); criada lá embaixo, depois da interface. */
+let conta: Conta | null = null;
 const salvar = () => {
   save.visto = Date.now();
   localStorage.setItem(CHAVE, JSON.stringify(save));
+  conta?.mudou();
 };
 som.ligar(save.som);
 
@@ -81,9 +87,10 @@ function bandeja() {
     const trancado = nivel < c.nivel;
     b.classList.toggle('trancado', trancado);
     b.classList.toggle('sel', save.semente === c.id);
-    b.classList.toggle('sem-moeda', !trancado && save.moedas < c.custo);
-    b.title = trancado ? '' : `${c.nome}: custa ${c.custo}, vende por ${c.venda}, fica pronta em ${R.fmtTempo(c.tempo)}`;
-    b.querySelector('.info')!.innerHTML = trancado ? `Nível ${c.nivel}` : `${MOEDA_SVG}${c.custo} · ${R.fmtTempo(c.tempo)}`;
+    const custo = R.custoPlantio(save, c.id);
+    b.classList.toggle('sem-moeda', !trancado && save.moedas < custo);
+    b.title = trancado ? '' : `${c.nome}: custa ${custo}, vende por ${c.venda}, fica pronta em ${R.fmtTempo(c.tempo)}`;
+    b.querySelector('.info')!.innerHTML = trancado ? `Nível ${c.nivel}` : `${custo ? `${MOEDA_SVG}${custo}` : 'grátis'} · ${R.fmtTempo(c.tempo)}`;
   }
 }
 
@@ -123,14 +130,15 @@ function passo() {
   let txt = '';
   if (save.colheitas < 3 && $('abertura').hidden) {
     const tem = (k: R.Plot['k']) => save.plots.some((p) => p.k === k);
-    const prontas = save.plots.some((p) => R.pronta(p, now));
+    const prontas = save.plots.some((p) => R.pronta(p, now, save.chuvas));
     if (prontas) txt = 'Toque na plantação pronta para colher';
-    else if (tem('arado') && save.moedas >= R.CROP[save.semente].custo) txt = `Toque no canteiro arado para plantar ${R.CROP[save.semente].nome.toLowerCase()}`;
+    else if (tem('arado') && save.moedas >= R.custoPlantio(save, save.semente)) txt = `Toque no canteiro arado para plantar ${R.CROP[save.semente].nome.toLowerCase()}`;
     else if (tem('grama') && !tem('plantado')) txt = 'Toque num canteiro de grama para arar';
     else if (tem('plantado')) txt = 'Agora é esperar crescer';
   }
   if (el.textContent !== txt) el.textContent = txt;
-  el.hidden = !txt;
+  // a faixa da mira (cartas.ts) fica no mesmo lugar
+  el.hidden = !txt || !$('mira').hidden;
 }
 
 // ---------- ações nos canteiros ----------
@@ -189,6 +197,7 @@ function agir(i: number, acao: R.Acao): boolean {
   if (depois > antes) {
     const novas = R.liberaNoNivel(depois).map((c) => c.nome.toLowerCase());
     setTimeout(() => som.nivel(), 250);
+    track('nivel_subiu', { nivel: depois });
     aviso(novas.length ? `Nível ${depois}! Agora dá para plantar ${novas.join(' e ')}.` : `Nível ${depois}!`, true);
     for (let k = 0; k < 4; k++) setTimeout(() => fazenda.poeira(i, [0xf2b632, 0xf28ab0, 0x7cc3e8, 0x8fd457], 14, 1.6), k * 120);
   }
@@ -210,6 +219,12 @@ stage.addEventListener(
     if (e.button !== 0) return;
     const i = fazenda.pick(e.clientX, e.clientY);
     if (i < 0) return;
+    // com uma carta na mira (adubo), o toque escolhe o canteiro
+    if (cartas.mirandoAgora) {
+      cartas.alvo(i);
+      fazenda.controls.enabled = false;
+      return;
+    }
     const acao = R.acaoPara(save, i, Date.now());
     if (acao === 'limpar') {
       abrirLimpar(i);
@@ -283,14 +298,14 @@ function desenharDica() {
       html = 'Arar';
       break;
     case 'plantar':
-      html = `Plantar ${R.CROP[save.semente].nome.toLowerCase()} <span class="apagado">· ${R.CROP[save.semente].custo}</span>`;
+      html = `Plantar ${R.CROP[save.semente].nome.toLowerCase()} <span class="apagado">· ${R.custoPlantio(save, save.semente) || 'grátis'}</span>`;
       break;
     case 'colher':
-      html = p.k === 'plantado' ? `Colher ${R.CROP[p.crop].nome.toLowerCase()} <span class="apagado">· +${R.CROP[p.crop].venda}</span>` : '';
+      html = p.k === 'plantado' ? `Colher ${R.CROP[p.crop].nome.toLowerCase()} <span class="apagado">· +${save.efeitos.venda ? Math.round(R.CROP[p.crop].venda * R.VENDA_EXTRA) : R.CROP[p.crop].venda}</span>` : '';
       break;
     case 'esperar':
       if (p.k === 'plantado')
-        html = `${R.CROP[p.crop].nome} <span class="apagado">· falta ${R.fmtTempo(R.falta(p, now))}</span><div class="barrinha"><i style="width:${R.progresso(p, now) * 100}%"></i></div>`;
+        html = `${R.CROP[p.crop].nome} <span class="apagado">· falta ${R.fmtTempo(R.falta(p, now, save.chuvas))}</span><div class="barrinha"><i style="width:${R.progresso(p, now, save.chuvas) * 100}%"></i></div>`;
       break;
   }
   if (el.innerHTML !== html) el.innerHTML = html;
@@ -343,13 +358,52 @@ $('btn-recomecar').onclick = () => {
     setTimeout(() => (confirmaRecomecar = false), 3000);
     return;
   }
-  save = R.novoSitio(Date.now());
-  salvar();
-  fazenda.sync(save, Date.now());
-  hud();
-  passo();
+  trocarSitio(R.novoSitio(Date.now()));
+  track('recomecou');
   $('ajustes').hidden = true;
 };
+
+/** Troca o sítio inteiro (recomeçar, ou o da conta ao entrar ou vindo de outro aparelho). */
+function trocarSitio(novo: R.Save) {
+  save = novo;
+  som.ligar(save.som);
+  salvar();
+  fazenda.sync(save, Date.now());
+  moedasNaTela = save.moedas;
+  hud();
+  segSom();
+  passo();
+  cartas.desenhar();
+}
+
+// ---------- feira e cartas ----------
+
+const cartas = new Cartas({
+  save: () => save,
+  mudou() {
+    salvar();
+    fazenda.sync(save, Date.now());
+    hud();
+    passo();
+  },
+  aviso,
+  choveu(forte) {
+    if (forte) som.trovao();
+    clima();
+  },
+  adubou(i) {
+    fazenda.sync(save, Date.now(), i);
+    fazenda.poeira(i, [0x8a5a35, 0x8fd457, 0x6f4426], 16, 1);
+  },
+});
+
+/** Chuva na cena e no som, conforme o save. */
+function clima() {
+  const ch = R.chovendo(save, Date.now());
+  const forca = ch ? (ch.mult >= 3 ? 1 : 0.6) : 0;
+  fazenda.ceu.chover(forca);
+  som.chuva(forca);
+}
 for (const el of document.querySelectorAll<HTMLElement>('.overlay')) {
   el.addEventListener('pointerdown', (e) => {
     if (e.target === el && el.id !== 'abertura') el.hidden = true;
@@ -357,14 +411,16 @@ for (const el of document.querySelectorAll<HTMLElement>('.overlay')) {
   for (const b of el.querySelectorAll<HTMLElement>('[data-fechar]')) b.onclick = () => (el.hidden = true);
 }
 addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') for (const el of document.querySelectorAll<HTMLElement>('.overlay:not(#abertura)')) el.hidden = true;
+  if (e.key !== 'Escape') return;
+  for (const el of document.querySelectorAll<HTMLElement>('.overlay:not(#abertura)')) el.hidden = true;
+  if (cartas.mirandoAgora) cartas.pararMira();
 });
 
 // ---------- abertura ----------
 
 {
   const now = Date.now();
-  const prontas = save.plots.filter((p) => R.pronta(p, now)).length;
+  const prontas = save.plots.filter((p) => R.pronta(p, now, save.chuvas)).length;
   const novo = save.colheitas === 0 && !save.plots.some((p) => p.k !== 'grama' && p.k !== 'mato');
   if (!novo) {
     $('btn-jogar').textContent = 'Continuar';
@@ -377,22 +433,42 @@ addEventListener('keydown', (e) => {
     som.destravar();
     som.clique();
     $('abertura').hidden = true;
+    track('jogar', { novo: $('btn-jogar').textContent === 'Jogar' });
     passo();
   };
 }
 
 hud();
 segSom();
+cartas.desenhar();
+clima();
 
 // o tempo corre: estágios novos, dica com o tempo que falta, passo a passo
 setInterval(() => {
   fazenda.sync(save, Date.now());
   desenharDica();
   passo();
+  cartas.desenhar();
+  clima();
 }, 500);
-addEventListener('visibilitychange', () => document.hidden && salvar());
+addEventListener('visibilitychange', () => {
+  if (!document.hidden) return;
+  salvar();
+  void conta?.enviar(true);
+});
 
-// para depurar no console: arado.save, arado.adiantar(segundos)
+// conta (opcional): o sítio guardado na nuvem
+conta = new Conta(
+  () => save,
+  (novo, motivo) => {
+    trocarSitio(novo);
+    aviso(motivo === 'entrar' ? 'Pronto: este é o sítio da sua conta.' : 'Sítio atualizado com o do outro aparelho.', true);
+  },
+);
+void conta.init();
+iniciarAnalytics();
+
+// para depurar no console: arado.save, arado.adiantar(segundos), arado.hora(0 a 1, ou null para voltar ao relógio)
 Object.assign(window, {
   arado: {
     get save() {
@@ -400,6 +476,9 @@ Object.assign(window, {
     },
     posCanteiro,
     tela: (i: number) => fazenda.naTela(i, 0.15),
+    hora(h: number | null) {
+      fazenda.ceu.fixa = h;
+    },
     adiantar(seg: number) {
       for (const p of save.plots) if (p.k === 'plantado') p.t -= seg * 1000;
       salvar();

@@ -44,12 +44,63 @@ function ruido(dur: number, vol: number, corte: number) {
   s.start();
 }
 
+/** Chuva contínua: ruído filtrado em laço, com o volume indo devagar até a força da chuva. */
+let chuva: { g: GainNode; s: AudioBufferSourceNode } | null = null;
+let forcaChuva = 0;
+
+function ajustarChuva() {
+  const c = ligado ? ctx : null;
+  if (!c || forcaChuva <= 0) {
+    if (chuva && ctx) {
+      chuva.g.gain.setTargetAtTime(0, ctx.currentTime, 0.8);
+      const velha = chuva;
+      setTimeout(() => velha.s.stop(), 4000);
+      chuva = null;
+    }
+    return;
+  }
+  if (!chuva) {
+    const n = c.sampleRate * 2;
+    const buf = c.createBuffer(1, n, c.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+    const s = c.createBufferSource();
+    s.buffer = buf;
+    s.loop = true;
+    const f = c.createBiquadFilter();
+    f.type = 'bandpass';
+    f.frequency.value = 1800;
+    f.Q.value = 0.4;
+    const g = c.createGain();
+    g.gain.value = 0;
+    s.connect(f).connect(g).connect(c.destination);
+    s.start();
+    chuva = { g, s };
+  }
+  chuva.g.gain.setTargetAtTime(0.05 + forcaChuva * 0.07, c.currentTime, 0.8);
+}
+
 export const som = {
   ligar(v: boolean) {
     ligado = v;
+    ajustarChuva();
+  },
+  /** Barulho de chuva (0 para). Só toca depois do primeiro toque na página (destravar). */
+  chuva(forca: number) {
+    if (forca === forcaChuva) return;
+    forcaChuva = forca;
+    ajustarChuva();
+  },
+  trovao() {
+    ruido(1.4, 0.35, 220);
+  },
+  carta() {
+    tom(420, 0.09, 'triangle', 0.07, 0, 620);
+    tom(940, 0.12, 'sine', 0.05, 0.06);
   },
   destravar() {
     ac();
+    if (forcaChuva > 0 && !chuva) ajustarChuva();
   },
   arar() {
     ruido(0.18, 0.5, 700);

@@ -23,10 +23,17 @@
         <svg class="moeda" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#f2b632" stroke="#2b2118" stroke-width="2" /><circle cx="12" cy="12" r="6" fill="none" stroke="#c98a12" stroke-width="2" /></svg>
         <b id="moedas">0</b>
       </div>
+      <button id="btn-feira" class="icone" aria-label="Feira">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v10h16V10" fill="#f1e3c3" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /><path d="M2.5 10 4.5 4h15l2 6z" fill="#3f8f3a" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /><path d="M9 4 8 10m7-6 1 6" stroke="currentColor" stroke-width="2" /><path d="M2.5 10a2.4 2.4 0 0 0 5.5 0 2 2 0 0 0 4 0 2 2 0 0 0 4 0 2.4 2.4 0 0 0 5.5 0" fill="#f1e3c3" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /><path d="M9.5 20v-5h5v5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /></svg>
+      </button>
       <button id="btn-ajustes" class="icone" aria-label="Ajustes">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Zm8 3.5-.1-1.2 2-1.6-2-3.4-2.4 1a8 8 0 0 0-2-1.2L15 3h-4l-.5 2.6a8 8 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6L6 12l.1 1.2-2 1.6 2 3.4 2.4-1a8 8 0 0 0 2 1.2L11 21h4l.5-2.6a8 8 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6.1-1.2Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /></svg>
       </button>
     </header>
+
+    <div id="efeitos" class="efeitos" aria-live="polite"></div>
+    <div id="mao" class="mao" aria-label="Suas cartas" hidden></div>
+    <div id="mira" class="mira" hidden><span>Toque num canteiro plantado</span><button id="mira-cancelar" class="link">Cancelar</button></div>
 
     <p id="passo" class="passo" hidden></p>
     <nav id="sementes" class="sementes" aria-label="Sementes"></nav>
@@ -42,6 +49,7 @@
         <p class="tagline">Are, plante, espere crescer e colha.</p>
         <p id="resumo" class="resumo" hidden></p>
         <button id="btn-jogar" class="botao">Jogar</button>
+        <button id="btn-abertura-entrar" class="link" hidden>Já tem conta? Entrar</button>
       </div>
     </div>
 
@@ -59,8 +67,57 @@
       <div class="cartao">
         <h2>Ajustes</h2>
         <div class="campo"><span>Som</span><div class="seg" id="seg-som"><button data-v="1">Ligado</button><button data-v="0">Desligado</button></div></div>
+        <div id="conta" class="conta" hidden>
+          <div id="conta-fora">
+            <p>Entre com seu email para guardar o sítio e jogar em qualquer aparelho.</p>
+            <button id="btn-entrar" class="botao claro">Entrar com email</button>
+          </div>
+          <div id="conta-dentro" hidden>
+            <p>Sítio guardado na conta<br /><b id="conta-email"></b></p>
+            <button id="btn-sair" class="link">Sair da conta</button>
+          </div>
+        </div>
         <button id="btn-recomecar" class="link perigo">Recomeçar o sítio do zero</button>
         <button class="botao" data-fechar>Voltar</button>
+      </div>
+    </div>
+
+    <div id="feira" class="overlay" hidden>
+      <div class="cartao largo">
+        <h2>Feira</h2>
+        <p class="sub">Três cartas novas todo dia, à meia-noite.</p>
+        <div id="feira-cartas" class="cartas"></div>
+        <p id="feira-mao" class="sub"></p>
+        <button id="btn-trocar" class="link trocar"></button>
+        <button class="botao" data-fechar>Voltar para a roça</button>
+      </div>
+    </div>
+
+    <div id="usar" class="overlay" hidden>
+      <div class="cartao">
+        <div id="carta-grande" class="carta grande"></div>
+        <button id="btn-usar" class="botao">Usar agora</button>
+        <button class="link" data-fechar>Guardar</button>
+      </div>
+    </div>
+
+    <div id="entrar" class="overlay" hidden>
+      <div class="cartao">
+        <form id="entrar-email">
+          <h2>Entrar</h2>
+          <p>A gente manda um código para o seu email. Sem senha.</p>
+          <input name="email" type="email" autocomplete="email" required maxlength="254" placeholder="seu@email.com" aria-label="Email" />
+          <button class="botao" type="submit">Mandar código</button>
+        </form>
+        <form id="entrar-codigo" hidden>
+          <h2>Confira o email</h2>
+          <p>Mandamos um código de 6 números para <b id="entrar-para"></b>.</p>
+          <input name="code" class="codigo" inputmode="numeric" autocomplete="one-time-code" required minlength="6" maxlength="6" placeholder="000000" aria-label="Código" />
+          <button class="botao" type="submit">Entrar</button>
+          <button type="button" class="link" id="entrar-voltar">Trocar o email</button>
+        </form>
+        <p id="entrar-erro" class="erro" role="alert" hidden></p>
+        <button type="button" class="link" data-fechar>Agora não</button>
       </div>
     </div>
 

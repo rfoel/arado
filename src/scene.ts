@@ -4,6 +4,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { col } from './toon';
 import { COLS, ROWS, estagio, type CropId, type Save } from './rules';
+import { Ceu } from './ceu';
 import * as M from './models';
 
 const NEVOA = 0xe6f0d8;
@@ -55,6 +56,8 @@ export class Fazenda {
   private ray = new THREE.Raycaster();
   private chao = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.15);
   private reduzido = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  /** Sol, lua, cor do céu e chuva (src/ceu.ts). */
+  readonly ceu: Ceu;
 
   constructor(private el: HTMLElement) {
     const r = (this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }));
@@ -69,7 +72,8 @@ export class Fazenda {
     this.scene.environmentIntensity = 0.12;
     this.scene.fog = new THREE.Fog(NEVOA, 40, 85);
 
-    this.scene.add(new THREE.HemisphereLight(0xfff1dc, 0xb7c3d8, 1.3));
+    const hemi = new THREE.HemisphereLight(0xfff1dc, 0xb7c3d8, 1.3);
+    this.scene.add(hemi);
     const sol = new THREE.DirectionalLight(0xfff0d0, 2.3);
     sol.position.set(9, 18, 8);
     sol.castShadow = true;
@@ -82,6 +86,7 @@ export class Fazenda {
     sol.shadow.bias = -0.0006;
     sol.shadow.normalBias = 0.03;
     this.scene.add(sol);
+    this.ceu = new Ceu(this.scene, sol, hemi, this.reduzido);
 
     this.montarCenario();
 
@@ -232,7 +237,7 @@ export class Fazenda {
         v.tileKey = tileKey;
         if (!primeira && i === anim) this.pulo(v.tile, 0.35);
       }
-      const est = p.k === 'plantado' ? estagio(p, now) : -1;
+      const est = p.k === 'plantado' ? estagio(p, now, s.chuvas) : -1;
       const cropKey = p.k === 'plantado' ? `${p.crop}:${est}` : '';
       if (cropKey !== v.cropKey) {
         const velha = v.crop;
@@ -384,6 +389,7 @@ export class Fazenda {
       }
     }
     this.mold.scale.setScalar(1 + Math.sin(t * 5) * 0.012);
+    this.ceu.quadro(dt, Date.now());
     this.renderer.render(this.scene, this.camera);
   }
 }

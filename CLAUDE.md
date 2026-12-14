@@ -13,10 +13,29 @@ nessas pastas**.
 - Jogo original: nada de nomes, personagens, arte ou telas de jogos de fazenda existentes.
 - `src/rules.ts`: regras puras (sem three.js nem DOM, tempo passado de fora). Crescimento pelo `Date.now()`:
   a planta guarda quando foi plantada. `pnpm test` antes de commitar mudança de regra.
-- Não mude o `id` de uma cultura nem o formato do save sem migrar (`validar` em `rules.ts`, chave `arado:v1`
+- Camada roguelike (escolhida pelo Rafael em 2026-12-14: "feira + temporadas", o sítio nunca é apagado). Feita:
+  feira do dia (3 cartas sorteadas por `sorte` do save + dia local, troca paga), mão de cartas (`mao`, até 6), efeitos
+  por contador (`efeitos`) e chuva (`chuvas`: janelas em que tudo cresce `mult`x; o crescimento é `crescido` em
+  `rules.ts`). Falta: eventos aleatórios (praga, geada, visita) e estações com metas e ferramentas permanentes
+  (escolher 1 de 3, como relíquias).
+- Sol: dia do jogo de 12 min (`horaDoJogo`), só enfeite; céu, luz e chuva em `src/ceu.ts`, interface das cartas em
+  `src/cartas.ts`.
+- Não mude o `id` de uma cultura ou de uma carta nem o formato do save sem migrar (`validar` em `rules.ts`, chave `arado:v1`
   no localStorage).
 - `src/models.ts`: modelos com `col()` e `bake` (poucos desenhos por quadro); `src/scene.ts` desenha o save.
 - Interface: identidade de pacotinho de semente (kraft, tinta marrom, verde da folha; amarelo só na moeda),
   fontes Lilita One e Nunito. Sem emoji; ícones desenhados. Animações respeitam prefers-reduced-motion.
-- Ainda sem servidor, deploy, analytics nem repositório remoto: tudo fica no localStorage.
-- Depurar no console: `arado.save`, `arado.adiantar(segundos)`.
+- Conta opcional (login por código no email, molde do Gatobu): guarda o sítio na nuvem. `server/` (API `/v1`, igual
+  no Node local e na Lambda; layout das chaves no topo de `server/app.ts`), `src/conta.ts` (entrar e sincronizar: ao
+  entrar fica o mais adiantado, `escolherAoEntrar` em `rules.ts`; depois vale o último a mexer). Sem servidor, o jogo
+  segue só no localStorage. `pnpm dev` sobe a API em memória (porta 8790) e o Vite; o código de login vem preenchido.
+- Emails em `packages/emails` (react-email, `pnpm emails` abre a prévia na porta 3001); o servidor só chama
+  `loginCodeEmail` de `@arado/emails`.
+- Infra em `sst.config.ts` (SST v4, sa-east-1, perfil `default`): site em arado.cc, API em api.arado.cc, DynamoDB,
+  SES de noreply@arado.cc. Deploy só com o OK do Rafael.
+- Pegada: o script do site entra com o id em `PEGADA_SITE` (`sst.config.ts`); eventos do navegador em
+  `src/analytics.ts`, do servidor em `server/analytics.ts` (secret `PegadaKey`). Nada de email nas props.
+- Repositório privado rfoel/arado. Cada push na `main` testa e faz o deploy de produção
+  (`.github/workflows/deploy.yml`, OIDC: papel `DeployRole` do `sst.config.ts`, em `AWS_DEPLOY_ROLE` no environment
+  `production`). Push na `main` é deploy: só com o OK do Rafael.
+- Depurar no console: `arado.save`, `arado.adiantar(segundos)`, `arado.hora(0 a 1)` (fixa a hora do céu; `null` volta).

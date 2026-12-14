@@ -1,0 +1,9 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "types": ["node"],
+    // o pacote @arado/emails vem em código-fonte (.tsx)
+    "jsx": "react-jsx"
+  },
+  "include": ["../server", "../test"]
+}

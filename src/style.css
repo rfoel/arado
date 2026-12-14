@@ -295,11 +295,163 @@ button { font-family: inherit; color: inherit; font-weight: inherit; }
 .seg button { border: 0; background: var(--kraft); padding: 8px 12px; cursor: pointer; font-size: 14px; }
 .seg button.on { background: var(--tinta); color: var(--kraft); }
 
+/* ---------- feira e cartas ---------- */
+.icone { position: relative; }
+.icone.novidade::after { content: ''; position: absolute; top: 1px; right: 1px; width: 11px; height: 11px; border-radius: 50%; background: var(--tomate); box-shadow: 0 0 0 2px var(--tinta); }
+.cartao.largo { width: min(560px, 100%); }
+.cartao .sub { font-size: 14px; color: var(--apagado); margin: 0 0 12px; }
+.cartas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 8px; }
+.carta {
+  --cor: var(--kraft-escuro);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px 10px;
+  border: 0;
+  border-radius: 12px;
+  background: #fff8e6;
+  box-shadow: 0 0 0 2.5px var(--tinta), 0 4px 0 rgba(43, 33, 24, 0.3);
+  overflow: hidden;
+  text-align: center;
+  cursor: pointer;
+  transition: transform 0.15s var(--mola);
+}
+.carta.r-boa { --cor: #8fd457; }
+.carta.r-rara { --cor: #f28ab0; }
+.carta .faixa { align-self: stretch; margin: 0 -8px 2px; padding: 3px 0 2px; background: var(--cor); border-bottom: 2px solid var(--tinta); font-size: 11px; letter-spacing: 1px; text-transform: uppercase; }
+.carta .arte { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: var(--kraft); box-shadow: inset 0 0 0 2px var(--kraft-escuro); }
+.carta .arte svg { width: 46px; height: 46px; }
+.carta b { font-family: var(--titulo); font-weight: 400; font-size: 17px; line-height: 1.05; }
+.carta small { font-size: 12.5px; line-height: 1.25; font-weight: 700; color: var(--apagado); flex: 1; }
+.preco-carta { display: flex; align-items: center; gap: 4px; margin-top: 4px; font-family: var(--titulo); font-size: 19px; }
+.preco-carta .moeda { width: 20px; height: 20px; }
+button.carta:not(:disabled):hover { transform: translateY(-4px); }
+.carta.cara .preco-carta { color: var(--tomate); }
+.carta.vendida { opacity: 0.55; cursor: default; }
+.carta.vendida .preco-carta { font-size: 15px; color: var(--apagado); }
+.carta.grande { width: 200px; margin: 0 auto 16px; cursor: default; }
+.carta.grande .arte { width: 90px; height: 90px; }
+.carta.grande .arte svg { width: 64px; height: 64px; }
+.carta.grande b { font-size: 24px; }
+.carta.grande small { font-size: 14px; }
+.link.trocar { display: flex; align-items: center; gap: 4px; margin: 0 auto 14px; }
+.link.trocar .moeda { width: 16px; height: 16px; }
+
+/* a mão fica no alto, à direita (lá só tem árvore); as plaquinhas dos efeitos, à esquerda */
+.mao {
+  position: fixed;
+  right: 12px;
+  top: calc(max(12px, env(safe-area-inset-top)) + 62px);
+  max-width: calc(100vw - 170px);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 14px 8px;
+  z-index: 5;
+}
+.mini {
+  --cor: var(--kraft-escuro);
+  position: relative;
+  width: 50px;
+  height: 62px;
+  border: 0;
+  border-radius: 8px;
+  background: #fff8e6;
+  border-top: 9px solid var(--cor);
+  box-shadow: var(--borda), var(--sombra);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  animation: abre 0.3s var(--mola);
+  transition: transform 0.15s var(--mola);
+}
+.mini.r-boa { --cor: #8fd457; }
+.mini.r-rara { --cor: #f28ab0; }
+.mini svg { width: 34px; height: 34px; }
+.mini:hover { transform: translateY(-3px) rotate(-3deg); }
+.mini.mirando { box-shadow: 0 0 0 3px var(--folha), 0 0 0 5.5px var(--tinta), var(--sombra); transform: translateY(4px); }
+.mini .qtd { position: absolute; top: -12px; right: -8px; min-width: 20px; height: 20px; padding: 0 4px; border-radius: 99px; background: var(--tinta); color: var(--kraft); font-size: 12px; display: grid; place-items: center; }
+
+.efeitos {
+  position: fixed;
+  top: calc(max(12px, env(safe-area-inset-top)) + 54px);
+  left: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  pointer-events: none;
+  z-index: 4;
+}
+.chip { display: flex; align-items: center; gap: 4px; padding: 2px 10px 2px 3px; border-radius: 99px; background: var(--kraft); box-shadow: var(--borda); font-size: 13px; animation: abre 0.3s var(--mola); }
+.chip svg { width: 22px; height: 22px; }
+
+.mira {
+  position: fixed;
+  left: 50%;
+  bottom: calc(max(10px, env(safe-area-inset-bottom)) + 150px);
+  max-width: calc(100vw - 24px);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 8px 6px 16px;
+  border-radius: 999px;
+  background: var(--tinta);
+  color: var(--kraft);
+  font-size: 15px;
+  white-space: nowrap;
+  z-index: 7;
+  animation: entra 0.25s var(--mola);
+}
+.mira .link { margin: 0; color: var(--kraft); }
+
+/* ---------- conta ---------- */
+.conta { border-top: 2px dashed rgba(43, 33, 24, 0.3); margin: 4px 0 10px; padding-top: 10px; }
+.conta p { font-size: 14px; margin: 4px 0 10px; }
+.conta b { word-break: break-all; }
+.conta .link { margin-top: 0; }
+.botao.claro { background: var(--kraft); color: var(--tinta); font-size: 19px; padding: 9px 14px 8px; }
+.botao.claro:hover { background: #fff8e6; }
+.cartao input {
+  display: block;
+  width: 100%;
+  margin: 0 0 14px;
+  padding: 11px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: #fff8e6;
+  box-shadow: inset 0 0 0 2.5px var(--tinta);
+  font: 800 18px var(--texto);
+  color: var(--tinta);
+  text-align: center;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.cartao input::placeholder { color: var(--apagado); opacity: 0.55; }
+.cartao input:focus { outline: none; box-shadow: inset 0 0 0 2.5px var(--tinta), 0 0 0 3px var(--folha); }
+.cartao input.codigo { font: 400 32px var(--titulo); letter-spacing: 8px; padding: 8px 12px 6px 20px; }
+.erro { color: var(--tomate); font-size: 14px; margin: 10px 0 0 !important; }
+
 @media (max-width: 520px) {
   .barra { width: 74px; }
   .pacote { width: 84px; }
   .pacote img { width: 50px; height: 50px; }
   .passo { font-size: 14px; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 140px); }
+  .mao { max-width: calc(100vw - 150px); }
+  .mini { width: 42px; height: 54px; }
+  .mini svg { width: 28px; height: 28px; }
+  .mira { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 140px); font-size: 14px; }
+  .cartas { gap: 6px; }
+  .carta { padding: 0 4px 8px; }
+  .carta .faixa { margin: 0 -4px 2px; font-size: 10px; }
+  .carta .arte { width: 50px; height: 50px; }
+  .carta .arte svg { width: 36px; height: 36px; }
+  .carta b { font-size: 15px; }
+  .carta small { font-size: 11.5px; }
+  .hud { gap: 8px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

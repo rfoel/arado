@@ -1,0 +1,62 @@
+# A cada push na main: confere testes, tipos e build, e faz o deploy de produção (SST, sst.config.ts).
+# A AWS confia no GitHub por OIDC: o job de deploy assume o papel em vars.AWS_DEPLOY_ROLE (environment production),
+# que só aceita este repositório nesse environment. Mesmo molde do Gatobu, sem semantic-release.
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  check:
+    name: Testes e build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+      - run: pnpm typecheck
+      - run: pnpm build
+
+  deploy:
+    name: Deploy de produção
+    needs: check
+    # Desligado até existir a variável AWS_DEPLOY_ROLE (no environment production)
+    if: vars.AWS_DEPLOY_ROLE != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    # Um deploy por vez; um push mais novo espera em vez de cancelar um pela metade
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE }}
+          aws-region: sa-east-1
+
+      - run: pnpm sst deploy --stage production

@@ -1,0 +1,67 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createApi } from '../server/api.ts';
+import { createApp, type Mailer } from '../server/app.ts';
+import { MemoryStore } from '../server/memory-store.ts';
+import * as R from '../src/rules.ts';
+
+function setup() {
+  let t = 1_000_000;
+  const sent: { email: string; code: string }[] = [];
+  const mailer: Mailer = { sendLoginCode: async (email, code) => void sent.push({ email, code }) };
+  let signups = 0;
+  const app = createApp({ store: new MemoryStore(), mailer, now: () => t, onSignup: async () => void signups++ });
+  const api = createApi(app);
+  const call = async (method: string, path: string, body?: unknown, session?: string) => {
+    const r = await api.http({ method, path, query: {}, headers: session ? { authorization: `Bearer ${session}` } : {}, body: body ? JSON.stringify(body) : null });
+    return { status: r.status, data: JSON.parse(r.body || 'null') };
+  };
+  return { call, sent, signups: () => signups, passar: (ms: number) => (t += ms) };
+}
+
+async function entrar(s: ReturnType<typeof setup>, email = 'Ana@Exemplo.com') {
+  assert.equal((await s.call('POST', '/v1/login/code', { email })).status, 200);
+  const r = await s.call('POST', '/v1/login', { email, code: s.sent.at(-1)!.code });
+  assert.equal(r.status, 200);
+  return r.data as { session: string; user: { email: string }; save: R.Save | null };
+}
+
+test('login por código: cria a conta uma vez e abre sessão', async () => {
+  const s = setup();
+  const a = await entrar(s);
+  assert.equal(a.user.email, 'ana@exemplo.com');
+  assert.equal(a.save, null);
+  assert.equal((await s.call('GET', '/v1/me', undefined, a.session)).data.user.email, 'ana@exemplo.com');
+  s.passar(60_000);
+  await entrar(s, 'ana@exemplo.com');
+  assert.equal(s.signups(), 1);
+  await s.call('POST', '/v1/logout', undefined, a.session);
+  assert.equal((await s.call('GET', '/v1/me', undefined, a.session)).data.user, null);
+});
+
+test('código errado, vencido, reenvio cedo e tentativas demais', async () => {
+  const s = setup();
+  assert.equal((await s.call('POST', '/v1/login/code', { email: 'nada' })).data.error, 'bad-email');
+  await s.call('POST', '/v1/login/code', { email: 'b@x.com' });
+  assert.equal((await s.call('POST', '/v1/login/code', { email: 'b@x.com' })).data.error, 'wait-to-resend');
+  const bom = s.sent.at(-1)!.code;
+  const errado = bom === '000000' ? '111111' : '000000';
+  for (let i = 0; i < 5; i++) assert.equal((await s.call('POST', '/v1/login', { email: 'b@x.com', code: errado })).data.error, 'bad-code');
+  assert.equal((await s.call('POST', '/v1/login', { email: 'b@x.com', code: bom })).data.error, 'too-many-attempts');
+  s.passar(11 * 60_000);
+  assert.equal((await s.call('POST', '/v1/login', { email: 'b@x.com', code: bom })).data.error, 'code-expired');
+});
+
+test('o sítio fica guardado na conta', async () => {
+  const s = setup();
+  const a = await entrar(s);
+  assert.equal((await s.call('GET', '/v1/save')).status, 401);
+  const sitio = R.novoSitio(5);
+  R.arar(sitio, R.INICIAIS[0]);
+  assert.equal((await s.call('PUT', '/v1/save', { save: sitio }, a.session)).status, 200);
+  assert.deepEqual((await s.call('GET', '/v1/save', undefined, a.session)).data.save, sitio);
+  assert.equal((await s.call('PUT', '/v1/save', { save: { v: 1, plots: [] } }, a.session)).data.error, 'bad-save');
+  // no outro aparelho, o login já traz o sítio
+  s.passar(60_000);
+  assert.deepEqual((await entrar(s)).save, sitio);
+});
