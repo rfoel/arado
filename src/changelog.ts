@@ -22,8 +22,8 @@ export const NEXT = 'next';
 /** Todas as entradas, a mais nova primeiro (incluindo a NEXT, para os scripts). */
 export const ENTRIES: Release[] = [
   {
-    version: NEXT,
-    date: '',
+    version: '0.4.0',
+    date: '2026-12-14',
     title: 'Câmera solta e cara de gibi',
     changes: [
       'A câmera ficou livre: dê a volta inteira no sítio, chegue bem perto e desça até quase o chão.',

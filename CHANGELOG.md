@@ -2,6 +2,15 @@
 
 _Gerado de `src/changelog.ts`: não edite à mão._
 
+## 0.4.0 — 2026-12-14
+
+**Câmera solta e cara de gibi**
+
+- A câmera ficou livre: dê a volta inteira no sítio, chegue bem perto e desça até quase o chão.
+- Sombras chapadas, de gibi, no lugar do riscado que se mexia junto com a câmera.
+- Letras novas: títulos com cara de cartaz de feira e um texto mais redondo, fácil de ler no celular.
+- As galinhas não atravessam mais o feno nem umas às outras.
+
 ## 0.3.0 — 2026-12-14
 
 **Placas e etiquetas novas**
