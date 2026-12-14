@@ -2,6 +2,14 @@
 
 _Gerado de `src/changelog.ts`: não edite à mão._
 
+## 0.5.0 — 2026-12-14
+
+**Galinha que anda como galinha**
+
+- As galinhas agora andam passo a passo, balançam a cabeça, mexem o rabo e de vez em quando sacodem as penas (antes iam pulando).
+- O espantalho saiu de dentro do poço e ganhou um canto só dele, ao lado da cerca.
+- A página de Novidades e o email do código de entrada ficaram com a cara nova do jogo.
+
 ## 0.4.0 — 2026-12-14
 
 **Câmera solta e cara de gibi**
