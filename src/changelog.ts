@@ -22,8 +22,8 @@ export const NEXT = 'next';
 /** Todas as entradas, a mais nova primeiro (incluindo a NEXT, para os scripts). */
 export const ENTRIES: Release[] = [
   {
-    version: NEXT,
-    date: '',
+    version: '0.12.0',
+    date: '2026-12-14',
     title: 'Obras: melhorias, curral e apiário',
     changes: [
       'Botão novo de obras (o martelo, a partir do nível 2): tudo o que dá para construir e melhorar no sítio fica ali.',
