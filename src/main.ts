@@ -6,7 +6,7 @@ import { planta } from './models';
 import { som } from './audio';
 import * as R from './rules';
 
-const CHAVE = 'sitiozim:v1';
+const CHAVE = 'arado:v1';
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
 function carregar(): R.Save {
@@ -392,9 +392,9 @@ setInterval(() => {
 }, 500);
 addEventListener('visibilitychange', () => document.hidden && salvar());
 
-// para depurar no console: sitiozim.save, sitiozim.adiantar(segundos)
+// para depurar no console: arado.save, arado.adiantar(segundos)
 Object.assign(window, {
-  sitiozim: {
+  arado: {
     get save() {
       return save;
     },
