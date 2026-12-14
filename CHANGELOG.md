@@ -2,6 +2,17 @@
 
 _Gerado de `src/changelog.ts`: não edite à mão._
 
+## 0.9.0 — 2026-12-14
+
+**Roça mais rápida, ovos, laranjas e cozinha**
+
+- Tudo cresce bem mais rápido: alface em 15 segundos, cenoura em 45, milho em 2 minutos, tomate em 4. As grandes continuam para quem sai e volta: girassol em 45 minutos, melancia em 2 horas.
+- As galinhas botam ovos no ninho do terreiro. Quando tem ovo, aparece uma bolinha em cima: toque para recolher. O ninho enche, então volte de vez em quando.
+- As três laranjeiras do fundo dão laranja a cada 6 minutos.
+- Cozinha no celeiro (nível 2): dois fogões transformam ovos, laranjas e colheitas em ovos mexidos, suco, bolo de cenoura, pamonha, molho, geleia, doce de abóbora e salada de frutas, que valem bem mais. Escolhida a receita, as próximas colheitas certas vão direto para a panela.
+- No celular, as janelas grandes (pedidos, caderno, cozinha, novidades) agora rolam com o dedo em vez de ficarem cortadas.
+- Os acontecimentos ficaram mais frequentes e mais curtos: pode ter praga, geada ou viajante a cada hora, e os pedidos trocam de hora em hora.
+
 ## 0.8.0 — 2026-12-14
 
 **Feedback e pedidos mais bem escritos**

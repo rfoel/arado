@@ -22,8 +22,8 @@ export const NEXT = 'next';
 /** Todas as entradas, a mais nova primeiro (incluindo a NEXT, para os scripts). */
 export const ENTRIES: Release[] = [
   {
-    version: NEXT,
-    date: '',
+    version: '0.9.0',
+    date: '2026-12-14',
     title: 'Roça mais rápida, ovos, laranjas e cozinha',
     changes: [
       'Tudo cresce bem mais rápido: alface em 15 segundos, cenoura em 45, milho em 2 minutos, tomate em 4. As grandes continuam para quem sai e volta: girassol em 45 minutos, melancia em 2 horas.',
