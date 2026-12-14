@@ -22,8 +22,8 @@ export const NEXT = 'next';
 /** Todas as entradas, a mais nova primeiro (incluindo a NEXT, para os scripts). */
 export const ENTRIES: Release[] = [
   {
-    version: NEXT,
-    date: '',
+    version: '0.10.0',
+    date: '2026-12-14',
     title: 'Fogão novo à venda',
     changes: [
       'A cozinha começa com um fogão. Dá para comprar o segundo (400 moedas) e o terceiro (1.500) e cozinhar mais pratos ao mesmo tempo. Quem já tinha dois continua com os dois.',

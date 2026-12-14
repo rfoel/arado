@@ -2,6 +2,13 @@
 
 _Gerado de `src/changelog.ts`: não edite à mão._
 
+## 0.10.0 — 2026-12-14
+
+**Fogão novo à venda**
+
+- A cozinha começa com um fogão. Dá para comprar o segundo (400 moedas) e o terceiro (1.500) e cozinhar mais pratos ao mesmo tempo. Quem já tinha dois continua com os dois.
+- Tiramos o feno que parecia um prato na janela do celeiro.
+
 ## 0.9.0 — 2026-12-14
 
 **Roça mais rápida, ovos, laranjas e cozinha**
