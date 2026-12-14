@@ -223,7 +223,7 @@ export class Tarefas {
     const now = Date.now();
     const nivel = R.nivelDe(s.xp).nivel;
     // só redesenha quando algo muda (o relógio das panelas muda a cada segundo)
-    const chave = JSON.stringify([s.estoque, s.fogao, this.escolhendo, nivel, s.fogao.map((p) => p && R.estadoPanela(p, now))]);
+    const chave = JSON.stringify([s.estoque, s.fogao, this.escolhendo, nivel, s.fogao.map((p) => p && R.estadoPanela(p, now)), R.precoFogao(s) !== null && s.moedas >= (R.precoFogao(s) ?? 0)]);
     if (!forcar && chave === this.ultimo) return this.relogios();
     this.ultimo = chave;
 
@@ -258,7 +258,13 @@ export class Tarefas {
         return `<article class="fogao ${est}"><h3>${r.nome}</h3><div class="ings">${ingredientes(r, p)}</div>${corpo}</article>`;
       })
       .join('');
-    $('fogoes').innerHTML = fogoes;
+    const preco = R.precoFogao(s);
+    const loja =
+      preco === null
+        ? ''
+        : `<article class="fogao livre comprar"><h3>Mais um fogão</h3><p class="sub">${s.fogao.length === 1 ? 'Dois pratos' : 'Três pratos'} ao mesmo tempo, cada um no seu fogo.</p>
+          <button class="botao pequeno" data-comprar-fogao ${s.moedas < preco ? 'disabled' : ''}>${s.moedas < preco ? `Faltam ${preco - s.moedas}` : `Comprar · ${MOEDA}${preco}`}</button></article>`;
+    $('fogoes').innerHTML = fogoes + loja;
 
     const lista = $('receitas');
     lista.hidden = this.escolhendo < 0;
@@ -281,6 +287,16 @@ export class Tarefas {
         if (this.falhou(r)) return;
         som.comprar();
         track('item_vendido', { item: id });
+        this.jogo.mudou();
+        this.desenharCozinha(true);
+      };
+    const comprar = document.querySelector<HTMLButtonElement>('#cozinha [data-comprar-fogao]');
+    if (comprar)
+      comprar.onclick = () => {
+        if (this.falhou(R.comprarFogao(s))) return;
+        som.comprar();
+        track('fogao_comprado', { fogoes: s.fogao.length });
+        this.jogo.aviso('Fogão novo na cozinha!', true);
         this.jogo.mudou();
         this.desenharCozinha(true);
       };

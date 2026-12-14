@@ -443,6 +443,22 @@ test('cozinha: junta as colheitas, cozinha e serve', () => {
   assert.ok(R.servir(s, 0, VERAO + 60_000 + R.RECEITA.bolo.tempo * 1000).ok);
   assert.equal(s.moedas, m + R.RECEITA.bolo.venda);
   assert.equal(s.fogao[0], null);
+  // começa com um fogão; o segundo se compra
+  assert.equal(s.fogao.length, 1);
+  assert.equal(R.cozinhar(s, 1, 'mexidos', VERAO).ok, false);
+  const antes = s.moedas;
+  assert.ok(R.comprarFogao(s).ok);
+  assert.equal(s.moedas, antes - R.PRECO_FOGAO[0]);
+  assert.equal(R.precoFogao(s), R.PRECO_FOGAO[1]);
+  assert.ok(R.comprarFogao(s).ok);
+  assert.equal(R.precoFogao(s), null);
+  assert.equal(R.comprarFogao(s).ok, false);
+  // save da 0.9.0, com 2 fogões, fica com 2
+  const velho = JSON.parse(JSON.stringify(R.novoSitio(0)));
+  velho.fogao = [null, null];
+  assert.equal(R.validar(velho)!.fogao.length, 2);
+  delete velho.fogao;
+  assert.equal(R.validar(velho)!.fogao.length, 1);
   // desistir devolve ovos e vende o que juntou
   s.estoque.ovo = 2;
   R.cozinhar(s, 1, 'bolo', VERAO);

@@ -666,8 +666,6 @@ export function celeiro(): THREE.Object3D {
   p(g, GEO.box, COR.branco, [0, 2.72, P + 0.02], [0.78, 0.66, 0.07]);
   p(g, GEO.box, 0x4a3a30, [0, 2.72, P + 0.04], [0.6, 0.48, 0.05]);
   for (const r of [0.9, -0.9]) risco(g, COR.branco, [0, 2.72, P + 0.07], [0.05, 0.72, 0.02], [0, 0, r]);
-  // feno saindo da janela
-  p(g, GEO.sph, COR.palha, [0, 2.5, P + 0.1], [0.24, 0.07, 0.08]);
 
   // silo com cúpula e bandeirinha
   const sx = 2.72;

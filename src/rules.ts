@@ -154,7 +154,7 @@ export function novoSitio(now: number): Save {
     estoque: { ovo: 0, laranja: 0 },
     ninho: now,
     arvores: ARVORES.map(() => now - FRUTA_TEMPO),
-    fogao: FOGOES.map(() => null),
+    fogao: [null],
   };
 }
 
@@ -206,7 +206,9 @@ export function validar(x: unknown): Save | null {
   s.estoque = { ovo: n(est0.ovo), laranja: n(est0.laranja) };
   if (typeof s.ninho !== 'number') s.ninho = Date.now();
   s.arvores = ARVORES.map((_, k) => (Array.isArray(s.arvores) && typeof s.arvores[k] === 'number' ? s.arvores[k] : Date.now() - FRUTA_TEMPO));
-  s.fogao = FOGOES.map((_, k) => {
+  // quantos fogões tem (saves de antes da compra de fogão vieram com 2 e ficam com 2)
+  const fogoes = Array.isArray(s.fogao) ? Math.min(FOGOES_MAX, Math.max(1, s.fogao.length)) : 1;
+  s.fogao = Array.from({ length: fogoes }, (_, k) => {
     const p = Array.isArray(s.fogao) ? s.fogao[k] : null;
     return p && RECEITA[p.r] && Array.isArray(p.feito) && p.feito.length === RECEITA[p.r].crops.length && typeof p.ini === 'number' ? p : null;
   });
@@ -1229,7 +1231,7 @@ export function visitar(s: Save, now: number): Premio | null {
 // ---------- ninho, laranjeiras e cozinha ----------
 
 // Tarefas fora da horta, cada uma com o seu relógio, para sempre ter o que fazer: as galinhas botam no ninho (cabe
-// NINHO_MAX), as laranjeiras dão fruta a cada FRUTA_TEMPO e a cozinha transforma colheitas, ovos e laranjas em pratos
+// NINHO_MAX), as laranjeiras dão fruta a cada FRUTA_TEMPO e a cozinha (1 fogão; os outros se compram) transforma colheitas, ovos e laranjas em pratos
 // que valem mais do que os ingredientes. A panela junta as colheitas sozinha, como um pedido.
 
 export type ItemId = 'ovo' | 'laranja';
@@ -1249,7 +1251,9 @@ export const FRUTA_TEMPO = 6 * 60_000;
 export const FRUTAS_POR_ARVORE = 3;
 export const NIVEL_ARVORES = 2;
 export const NIVEL_COZINHA = 2;
-export const FOGOES = [0, 1];
+/** fogões: começa com 1; os outros se compram (preço do 2º, do 3º) */
+export const FOGOES_MAX = 3;
+export const PRECO_FOGAO = [400, 1500];
 
 export const ninhoAberto = (s: Save) => s.colheitas >= NINHO_COLHEITAS;
 
@@ -1348,7 +1352,7 @@ export function panelaPara(s: Save, crop: CropId): number {
 export function cozinhar(s: Save, k: number, id: ReceitaId, now: number): Resultado {
   const r = RECEITA[id];
   if (!cozinhaAberta(s)) return nao(`A cozinha abre no nível ${NIVEL_COZINHA}.`);
-  if (k < 0 || k >= FOGOES.length || s.fogao[k]) return nao('Esse fogão está ocupado.');
+  if (k < 0 || k >= s.fogao.length || s.fogao[k]) return nao('Esse fogão está ocupado.');
   if (nivelDe(s.xp).nivel < r.nivel) return nao(`${r.nome} libera no nível ${r.nivel}.`);
   const falta: string[] = [];
   if (s.estoque.ovo < r.ovo) falta.push(quantosItens('ovo', r.ovo - s.estoque.ovo));
@@ -1358,6 +1362,19 @@ export function cozinhar(s: Save, k: number, id: ReceitaId, now: number): Result
   s.estoque.laranja -= r.laranja;
   s.fogao[k] = { r: id, feito: r.crops.map(() => 0), ini: r.crops.length ? 0 : now };
   return ok();
+}
+
+/** Preço do próximo fogão, ou null se já tem todos. */
+export const precoFogao = (s: Save): number | null => (s.fogao.length < FOGOES_MAX ? PRECO_FOGAO[s.fogao.length - 1] : null);
+
+export function comprarFogao(s: Save): Resultado {
+  if (!cozinhaAberta(s)) return nao(`A cozinha abre no nível ${NIVEL_COZINHA}.`);
+  const preco = precoFogao(s);
+  if (preco === null) return nao('A cozinha já está cheia de fogões.');
+  if (s.moedas < preco) return nao(`Faltam ${preco - s.moedas} moedas para o fogão.`);
+  s.moedas -= preco;
+  s.fogao.push(null);
+  return ok(-preco);
 }
 
 /** Tira o prato pronto do fogo: vende na hora. */
