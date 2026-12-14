@@ -8,6 +8,7 @@ import * as R from './rules';
 import { iniciarAnalytics, track } from './analytics';
 import { Conta } from './conta';
 import { Cartas } from './cartas';
+import { Painel } from './painel';
 import { ENTRIES, NEXT } from './changelog';
 import { VERSION } from './version';
 
@@ -91,7 +92,7 @@ function bandeja() {
     b.classList.toggle('sel', save.semente === c.id);
     const custo = R.custoPlantio(save, c.id);
     b.classList.toggle('sem-moeda', !trancado && save.moedas < custo);
-    b.title = trancado ? '' : `${c.nome}: custa ${custo}, vende por ${c.venda}, fica pronta em ${R.fmtTempo(c.tempo)}`;
+    b.title = trancado ? '' : `${c.nome}: custa ${custo}, vende por ${c.venda}, fica pronta em ${R.fmtTempo(c.tempo)}. ${c.dom}`;
     b.querySelector('.info')!.innerHTML = trancado ? `Nível ${c.nivel}` : `${custo ? `${MOEDA_SVG}${custo}` : 'grátis'} · ${R.fmtTempo(c.tempo)}`;
   }
 }
@@ -168,13 +169,24 @@ function agir(i: number, acao: R.Acao): boolean {
       break;
     case 'colher': {
       const p = save.plots[i];
+      const escolhaAntes = save.escolha;
       r = R.colher(save, i, now);
       if (r.ok && p.k === 'plantado') {
         som.colher();
         fazenda.poeira(i, [0xf2b632, 0xffe27a, 0x8fd457], 16, 1.2);
+        if (r.info) colheitaEspecial(i, p.crop, r.info);
+        if (!escolhaAntes && save.escolha) setTimeout(() => painel.abrirEscolha(), 900);
       }
       break;
     }
+    case 'tratar':
+      r = R.tratar(save, i, now);
+      if (r.ok) {
+        som.arar();
+        fazenda.poeira(i, [0x7fae3c, 0x5e8a2c, 0x8fd457], 12, 1);
+        track('praga_tratada');
+      }
+      break;
     case 'limpar':
       r = R.limpar(save, i);
       if (r.ok) {
@@ -191,7 +203,7 @@ function agir(i: number, acao: R.Acao): boolean {
     return false;
   }
   fazenda.sync(save, now, i);
-  if (r.moedas > 0) flutua(i, `+${r.moedas}`, 'ouro');
+  if (r.moedas > 0 || (acao === 'colher' && r.info?.pedido)) flutua(i, `+${r.moedas}`, 'ouro');
   if (r.moedas < 0 && acao !== 'limpar') flutua(i, `${r.moedas}`, '');
   if (r.xp > 0) flutua(i, `+${r.xp} xp`, 'xp', r.moedas > 0 ? 180 : 0, r.moedas ? 30 : 0);
   esconderDica();
@@ -207,6 +219,29 @@ function agir(i: number, acao: R.Acao): boolean {
   hud();
   passo();
   return true;
+}
+
+/** Sorte, pedido e semente extra de uma colheita: festa na tela. */
+function colheitaEspecial(i: number, crop: R.CropId, info: R.InfoColheita) {
+  if (info.sorte) {
+    const dourada = info.sorte === 'dourada';
+    flutua(i, dourada ? 'Dourada!' : 'Gigante!', `grande ${dourada ? 'ouro' : ''}`, 0, -46);
+    setTimeout(() => som.nivel(), 150);
+    for (let k = 0; k < 3; k++) setTimeout(() => fazenda.poeira(i, dourada ? [0xf2b632, 0xffe27a, 0xfff6c8] : [0xf2b632, 0xf28ab0, 0x8fd457], 16, 1.5), k * 110);
+    track('colheita_sorte', { sorte: info.sorte, cultura: crop });
+  }
+  if (info.replantou) flutua(i, 'semente extra!', 'xp', 380, -80);
+  if (info.pedido) {
+    const ped = save.pedidos!.lista[info.pedido.k];
+    if (info.pedido.completo) {
+      setTimeout(() => som.comprar(), 200);
+      aviso(`Pedido de ${info.pedido.quem} entregue!${info.carta ? ` Veio uma carta: ${R.CARTA[info.carta].nome.toLowerCase()}.` : ''}`, true);
+      track('pedido_entregue', { itens: ped.itens.length });
+    } else {
+      const falta = ped.itens.reduce((a, [, n], j) => a + n - ped.feito[j], 0);
+      flutua(i, `pedido: falta${falta > 1 ? 'm' : ''} ${falta}`, 'pedido', 260, 56);
+    }
+  }
 }
 
 // ---------- ponteiro: tocar age; arrastar repete a mesma ação nos canteiros do caminho ----------
@@ -299,15 +334,28 @@ function desenharDica() {
     case 'arar':
       html = 'Arar';
       break;
-    case 'plantar':
-      html = `Plantar ${R.CROP[save.semente].nome.toLowerCase()} <span class="apagado">· ${R.custoPlantio(save, save.semente) || 'grátis'}</span>`;
+    case 'plantar': {
+      const bonus = R.bonusDe(save, dicaDe, save.semente, now);
+      const adianto = R.adiantoPlantio(save, dicaDe, now);
+      html = `Plantar ${R.CROP[save.semente].nome.toLowerCase()} <span class="apagado">· ${R.custoPlantio(save, save.semente) || 'grátis'}</span>${linhaBonus(bonus, 'na venda')}${linhaBonus(adianto, 'mais rápido')}`;
       break;
+    }
     case 'colher':
-      html = p.k === 'plantado' ? `Colher ${R.CROP[p.crop].nome.toLowerCase()} <span class="apagado">· +${save.efeitos.venda ? Math.round(R.CROP[p.crop].venda * R.VENDA_EXTRA) : R.CROP[p.crop].venda}</span>` : '';
+      if (p.k === 'plantado') {
+        const pv = R.previaColheita(save, dicaDe, now);
+        const ped = R.pedidoPara(save, p.crop, now) >= 0;
+        html = `Colher ${R.CROP[p.crop].nome.toLowerCase()} <span class="apagado">· ${ped ? 'vai para o pedido' : `+${pv.venda}`}</span>${linhaBonus(pv.bonus, 'na venda')}`;
+      }
+      break;
+    case 'tratar':
+      html = `Praga! <span class="apagado">· toque para tirar</span>`;
       break;
     case 'esperar':
-      if (p.k === 'plantado')
-        html = `${R.CROP[p.crop].nome} <span class="apagado">· falta ${R.fmtTempo(R.falta(p, now, save.chuvas))}</span><div class="barrinha"><i style="width:${R.progresso(p, now, save.chuvas) * 100}%"></i></div>`;
+      if (p.k === 'plantado') {
+        const g = R.geada(save, now);
+        const parada = g && g.ini <= now;
+        html = `${R.CROP[p.crop].nome} <span class="apagado">· ${parada ? 'parada pela geada' : `falta ${R.fmtTempo(R.falta(p, now, save.chuvas))}`}</span><div class="barrinha"><i style="width:${R.progresso(p, now, save.chuvas) * 100}%"></i></div>`;
+      }
       break;
   }
   if (el.innerHTML !== html) el.innerHTML = html;
@@ -315,6 +363,12 @@ function desenharDica() {
   el.style.left = `${pos.x}px`;
   el.style.top = `${pos.y - 18}px`;
   el.hidden = !html;
+}
+
+function linhaBonus(b: R.Bonus[], txt: string): string {
+  if (!b.length) return '';
+  const total = b.reduce((a, x) => a + x.pct, 0);
+  return `<small class="bonus">+${total}% ${txt}: ${b.map((x) => x.txt).join(', ')}</small>`;
 }
 
 // ---------- janelas ----------
@@ -418,6 +472,7 @@ function trocarSitio(novo: R.Save) {
   segSom();
   passo();
   cartas.desenhar();
+  painel.desenhar();
 }
 
 // ---------- feira e cartas ----------
@@ -440,6 +495,67 @@ const cartas = new Cartas({
     fazenda.poeira(i, [0x8a5a35, 0x8fd457, 0x6f4426], 16, 1);
   },
 });
+
+const painel = new Painel({
+  save: () => save,
+  mudou() {
+    salvar();
+    fazenda.sync(save, Date.now());
+    hud();
+    passo();
+    cartas.desenhar();
+    painel.desenhar();
+  },
+  aviso,
+  icones,
+});
+
+/** Põe o sítio em dia com o relógio (eventos, pedidos, estação) e conta o que aconteceu. */
+function emDia() {
+  const now = Date.now();
+  const { novidades, mudou } = R.atualizar(save, now);
+  if (!mudou) return;
+  salvar();
+  fazenda.sync(save, now);
+  hud();
+  // na abertura, as notícias esperam o Jogar
+  if ($('abertura').hidden) contar(novidades);
+  else guardadas.push(...novidades);
+}
+const guardadas: R.Novidade[] = [];
+
+function contar(ns: R.Novidade[]) {
+  const txt: string[] = [];
+  let bom = false;
+  for (const n of ns) {
+    switch (n.tipo) {
+      case 'praga':
+        txt.push(`Praga no ${R.CROP[(save.plots[n.i] as { crop: R.CropId }).crop].nome.toLowerCase()}! Toque nele para tirar.`);
+        fazenda.poeira(n.i, [0x7fae3c, 0x5e8a2c], 8, 0.6);
+        break;
+      case 'espalhou':
+        txt.push('A praga passou para a planta do lado.');
+        break;
+      case 'geada':
+        txt.push(n.ini > Date.now() ? `Vem geada às ${new Date(n.ini).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}. Dá para cobrir as plantas.` : 'Geada! Nada cresce por um tempo.');
+        break;
+      case 'visita':
+        txt.push('Um viajante parou na porteira com uma carta.');
+        bom = true;
+        break;
+      case 'pedido-perdido':
+        txt.push(`O prazo de ${n.quem} venceu. O que você entregou foi vendido: +${n.moedas}.`);
+        break;
+      case 'estacao':
+        txt.push(`Começou o ${n.nome.toLowerCase()}! Meta nova no caderno.`);
+        bom = true;
+        break;
+      case 'pedidos-novos':
+        break;
+    }
+  }
+  if (txt.length) aviso(txt.join(' '), bom);
+}
 
 /** Chuva na cena e no som, conforme o save. */
 function clima() {
@@ -479,21 +595,67 @@ addEventListener('keydown', (e) => {
     $('abertura').hidden = true;
     track('jogar', { novo: $('btn-jogar').textContent === 'Jogar' });
     passo();
+    boasVindas();
   };
 }
 
+/** Primeira visita do dia: prêmio da sequência; depois, o que aconteceu enquanto estava fora. */
+function boasVindas() {
+  const p = R.visitar(save, Date.now());
+  if (p) {
+    salvar();
+    hud();
+    cartas.desenhar();
+    track('dia_seguido', { n: p.n });
+    if (save.colheitas > 0 || p.n > 1) {
+      const carta = p.carta ? ` e uma carta: ${R.CARTA[p.carta].nome.toLowerCase()}` : '';
+      aviso(p.n > 1 ? `${p.n}º dia seguido no sítio: +${p.moedas} moedas${carta}.` : `Bom dia! +${p.moedas} moedas${carta}.`, true);
+      setTimeout(() => contar(guardadas.splice(0)), 3400);
+      return;
+    }
+  }
+  contar(guardadas.splice(0));
+}
+
+/** Tira o splash do index.html depois que a roça desenhou e as fontes chegaram (no máximo 2,5 s esperando fonte). */
+function tirarSplash() {
+  const el = document.getElementById('splash');
+  if (!el) return;
+  const fontes = Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 2500))]);
+  // dois quadros: o primeiro desenho da cena já está na tela
+  const quadro = new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  // um mínimo para o broto crescer, sem piscar
+  const minimo = new Promise((r) => setTimeout(r, Math.max(0, 1100 - performance.now())));
+  void Promise.all([fontes, quadro, minimo]).then(() => {
+    el.classList.add('sai');
+    setTimeout(() => el.remove(), 600);
+  });
+}
+
+emDia();
 hud();
 segSom();
 cartas.desenhar();
+painel.desenhar();
 clima();
+tirarSplash();
 
 // o tempo corre: estágios novos, dica com o tempo que falta, passo a passo
+let diaVisto = R.chaveDoDia(Date.now());
 setInterval(() => {
+  emDia();
   fazenda.sync(save, Date.now());
   desenharDica();
   passo();
   cartas.desenhar();
+  painel.desenhar();
   clima();
+  // virou o dia com o jogo aberto
+  const dia = R.chaveDoDia(Date.now());
+  if (dia !== diaVisto && $('abertura').hidden) {
+    diaVisto = dia;
+    boasVindas();
+  }
 }, 500);
 addEventListener('visibilitychange', () => {
   if (!document.hidden) return;

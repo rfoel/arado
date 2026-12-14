@@ -22,6 +22,21 @@ export const NEXT = 'next';
 /** Todas as entradas, a mais nova primeiro (incluindo a NEXT, para os scripts). */
 export const ENTRIES: Release[] = [
   {
+    version: NEXT,
+    date: '',
+    title: 'Vizinhança, pedidos, estações e surpresas na roça',
+    changes: [
+      'Cada planta agora tem um jeito com as vizinhas: girassol faz as do lado venderem mais, milho espanta a praga, tomate gosta de milho, abóbora quer espaço, cenoura faz quem está do lado crescer mais rápido. Plantas iguais lado a lado também rendem mais. Passe o dedo ou o mouse num canteiro para ver o bônus.',
+      'Colheita com sorte: às vezes sai gigante (vale o triplo), dourada (vale cinco vezes) ou cai uma semente e o canteiro já fica plantado de novo. Colhida logo que fica pronta, vem fresquinha e vende 10% a mais.',
+      'Quadro de pedidos: a vizinhança encomenda colheitas. Aceite um pedido e as colheitas certas vão direto para ele, e no fim ele paga bem mais (às vezes com uma carta de presente).',
+      'Do nível 3 em diante a roça tem acontecimentos: praga (toque na planta para tirar, senão ela passa para a do lado), geada (dá para cobrir as plantas) e um viajante que passa na porteira vendendo carta barata.',
+      'Cada semana é uma estação, com uma regra diferente e uma meta. Cumpriu a meta, você escolhe uma entre três ferramentas que ficam no sítio para sempre.',
+      'Caderno do sítio: a estação, as ferramentas, o que cada cultura faz com as vizinhas e quantas você já colheu.',
+      'Tela de abertura nova enquanto o jogo carrega: um brotinho nasce da terra em vez da tela amarela vazia.',
+      'Voltar todo dia dá moedas, e no 3º e no 7º dia seguido vem uma carta de presente. Perdeu um dia? Volta só um degrau.',
+    ],
+  },
+  {
     version: '0.6.0',
     date: '2026-12-14',
     title: 'Galinhas com vida própria',

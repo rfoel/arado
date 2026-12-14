@@ -85,7 +85,7 @@ export class Cartas {
     });
     const preco = R.precoTroca(f);
     $('btn-trocar').innerHTML = `Trocar as cartas · ${MOEDA}${preco}`;
-    $('feira-mao').textContent = s.mao.length ? `Na sua mão: ${s.mao.length} de ${R.MAO_MAX}` : 'Sua mão está vazia.';
+    $('feira-mao').textContent = s.mao.length ? `Na sua mão: ${s.mao.length} de ${R.maoMax(s)}` : 'Sua mão está vazia.';
   }
 
   private comprar(k: number) {

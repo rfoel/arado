@@ -1,0 +1,311 @@
+// O que gira em volta da roça, na tela: o quadro de pedidos, o caderno do sítio (estação e meta, ferramentas,
+// almanaque das culturas), a escolha de ferramenta quando a meta da estação fecha e os acontecimentos (geada,
+// viajante, praga) como plaquinhas que dá para tocar. As regras ficam em src/rules.ts; aqui só se desenha e se chama.
+import { track } from './analytics';
+import { som } from './audio';
+import { cartaHtml, ICONE } from './cartas';
+import * as R from './rules';
+
+const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+const T = 'stroke="#3a2a20" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"';
+export const MOEDA = '<svg class="moeda" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#f2b632" stroke="#3a2a20" stroke-width="2.5"/><circle cx="12" cy="12" r="6" fill="none" stroke="#c98a12" stroke-width="2.5"/></svg>';
+
+/** Ícones desenhados (sem emoji) dos acontecimentos, das estações e das ferramentas. */
+export const DESENHO = {
+  praga: `<svg viewBox="0 0 24 24"><path d="M4 16c1.5-3 3.5-3 5 0s3.5 3 5 0 3.5-3 5 0" fill="none" stroke="#7fae3c" stroke-width="5" stroke-linecap="round"/><path d="M4 16c1.5-3 3.5-3 5 0s3.5 3 5 0 3.5-3 5 0" fill="none" ${T} stroke-width="1.6" stroke-dasharray="0 3.2"/><circle cx="19.5" cy="15.5" r="2.6" fill="#7fae3c" ${T} stroke-width="1.6"/><path d="M20 13l1-2.5M18.6 13l-.6-2.6" ${T} stroke-width="1.4"/></svg>`,
+  geada: `<svg viewBox="0 0 24 24"><path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9" stroke="#5aa9d6" stroke-width="3.6" ${T}/><path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9" ${T} stroke-width="1.4"/><path d="M9.5 4.5 12 7l2.5-2.5M9.5 19.5 12 17l2.5 2.5" fill="none" ${T} stroke-width="1.4"/><circle cx="12" cy="12" r="2.2" fill="#e8f4fb" ${T} stroke-width="1.4"/></svg>`,
+  visita: `<svg viewBox="0 0 24 24"><path d="M3 15.5c2-1.6 16-1.6 18 0-2 1.6-16 1.6-18 0z" fill="#dcb078" ${T}/><path d="M7 15c0-5 1.5-8 5-8s5 3 5 8" fill="#e6bf5c" ${T}/><path d="M7.4 12.6c3 .8 6.2.8 9.2 0" fill="none" stroke="#cb4a31" stroke-width="2.4"/><path d="M7.4 12.6c3 .8 6.2.8 9.2 0" fill="none" ${T} stroke-width="1"/></svg>`,
+  gigante: `<svg viewBox="0 0 24 24"><path d="m12 2.5 2.7 5.8 6.3.7-4.7 4.3 1.3 6.2L12 16.3l-5.6 3.2 1.3-6.2L3 9l6.3-.7z" fill="#f2b632" ${T}/></svg>`,
+  dourada: `<svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="7.5" fill="#f2b632" ${T}/><path d="M12 5.5c0-2 1.5-3 3-3" fill="none" ${T}/><path d="M8.5 11c.6-1.6 2-2.4 3.5-2.4" fill="none" stroke="#fff6c8" stroke-width="2" stroke-linecap="round"/></svg>`,
+  semana: `<svg viewBox="0 0 24 24"><path d="M4 6h16v14H4z" fill="#fffaf0" ${T}/><path d="M4 6h16v4H4z" fill="#cb4a31" ${T}/><path d="M8 4v4M16 4v4" ${T}/><path d="m8.5 15 2.3 2.3 4.7-4.8" fill="none" stroke="#3f8f3a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+};
+
+export const ESTACAO_SVG: Record<R.IdEstacao, string> = {
+  verao: `<svg viewBox="0 0 24 24"><path d="M12 1.8v3.4M12 18.8v3.4M1.8 12h3.4M18.8 12h3.4M4.8 4.8l2.4 2.4M16.8 16.8l2.4 2.4M4.8 19.2l2.4-2.4M16.8 7.2l2.4-2.4" ${T}/><circle cx="12" cy="12" r="5" fill="#f2b632" ${T}/></svg>`,
+  outono: `<svg viewBox="0 0 24 24"><path d="M12 21v-5M12 16C6 16 4 10 6 4c3 2 6 1 6 1s3 1 6-1c2 6 0 12-6 12z" fill="#d9703f" ${T}/><path d="M12 16V8M12 12l-3-2M12 11l3-2" fill="none" ${T} stroke-width="1.4"/></svg>`,
+  inverno: `<svg viewBox="0 0 24 24"><path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9" stroke="#9fcde8" stroke-width="3.6" ${T}/><path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9" ${T} stroke-width="1.4"/></svg>`,
+  primavera: `<svg viewBox="0 0 24 24"><path d="M12 13v8.5M12 18c-2-2.5-4.5-2.5-6-1.5 1.5 2 4 2.5 6 1.5z" fill="#8fd457" ${T}/>${[0, 72, 144, 216, 288].map((a) => `<ellipse cx="12" cy="5.8" rx="2.6" ry="3.4" fill="#f28ab0" ${T} stroke-width="1.6" transform="rotate(${a} 12 9.5)"/>`).join('')}<circle cx="12" cy="9.5" r="2.2" fill="#f2b632" ${T} stroke-width="1.6"/></svg>`,
+};
+
+export const REL_SVG: Record<R.RelId, string> = {
+  regador: `<svg viewBox="0 0 24 24"><path d="M6 10h10v9H6z" fill="#9aa7b8" ${T}/><path d="M16 12.5 21 8l1 1.5-5 5.5" fill="#9aa7b8" ${T}/><path d="M6 12c-3 0-3.5 4-1 5.5" fill="none" ${T}/><path d="M8 10c0-3 6-3 6 0" fill="none" ${T}/>${[0, 1, 2].map((k) => `<circle cx="${21.5 + k * 0.3}" cy="${11.5 + k * 2.4}" r=".9" fill="#7cc3e8" stroke="#3a2a20" stroke-width="1"/>`).join('')}</svg>`,
+  espantalho: `<svg viewBox="0 0 24 24"><path d="M12 9v13M4 12h16" stroke="#a26f42" stroke-width="3.4" ${T}/><path d="M12 9v13M4 12h16" ${T} stroke-width="1"/><circle cx="12" cy="7" r="3" fill="#f1e3c3" ${T}/><path d="M6.5 5.2h11l-2-3h-7z" fill="#e6bf5c" ${T}/><path d="M7.5 12h9l-1 6h-7z" fill="#5f927c" ${T}/></svg>`,
+  cesto: `<svg viewBox="0 0 24 24"><path d="M6 11c0-6 12-6 12 0" fill="none" ${T} stroke-width="2.4"/><path d="M3.5 11h17l-2 9h-13z" fill="#dcb078" ${T}/><path d="M5 14.5h14M6 17.5h12M9 11l1 9M15 11l-1 9" ${T} stroke-width="1.2"/></svg>`,
+  balanca: `<svg viewBox="0 0 24 24"><path d="M12 3v16M7 21h10M5 6h14" ${T}/><path d="m5 6-3 7h6zM19 6l-3 7h6z" fill="none" ${T} stroke-width="1.4"/><path d="M2 13a3 3 0 0 0 6 0zM16 13a3 3 0 0 0 6 0z" fill="#f2b632" ${T} stroke-width="1.6"/></svg>`,
+  bolsa: `<svg viewBox="0 0 24 24"><path d="M4 9h16l-1.5 11.5h-13z" fill="#a26f42" ${T}/><path d="M8.5 9V7a3.5 3.5 0 0 1 7 0v2" fill="none" ${T}/><path d="M4 9c3 3.5 13 3.5 16 0" fill="#cd9a5e" ${T}/><circle cx="12" cy="12" r="1.3" fill="#f2b632" ${T} stroke-width="1.2"/></svg>`,
+  esterco: `<svg viewBox="0 0 24 24"><path d="M3 20c0-4 3-5 5-5 0-3 2.5-5 4-5s4 2 4 5c2 0 5 1 5 5z" fill="#8a5a35" ${T}/><path d="M12 10V5m0 0c-.5-2-2.5-3-4-2.6.2 1.8 2 2.8 4 2.6zm0 0c.5-2 2.5-3 4-2.6-.2 1.8-2 2.8-4 2.6z" fill="#8fd457" ${T} stroke-width="1.5"/></svg>`,
+  estufa: `<svg viewBox="0 0 24 24"><path d="M3 20V11l9-7 9 7v9z" fill="#d7eef7" ${T}/><path d="M12 4v16M3 11h18M7.5 7.5V20M16.5 7.5V20" ${T} stroke-width="1.2"/><path d="M9 20v-3.5c0-1.5 1.3-2.5 3-2.5s3 1 3 2.5V20" fill="#8fd457" ${T} stroke-width="1.4"/></svg>`,
+  colmeia: `<svg viewBox="0 0 24 24"><path d="M6 6.5h12M4.5 10.5h15M4.5 14.5h15M6 18.5h12" ${T} stroke-width="1.2"/><path d="M6 4.5c4-2 8-2 12 0 2 3 2 13 0 16-4 1.5-8 1.5-12 0-2-3-2-13 0-16z" fill="#e6bf5c" ${T}/><path d="M6 8.5h12M5 12.5h14M6 16.5h12" ${T} stroke-width="1.3"/><circle cx="12" cy="19" r="1.4" fill="#3a2a20"/></svg>`,
+};
+
+export interface Jogo {
+  save(): R.Save;
+  /** salvar, redesenhar a roça e o topo */
+  mudou(): void;
+  aviso(txt: string, bom?: boolean): void;
+  /** ícones (data url) das culturas */
+  icones: Record<string, string>;
+}
+
+const hora = (ms: number) => new Date(ms).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+const relogio = (ms: number) => {
+  const seg = Math.max(0, Math.ceil(ms / 1000));
+  return seg >= 3600 ? R.fmtTempo(seg) : `${Math.floor(seg / 60)}:${String(seg % 60).padStart(2, '0')}`;
+};
+
+export class Painel {
+  /** o evento aberto na janela de evento */
+  private evento: 'geada' | 'visita' | null = null;
+
+  constructor(private jogo: Jogo) {
+    $('btn-pedidos').onclick = () => this.abrirPedidos();
+    $('btn-caderno').onclick = () => this.abrirCaderno();
+    $('btn-evento').onclick = () => this.confirmarEvento();
+  }
+
+  private falhou(r: R.Resultado): r is { ok: false; motivo: string } {
+    if (r.ok) return false;
+    som.erro();
+    this.jogo.aviso(r.motivo);
+    return true;
+  }
+
+  // ---------- pedidos ----------
+
+  abrirPedidos() {
+    som.clique();
+    R.quadroDeAgora(this.jogo.save(), Date.now());
+    this.jogo.mudou();
+    this.desenharPedidos();
+    $('pedidos').hidden = false;
+    track('pedidos_abertos');
+  }
+
+  private desenharPedidos() {
+    const s = this.jogo.save();
+    const now = Date.now();
+    const q = R.quadroDeAgora(s, now);
+    const box = $('pedidos-lista');
+    box.innerHTML = '';
+    q.lista.forEach((p, k) => {
+      const el = document.createElement('article');
+      el.className = `pedido${p.aceito && !p.fim ? ' aceito' : ''}${p.fim ? ' fechado' : ''}`;
+      const itens = p.itens
+        .map(([id, n], j) => {
+          const c = R.CROP[id];
+          const feito = p.feito[j] >= n;
+          return `<li class="${feito ? 'ok' : ''}"><img src="${this.jogo.icones[id]}" alt=""><span><b>${p.aceito ? `${p.feito[j]}/${n}` : n}</b> ${c.nome.toLowerCase()}</span></li>`;
+        })
+        .join('');
+      const carta = p.carta ? `<span class="premio-carta" title="${R.CARTA[p.carta].nome}">+ ${ICONE[p.carta]}</span>` : '';
+      let rodape = '';
+      if (p.fim === 1) rodape = '<p class="carimbo">Entregue</p>';
+      else if (p.fim === 2) rodape = '<p class="carimbo perdido">Venceu o prazo</p>';
+      else if (p.aceito) rodape = `<p class="prazo">Faltam ${R.fmtTempo(Math.ceil(R.prazoRestante(p, now) / 1000))}</p><button class="link" data-k="${k}" data-acao="desistir">Desistir</button>`;
+      else rodape = `<p class="prazo">Prazo de ${R.fmtTempo(p.prazo / 1000)} depois de aceitar</p><button class="botao pequeno" data-k="${k}" data-acao="aceitar">Aceitar</button>`;
+      el.innerHTML = `<h3>${R.QUEM[p.quem].replace(/^./, (x) => x.toUpperCase())}</h3><ul>${itens}</ul>
+        <p class="paga">${MOEDA}<b>${R.recompensa(s, p)}</b><span>+${p.xp} xp</span>${carta}</p>${rodape}`;
+      box.appendChild(el);
+    });
+    for (const b of box.querySelectorAll<HTMLButtonElement>('button[data-acao]')) {
+      b.onclick = () => {
+        const k = Number(b.dataset.k);
+        if (b.dataset.acao === 'aceitar') {
+          if (this.falhou(R.aceitarPedido(s, k, Date.now()))) return;
+          som.carta();
+          track('pedido_aceito', { itens: s.pedidos!.lista[k].itens.length });
+          this.jogo.aviso('Pedido aceito: as próximas colheitas certas vão para ele.', true);
+        } else {
+          const r = R.desistirPedido(s, k, Date.now());
+          if (this.falhou(r)) return;
+          som.clique();
+          track('pedido_desistiu');
+          if (r.moedas) this.jogo.aviso(`O que já tinha sido entregue foi vendido: +${r.moedas}.`);
+        }
+        this.jogo.mudou();
+        this.desenharPedidos();
+      };
+    }
+    const prox = (q.rodada + 1) * R.RODADA - now;
+    $('pedidos-rodada').textContent = `Os pedidos que ninguém aceitou trocam em ${R.fmtTempo(Math.ceil(prox / 1000))}.`;
+  }
+
+  // ---------- caderno ----------
+
+  abrirCaderno() {
+    som.clique();
+    const s = this.jogo.save();
+    R.estacaoDeAgora(s, Date.now());
+    this.jogo.mudou();
+    this.desenharCaderno();
+    $('caderno').hidden = false;
+    track('caderno_aberto');
+  }
+
+  private desenharCaderno() {
+    const s = this.jogo.save();
+    const now = Date.now();
+    const est = R.estacaoDeAgora(s, now);
+    const info = R.estacaoDe(now);
+    const nivel = R.nivelDe(s.xp).nivel;
+    const fim = R.fimDaSemana(est.id) - now;
+    const dias = Math.ceil(fim / 86_400_000);
+    const meta = est.feita
+      ? `<p class="feita">Meta cumprida!${s.escolha ? ' <button class="link" id="btn-escolher">Escolher a ferramenta</button>' : ''}</p>`
+      : `<div class="barra larga"><i style="width:${(est.prog / est.meta.alvo) * 100}%"></i></div><p class="sub">${est.prog.toLocaleString('pt-BR')} de ${est.meta.alvo.toLocaleString('pt-BR')} · prêmio: escolher 1 de 3 ferramentas</p>`;
+    const rel = R.RELIQUIAS.map((r) => {
+      const tem = s.rel.includes(r.id);
+      return `<li class="${tem ? '' : 'falta'}" title="${tem ? r.texto : 'Ainda não'}">${REL_SVG[r.id]}<span><b>${tem ? r.nome : '?'}</b><small>${tem ? r.texto : 'Cumpra a meta de uma estação.'}</small></span></li>`;
+    }).join('');
+    const culturas = R.CROPS.map((c) => {
+      const [n, g, d] = s.col[c.id] ?? [0, 0, 0];
+      const tranca = nivel < c.nivel;
+      return `<li class="${tranca ? 'falta' : ''}"><img src="${this.jogo.icones[c.id]}" alt=""><span><b>${c.nome}</b><small>${tranca ? `Libera no nível ${c.nivel}.` : c.dom}</small>
+        <em>${n} colhidas${g ? ` · ${g} gigante${g > 1 ? 's' : ''}` : ''}${d ? ` · ${d} dourada${d > 1 ? 's' : ''}` : ''}</em></span></li>`;
+    }).join('');
+    const VISTOS: [string, string, string][] = [
+      ['gigante', 'Colheita gigante', 'Vale o triplo. Morango do lado dobra a chance.'],
+      ['dourada', 'Colheita dourada', 'Rara: vale cinco vezes.'],
+      ['praga', 'Praga', 'Toque na planta para tirar. Milho do lado protege.'],
+      ['geada', 'Geada', 'Para tudo por uma hora. Dá para cobrir as plantas.'],
+      ['visita', 'Viajante', 'Passa na porteira com uma carta barata.'],
+    ];
+    const vistos = VISTOS.map(([id, nome, txt]) => {
+      const viu = s.vistos.includes(id);
+      return `<li class="${viu ? '' : 'falta'}">${DESENHO[id as keyof typeof DESENHO]}<span><b>${viu ? nome : '?'}</b><small>${viu ? txt : 'Ainda não aconteceu no seu sítio.'}</small></span></li>`;
+    }).join('');
+    const seq = s.seq ? `<p class="sub">${s.seq.n === 1 ? 'Primeiro dia seguido jogando.' : `${s.seq.n} dias seguidos jogando.`} No 3º e no 7º dia vem carta de presente.</p>` : '';
+    $('caderno-corpo').innerHTML = `
+      <section class="estacao e-${info.id}">
+        <div class="estacao-topo">${ESTACAO_SVG[info.id]}<div><h3>${info.nome}</h3><small>${info.texto}</small></div><span class="resta">${dias > 1 ? `mais ${dias} dias` : 'último dia'}</span></div>
+        <p class="meta-txt">${R.textoMeta(est.meta)}</p>${meta}${seq}
+      </section>
+      <h4>Ferramentas</h4><ul class="lista-caderno">${rel}</ul>
+      <h4>Culturas e vizinhança</h4><ul class="lista-caderno">${culturas}</ul>
+      <h4>Acontecimentos</h4><ul class="lista-caderno">${vistos}</ul>`;
+    const b = document.getElementById('btn-escolher');
+    if (b) b.onclick = () => this.abrirEscolha();
+  }
+
+  // ---------- escolha de ferramenta ----------
+
+  abrirEscolha() {
+    const s = this.jogo.save();
+    if (!s.escolha) return;
+    som.nivel();
+    const box = $('escolha-cartas');
+    box.innerHTML = '';
+    s.escolha.forEach((id, k) => {
+      const r = R.REL[id];
+      const b = document.createElement('button');
+      b.className = 'carta r-rara';
+      b.innerHTML = `<span class="faixa">Ferramenta</span><span class="arte">${REL_SVG[id]}</span><b>${r.nome}</b><small>${r.texto}</small>`;
+      b.onclick = () => {
+        if (this.falhou(R.escolherReliquia(s, k))) return;
+        som.comprar();
+        track('reliquia_escolhida', { reliquia: id });
+        $('escolha').hidden = true;
+        $('caderno').hidden = true;
+        this.jogo.aviso(`${r.nome}: ${r.texto}`, true);
+        this.jogo.mudou();
+      };
+      box.appendChild(b);
+    });
+    $('escolha').hidden = false;
+  }
+
+  // ---------- acontecimentos ----------
+
+  private abrirEvento(qual: 'geada' | 'visita') {
+    const s = this.jogo.save();
+    const now = Date.now();
+    this.evento = qual;
+    som.clique();
+    const corpo = $('evento-corpo');
+    const btn = $<HTMLButtonElement>('btn-evento');
+    if (qual === 'geada') {
+      const g = R.geada(s, now);
+      if (!g) return;
+      const preco = R.precoCobrir(s);
+      const agora = g.ini <= now;
+      corpo.innerHTML = `<div class="evento-arte">${DESENHO.geada}</div><h2>${agora ? 'Geada!' : `Geada às ${hora(g.ini)}`}</h2>
+        <p>${agora ? `Até as ${hora(g.fim)} nada cresce.` : `Das ${hora(g.ini)} às ${hora(g.fim)} nada vai crescer.`} Cobrindo as plantas com palha, a geada não pega.</p>`;
+      btn.innerHTML = `Cobrir · ${MOEDA}${preco}`;
+      btn.disabled = s.moedas < preco;
+    } else {
+      const v = s.visita;
+      if (!v) return;
+      const c = R.CARTA[v.carta];
+      corpo.innerHTML = `<h2>Um viajante na porteira</h2><p>Vai embora em ${R.fmtTempo(Math.ceil((v.fim - now) / 1000))}. Vende barato:</p>
+        <div class="carta grande r-${c.raridade}">${cartaHtml(v.carta)}<span class="preco-carta"><s>${c.preco}</s> ${MOEDA}${v.preco}</span></div>`;
+      btn.innerHTML = 'Comprar';
+      btn.disabled = s.moedas < v.preco;
+    }
+    $('evento').hidden = false;
+  }
+
+  private confirmarEvento() {
+    const s = this.jogo.save();
+    const now = Date.now();
+    if (this.evento === 'geada') {
+      const preco = R.precoCobrir(s);
+      if (this.falhou(R.cobrir(s, now))) return;
+      som.comprar();
+      track('geada_coberta', { preco });
+      this.jogo.aviso('Plantas cobertas: a geada não vai pegar.', true);
+    } else if (this.evento === 'visita') {
+      const carta = s.visita?.carta;
+      if (this.falhou(R.comprarVisita(s, now))) return;
+      som.comprar();
+      track('visita_compra', { carta: carta ?? '' });
+      this.jogo.aviso('Carta guardada na mão.', true);
+    }
+    $('evento').hidden = true;
+    this.jogo.mudou();
+  }
+
+  /** Plaquinhas que dá para tocar (geada, viajante, praga, ferramenta para escolher); cada meio segundo. */
+  desenhar() {
+    const s = this.jogo.save();
+    const now = Date.now();
+    const chips: { k: string; svg: string; txt: string; tipo: string; acao?: () => void }[] = [];
+    const g = R.geada(s, now);
+    if (g) chips.push({ k: 'geada', svg: DESENHO.geada, tipo: 'frio', txt: g.ini <= now ? `geada · ${relogio(g.fim - now)}` : `geada às ${hora(g.ini)}`, acao: () => this.abrirEvento('geada') });
+    if (s.visita && s.visita.fim > now) chips.push({ k: 'visita', svg: DESENHO.visita, tipo: '', txt: `viajante · ${relogio(s.visita.fim - now)}`, acao: () => this.abrirEvento('visita') });
+    const pragas = s.plots.filter((p) => p.k === 'plantado' && p.praga !== undefined).length;
+    if (pragas) chips.push({ k: 'praga', svg: DESENHO.praga, tipo: 'ruim', txt: pragas === 1 ? 'praga num canteiro' : `praga em ${pragas}` });
+    if (s.escolha) chips.push({ k: 'escolha', svg: DESENHO.semana, tipo: 'bom', txt: 'escolher ferramenta', acao: () => this.abrirEscolha() });
+    const box = $('avisos-roca');
+    const chaves = chips.map((c) => c.k).join(',');
+    if (box.dataset.chaves !== chaves) {
+      box.dataset.chaves = chaves;
+      box.innerHTML = '';
+      for (const c of chips) {
+        const el = document.createElement(c.acao ? 'button' : 'div');
+        el.className = `chip ${c.tipo}${c.acao ? ' clicavel' : ''}`;
+        el.innerHTML = `${c.svg}<span></span>`;
+        if (c.acao) el.onclick = c.acao;
+        box.appendChild(el);
+      }
+    }
+    chips.forEach((c, k) => {
+      const span = box.children[k].querySelector('span')!;
+      if (span.textContent !== c.txt) span.textContent = c.txt;
+    });
+
+    // bolinhas: pedido fechável ou quadro novo; escolha pendente no caderno
+    const q = s.pedidos;
+    const novo = !!q && q.lista.some((p) => !p.aceito && !p.fim) && !q.lista.some((p) => p.aceito && !p.fim);
+    $('btn-pedidos').classList.toggle('novidade', novo);
+    $('btn-caderno').classList.toggle('novidade', !!s.escolha);
+    // janelas abertas acompanham o relógio
+    if (!$('pedidos').hidden) this.redesenharPedidosDevagar();
+  }
+
+  private ultimoPedidos = 0;
+  private redesenharPedidosDevagar() {
+    if (Date.now() - this.ultimoPedidos < 5000) return;
+    this.ultimoPedidos = Date.now();
+    this.desenharPedidos();
+  }
+}

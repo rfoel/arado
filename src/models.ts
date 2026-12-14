@@ -1063,6 +1063,38 @@ export function brilho(): THREE.Object3D {
 }
 const CONTORNO_ESTRELA = outlineMat(TINTA, 0.2);
 
+/** Lagartas verdes em cima da planta com praga (e uma nuvenzinha de mosquitos). */
+export function bichos(): THREE.Object3D {
+  const g = new THREE.Group();
+  const corpo = col(0x8fbf3f);
+  const cabeca = col(0x5e8a2c);
+  const bola = new THREE.IcosahedronGeometry(1, 1);
+  const lagarta = (x: number, z: number, giro: number) => {
+    const l = new THREE.Group();
+    for (let k = 0; k < 5; k++) {
+      const m = new THREE.Mesh(bola, k === 4 ? cabeca : corpo);
+      m.scale.setScalar(k === 4 ? 0.13 : 0.115);
+      m.position.set(k * 0.16 - 0.32, 0.08 + Math.sin(k * 1.4) * 0.07, 0);
+      l.add(m);
+    }
+    l.position.set(x, 0.75, z);
+    l.rotation.y = giro;
+    return l;
+  };
+  g.add(lagarta(-0.25, 0.2, 0.6), lagarta(0.28, -0.15, -1.9));
+  const mosca = col(0x3a2a20);
+  for (let k = 0; k < 4; k++) {
+    const m = new THREE.Mesh(bola, mosca);
+    m.scale.setScalar(0.06);
+    const a = k * 1.7;
+    m.position.set(Math.cos(a) * 0.4, 1.35 + (k % 2) * 0.2, Math.sin(a) * 0.4);
+    m.userData.noOutline = true;
+    g.add(m);
+  }
+  outlineAll(g, CONTORNO_FINO);
+  return g;
+}
+
 /** Moldura que marca o canteiro sob o cursor. */
 export function moldura(): THREE.Object3D {
   const g = new THREE.Group();

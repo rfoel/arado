@@ -17,6 +17,7 @@ interface Vista {
   cropKey?: string;
   pronta: boolean;
   brilho?: THREE.Object3D;
+  bichos?: THREE.Object3D;
   fase: number;
 }
 
@@ -499,7 +500,18 @@ export class Fazenda {
         }
         v.cropKey = cropKey;
       }
-      const pronta = est === 3;
+      const praga = p.k === 'plantado' && p.praga !== undefined;
+      if (praga !== !!v.bichos) {
+        if (praga) {
+          v.bichos = M.bichos();
+          v.g.add(v.bichos);
+          this.pulo(v.bichos, 0.4);
+        } else {
+          v.g.remove(v.bichos!);
+          v.bichos = undefined;
+        }
+      }
+      const pronta = est === 3 && !praga;
       if (pronta !== v.pronta) {
         v.pronta = pronta;
         if (pronta) {

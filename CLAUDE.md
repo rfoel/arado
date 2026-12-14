@@ -18,8 +18,11 @@ cores da paleta `COR` em `src/models.ts`, risquinhos com `risco()`.
 - Camada roguelike (escolhida pelo Rafael em 2026-12-14: "feira + temporadas", o sítio nunca é apagado). Feita:
   feira do dia (3 cartas sorteadas por `sorte` do save + dia local, troca paga), mão de cartas (`mao`, até 6), efeitos
   por contador (`efeitos`) e chuva (`chuvas`: janelas em que tudo cresce `mult`x; o crescimento é `crescido` em
-  `rules.ts`). Falta: eventos aleatórios (praga, geada, visita) e estações com metas e ferramentas permanentes
-  (escolher 1 de 3, como relíquias).
+  `rules.ts`). Também feitos (2026-12-14): vizinhança (`dom` de cada cultura, `bonusDe`, `adiantoPlantio`), sorte na
+  colheita (gigante, dourada, semente extra; `colher` recebe o `rnd`), pedidos (`pedidos`, troca a cada `RODADA`),
+  eventos por janela de 3 h sorteados pela `sorte` (`atualizar`: praga em `plot.praga`, geada é uma chuva de mult 0,
+  viajante em `visita`), estação semanal com meta e relíquias (`est`, `escolha`, `rel`), dias seguidos (`seq`) e
+  almanaque (`col`, `vistos`). Interface disso em `src/painel.ts`. Notificação push ainda não existe.
 - Sol: dia do jogo de 12 min (`horaDoJogo`), só enfeite; céu, luz e chuva em `src/ceu.ts`, interface das cartas em
   `src/cartas.ts`.
 - Não mude o `id` de uma cultura ou de uma carta nem o formato do save sem migrar (`validar` em `rules.ts`, chave `arado:v1`

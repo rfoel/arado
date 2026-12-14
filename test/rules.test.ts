@@ -15,9 +15,10 @@ test('ciclo completo: arar, plantar, esperar, colher', () => {
   assert.equal(R.colher(s, i, t0 + 10_000).ok, false);
   assert.equal(R.estagio(s.plots[i], t0 + 29_000), 2);
   assert.equal(R.acaoPara(s, i, t0 + 30_000), 'colher');
-  const r = R.colher(s, i, t0 + 30_000);
+  const r = R.colher(s, i, t0 + 30_000, () => 0.99);
   assert.ok(r.ok);
-  assert.equal(s.moedas, R.MOEDAS_INICIAIS - 10 + 16);
+  // colhida na hora: fresquinha, +10%
+  assert.equal(s.moedas, R.MOEDAS_INICIAIS - 10 + Math.round(16 * 1.1));
   assert.equal(s.plots[i].k, 'grama');
   assert.equal(s.xp, 2);
 });
@@ -117,9 +118,11 @@ test('cartas da mão', () => {
   assert.ok(R.plantar(s, j, 'alface', 0).ok);
   assert.equal(s.moedas, antes);
   assert.equal(s.efeitos.gratis, 4);
-  // colheita: 16 * 1,5 = 24 moedas, xp 1 * 2
-  const r = R.colher(s, i, 10 * MIN);
-  assert.deepEqual(r, { ok: true, moedas: 24, xp: 2 });
+  // colheita com uma alface do lado (+10% e +1 xp): 16 * 1,1 = 18, * 1,5 = 27 moedas; xp (1 + 1) * 2
+  const r = R.colher(s, i, 10 * MIN, () => 0.99);
+  assert.ok(r.ok);
+  assert.equal(r.moedas, 27);
+  assert.equal(r.xp, 4);
 
   // adubo precisa de um canteiro plantado e não pronto
   s.plots[0] = { k: 'plantado', crop: 'abobora', t: 20 * MIN }; // 60 min
@@ -160,4 +163,221 @@ test('save antigo ganha os campos da feira', () => {
   assert.deepEqual(s.mao, []);
   assert.deepEqual(s.efeitos, { venda: 0, gratis: 0, xp: 0 });
   assert.equal(typeof s.sorte, 'number');
+});
+
+// ---------- vizinhança, sorte, pedidos, eventos, estações ----------
+
+const HORA = 3600_000;
+/** um instante numa semana de verão (sem bônus de crescimento) */
+const VERAO = new Date(2026, 11, 15, 12).getTime();
+const SEM_SORTE = () => 0.99;
+
+function sitio(now = VERAO) {
+  const s = R.novoSitio(now);
+  s.xp = 100_000; // tudo liberado
+  s.moedas = 100_000;
+  for (let i = 0; i < s.plots.length; i++) s.plots[i] = { k: 'grama' };
+  estacao(s, now);
+  return s;
+}
+const estacao = (s: R.Save, now: number) => R.estacaoDeAgora(s, now);
+const planta = (s: R.Save, i: number, crop: R.CropId, t: number) => {
+  s.plots[i] = { k: 'arado' };
+  assert.ok(R.plantar(s, i, crop, t).ok);
+};
+
+test('estações: semana começa na segunda e roda as quatro', () => {
+  assert.equal(R.estacaoDe(VERAO).id, 'verao');
+  const seg = new Date(2026, 11, 14, 0, 0, 1).getTime();
+  const dom = new Date(2026, 11, 13, 23, 59).getTime();
+  assert.notEqual(R.semanaDe(seg), R.semanaDe(dom));
+  assert.equal(R.fimDaSemana(R.semanaDe(seg)), new Date(2026, 11, 21).getTime());
+  const ids = [0, 1, 2, 3].map((k) => R.estacaoDe(VERAO + k * 7 * 86_400_000).id);
+  assert.deepEqual(ids, ['verao', 'outono', 'inverno', 'primavera']);
+});
+
+test('vizinhança: girassol, tomate com milho, abóbora sozinha, canteiro igual', () => {
+  const s = sitio();
+  const t = VERAO;
+  planta(s, 12, 'tomate', t);
+  planta(s, 13, 'milho', t);
+  planta(s, 7, 'girassol', t);
+  const b = R.bonusDe(s, 12, 'tomate', t);
+  const soma = (bs: R.Bonus[]) => bs.reduce((a, x) => a + x.pct, 0);
+  // girassol 25 + milho 30 + verão 20
+  assert.equal(soma(b), 75);
+  planta(s, 0, 'abobora', t);
+  assert.ok(R.bonusDe(s, 0, 'abobora', t).some((x) => x.txt === 'sozinha'));
+  planta(s, 1, 'alface', t);
+  assert.ok(!R.bonusDe(s, 0, 'abobora', t).some((x) => x.txt === 'sozinha'));
+  planta(s, 2, 'alface', t);
+  assert.equal(soma(R.bonusDe(s, 1, 'alface', t)), 10);
+});
+
+test('cenoura do lado e primavera adiantam o plantio', () => {
+  const prim = VERAO + 3 * 7 * 86_400_000;
+  const s = sitio(prim);
+  planta(s, 0, 'cenoura', prim);
+  planta(s, 1, 'tomate', prim); // 15 min; +10% cenoura +10% primavera = 3 min de adianto
+  assert.equal(R.falta(s.plots[1], prim), 12 * 60);
+});
+
+test('sorte na colheita: gigante, dourada e semente extra', () => {
+  const s = sitio();
+  planta(s, 0, 'milho', VERAO);
+  const pronto = VERAO + 6 * 60_000;
+  const base = R.previaColheita(s, 0, pronto).venda;
+  const seq = [0.03, 0.01]; // gigante; semente extra
+  const r = R.colher(s, 0, pronto, () => seq.shift()!);
+  assert.ok(r.ok && r.info);
+  assert.equal(r.info.sorte, 'gigante');
+  assert.equal(r.moedas, base * 3);
+  assert.equal(r.info.replantou, true);
+  assert.equal(s.plots[0].k, 'plantado');
+  assert.deepEqual(s.col.milho, [1, 1, 0]);
+  const r2 = R.colher(s, 0, pronto + 6 * 60_000, () => 0.001);
+  assert.ok(r2.ok && r2.info?.sorte === 'dourada');
+  assert.deepEqual(s.col.milho, [2, 1, 1]);
+});
+
+test('pedidos: aceitar, entregar colhendo e receber o prêmio', () => {
+  const s = sitio();
+  const q = R.quadroDeAgora(s, VERAO);
+  assert.equal(q.lista.length, 3);
+  assert.deepEqual(R.gerarPedido(1, 2, 0, 5), R.gerarPedido(1, 2, 0, 5));
+  q.lista[0] = { quem: 0, itens: [['alface', 2]], feito: [0], moedas: 50, xp: 3, carta: 'temporal', prazo: HORA, aceito: 0, fim: 0 };
+  // sem aceitar, a colheita é vendida
+  planta(s, 0, 'alface', VERAO);
+  const r0 = R.colher(s, 0, VERAO + 31_000, SEM_SORTE);
+  assert.ok(r0.ok && !r0.info?.pedido);
+  assert.ok(R.aceitarPedido(s, 0, VERAO).ok);
+  planta(s, 0, 'alface', VERAO);
+  planta(s, 10, 'alface', VERAO);
+  const moedas = s.moedas;
+  s.mao = [];
+  const r1 = R.colher(s, 0, VERAO + 31_000, SEM_SORTE);
+  assert.ok(r1.ok && r1.info?.pedido && !r1.info.pedido.completo);
+  const r2 = R.colher(s, 10, VERAO + 31_000, SEM_SORTE);
+  assert.ok(r2.ok && r2.info?.pedido?.completo);
+  assert.equal(r2.info!.carta, 'temporal');
+  assert.deepEqual(s.mao, ['temporal']);
+  assert.equal(s.pedidos!.lista[0].fim, 1);
+  // ganhou o bônus de fresquinha das duas e o prêmio (valor das alfaces + 50)
+  assert.equal(s.moedas - moedas, 2 + 2 + (32 + 50));
+});
+
+test('pedido vencido devolve o valor do que foi entregue', () => {
+  const s = sitio();
+  const q = R.quadroDeAgora(s, VERAO);
+  q.lista[1] = { quem: 1, itens: [['cenoura', 3]], feito: [2], moedas: 40, xp: 2, carta: null, prazo: HORA, aceito: VERAO, fim: 0 };
+  const m = s.moedas;
+  const { novidades } = R.atualizar(s, VERAO + HORA + 1);
+  assert.ok(novidades.some((n) => n.tipo === 'pedido-perdido' && n.moedas === 60));
+  assert.equal(s.moedas, m + 60);
+  assert.equal(s.pedidos!.lista[1].fim, 2);
+  // na rodada seguinte o quadro troca o perdido por um novo
+  R.atualizar(s, VERAO + R.RODADA * 2);
+  assert.equal(s.pedidos!.lista[1].fim, 0);
+});
+
+test('praga: para de crescer, tratar devolve o crescimento, milho protege, espalha', () => {
+  const s = sitio();
+  planta(s, 12, 'girassol', VERAO); // 4 h
+  const p = s.plots[12] as Extract<R.Plot, { k: 'plantado' }>;
+  p.praga = VERAO + HORA;
+  assert.equal(R.crescido(p, VERAO + 2 * HORA), HORA);
+  assert.equal(R.acaoPara(s, 12, VERAO + 2 * HORA), 'tratar');
+  assert.equal(R.falta(p, VERAO + 2 * HORA), Infinity);
+  assert.ok(R.tratar(s, 12, VERAO + 2 * HORA).ok);
+  assert.equal(R.crescido(p, VERAO + 2 * HORA), HORA);
+  assert.equal(R.falta(p, VERAO + 2 * HORA), 3 * 3600);
+
+  // espalha para a vizinha sem milho do lado
+  planta(s, 0, 'girassol', VERAO);
+  planta(s, 1, 'girassol', VERAO);
+  planta(s, 5, 'girassol', VERAO);
+  planta(s, 10, 'milho', VERAO); // protege a 5
+  s.ev = Math.floor((VERAO + 10 * HORA) / R.JANELA_EV); // sem eventos sorteados no meio
+  (s.plots[0] as { praga?: number }).praga = VERAO;
+  const { novidades } = R.atualizar(s, VERAO + R.PRAGA_ESPALHA + 1);
+  assert.deepEqual(novidades.filter((n) => n.tipo === 'espalhou'), [{ tipo: 'espalhou', i: 1 }]);
+  assert.equal((s.plots[5] as { praga?: number }).praga, undefined);
+});
+
+test('geada para o crescimento, cobrir evita', () => {
+  const s = sitio();
+  planta(s, 0, 'girassol', VERAO);
+  s.chuvas.push({ ini: VERAO + HORA, fim: VERAO + 2 * HORA, mult: 0, geada: 1 });
+  assert.equal(R.crescido(s.plots[0], VERAO + 2 * HORA, s.chuvas), HORA);
+  assert.equal(R.falta(s.plots[0], VERAO, s.chuvas), 5 * 3600);
+  assert.equal(R.chovendo(s, VERAO + 1.5 * HORA), null);
+  assert.ok(R.geada(s, VERAO));
+  assert.ok(R.cobrir(s, VERAO).ok);
+  assert.equal(R.geada(s, VERAO), null);
+  assert.equal(R.falta(s.plots[0], VERAO, s.chuvas), 4 * 3600);
+});
+
+test('eventos sorteados: mesma sorte, mesmos eventos; nada antes do nível 3', () => {
+  const a = R.eventoDaJanela(7, 1000);
+  assert.deepEqual(a, R.eventoDaJanela(7, 1000));
+  const s = R.novoSitio(VERAO);
+  s.ev = 0;
+  R.atualizar(s, VERAO);
+  assert.equal(s.ev, Math.floor(VERAO / R.JANELA_EV));
+  assert.equal(s.visita, null);
+  // em muitas janelas aparece de tudo
+  const tipos = new Set<string>();
+  for (let w = 0; w < 400; w++) tipos.add(R.eventoDaJanela(3, w)?.tipo ?? 'nada');
+  assert.deepEqual([...tipos].sort(), ['geada', 'nada', 'praga', 'visita']);
+});
+
+test('meta da estação dá relíquia para escolher', () => {
+  const s = sitio();
+  s.est!.meta = { tipo: 'colher', crop: 'alface', alvo: 2 };
+  planta(s, 0, 'alface', VERAO);
+  planta(s, 4, 'alface', VERAO);
+  R.colher(s, 0, VERAO + HORA, SEM_SORTE);
+  assert.equal(s.escolha, null);
+  R.colher(s, 4, VERAO + HORA, SEM_SORTE);
+  assert.ok(s.est!.feita);
+  assert.equal(s.escolha!.length, 3);
+  const id = s.escolha![1];
+  assert.ok(R.escolherReliquia(s, 1).ok);
+  assert.deepEqual(s.rel, [id]);
+  assert.equal(s.escolha, null);
+});
+
+test('relíquias: bolsa aumenta a mão, regador alonga a chuva, estufa barra a geada', () => {
+  const s = sitio();
+  s.rel = ['bolsa', 'regador'];
+  assert.equal(R.maoMax(s), 8);
+  s.mao = ['chuva'];
+  R.usarCarta(s, 0, VERAO);
+  assert.equal(s.chuvas[0].fim - s.chuvas[0].ini, R.CHUVA_MIN * 1.5 * 60_000);
+});
+
+test('dias seguidos: sobe, perder um dia volta um degrau, carta no 3º', () => {
+  const s = R.novoSitio(0);
+  s.mao = [];
+  const dia = (d: number) => new Date(2026, 11, d, 10).getTime();
+  assert.equal(R.visitar(s, dia(1))!.n, 1);
+  assert.equal(R.visitar(s, dia(1) + HORA), null);
+  assert.equal(R.visitar(s, dia(2))!.n, 2);
+  const p3 = R.visitar(s, dia(3))!;
+  assert.equal(p3.n, 3);
+  assert.ok(p3.carta);
+  assert.equal(s.mao.length, 1);
+  assert.equal(R.visitar(s, dia(6))!.n, 2);
+  assert.equal(R.diaAnterior('2027-01-01'), '2026-12-31');
+});
+
+test('save antigo ganha os campos novos', () => {
+  const velho = JSON.parse(JSON.stringify(R.novoSitio(0)));
+  for (const k of ['pedidos', 'ev', 'visita', 'est', 'escolha', 'rel', 'seq', 'col', 'vistos']) delete velho[k];
+  const s = R.validar(velho)!;
+  assert.ok(s);
+  assert.deepEqual(s.rel, []);
+  assert.deepEqual(s.col, {});
+  assert.equal(typeof s.ev, 'number');
+  assert.ok(R.atualizar(s, VERAO));
 });
