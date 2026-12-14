@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no" />
+    <title>Sitiozim · Seu pedacinho de roça | Jogo grátis no navegador</title>
+    <meta name="description" content="Jogo de fazenda grátis no navegador: are, plante, espere crescer e colha. Alface, milho, tomate, abóbora e mais. Sem instalar nada, no celular ou no computador." />
+    <meta name="theme-color" content="#3f8f3a" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet" />
+  </head>
+  <body>
+    <div id="stage"></div>
+
+    <header class="hud">
+      <div class="nivel" title="Nível">
+        <span class="selo" id="nivel">1</span>
+        <div class="xp"><div class="barra"><i id="xpbar"></i></div><small id="xptxt"></small></div>
+      </div>
+      <div class="moedas" title="Moedas">
+        <svg class="moeda" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#f2b632" stroke="#2b2118" stroke-width="2" /><circle cx="12" cy="12" r="6" fill="none" stroke="#c98a12" stroke-width="2" /></svg>
+        <b id="moedas">0</b>
+      </div>
+      <button id="btn-ajustes" class="icone" aria-label="Ajustes">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Zm8 3.5-.1-1.2 2-1.6-2-3.4-2.4 1a8 8 0 0 0-2-1.2L15 3h-4l-.5 2.6a8 8 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6L6 12l.1 1.2-2 1.6 2 3.4 2.4-1a8 8 0 0 0 2 1.2L11 21h4l.5-2.6a8 8 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6.1-1.2Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /></svg>
+      </button>
+    </header>
+
+    <p id="passo" class="passo" hidden></p>
+    <nav id="sementes" class="sementes" aria-label="Sementes"></nav>
+
+    <div id="dica" class="dica" hidden></div>
+    <div id="aviso" class="aviso" hidden></div>
+    <div id="fx"></div>
+
+    <div id="abertura" class="overlay">
+      <div class="cartao abertura">
+        <img src="/favicon.svg" alt="" class="logo" />
+        <h1>Sitiozim</h1>
+        <p class="tagline">Are, plante, espere crescer e colha.</p>
+        <p id="resumo" class="resumo" hidden></p>
+        <button id="btn-jogar" class="botao">Jogar</button>
+      </div>
+    </div>
+
+    <div id="limpar" class="overlay" hidden>
+      <div class="cartao">
+        <h2>Limpar o terreno?</h2>
+        <p>Tira o mato e libera mais um canteiro.</p>
+        <p class="preco"><svg class="moeda" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#f2b632" stroke="#2b2118" stroke-width="2" /><circle cx="12" cy="12" r="6" fill="none" stroke="#c98a12" stroke-width="2" /></svg> <b id="limpar-preco"></b></p>
+        <button id="btn-limpar" class="botao">Limpar</button>
+        <button class="link" data-fechar>Agora não</button>
+      </div>
+    </div>
+
+    <div id="ajustes" class="overlay" hidden>
+      <div class="cartao">
+        <h2>Ajustes</h2>
+        <div class="campo"><span>Som</span><div class="seg" id="seg-som"><button data-v="1">Ligado</button><button data-v="0">Desligado</button></div></div>
+        <button id="btn-recomecar" class="link perigo">Recomeçar o sítio do zero</button>
+        <button class="botao" data-fechar>Voltar</button>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

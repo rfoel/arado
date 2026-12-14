@@ -1,0 +1,420 @@
+// A cena 3D: chão, roça, cenário, câmera e efeitos. Não guarda regra nenhuma: recebe o Save e desenha.
+import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { col } from './toon';
+import { COLS, ROWS, estagio, type CropId, type Save } from './rules';
+import * as M from './models';
+
+const NEVOA = 0xe6f0d8;
+
+interface Vista {
+  g: THREE.Group;
+  tile?: THREE.Object3D;
+  tileKey?: string;
+  crop?: THREE.Object3D;
+  cropKey?: string;
+  pronta: boolean;
+  brilho?: THREE.Object3D;
+  fase: number;
+}
+
+interface Tween {
+  t: number;
+  dur: number;
+  step: (k: number) => void;
+  end?: () => void;
+}
+
+interface Particula {
+  o: THREE.Mesh;
+  v: THREE.Vector3;
+  vida: number;
+  total: number;
+}
+
+const easeOutBack = (k: number) => 1 + 2.4 * Math.pow(k - 1, 3) + 1.4 * Math.pow(k - 1, 2);
+
+export function posCanteiro(i: number): THREE.Vector3 {
+  const c = i % COLS;
+  const r = Math.floor(i / COLS);
+  return new THREE.Vector3((c - (COLS - 1) / 2) * M.PITCH, 0, ((ROWS - 1) / 2 - r) * M.PITCH);
+}
+
+export class Fazenda {
+  readonly renderer: THREE.WebGLRenderer;
+  readonly scene = new THREE.Scene();
+  readonly camera = new THREE.PerspectiveCamera(38, 1, 0.5, 200);
+  readonly controls: OrbitControls;
+  private vistas: Vista[] = [];
+  private mold = M.moldura();
+  private tweens: Tween[] = [];
+  private parts: Particula[] = [];
+  private nuvens: THREE.Object3D[] = [];
+  private relogio = new THREE.Clock();
+  private ray = new THREE.Raycaster();
+  private chao = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.15);
+  private reduzido = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  constructor(private el: HTMLElement) {
+    const r = (this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }));
+    r.setPixelRatio(Math.min(devicePixelRatio, 2));
+    r.shadowMap.enabled = true;
+    r.shadowMap.type = THREE.PCFSoftShadowMap;
+    r.toneMapping = THREE.NeutralToneMapping;
+    el.appendChild(r.domElement);
+
+    const pmrem = new THREE.PMREMGenerator(r);
+    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.scene.environmentIntensity = 0.12;
+    this.scene.fog = new THREE.Fog(NEVOA, 40, 85);
+
+    this.scene.add(new THREE.HemisphereLight(0xfff1dc, 0xb7c3d8, 1.3));
+    const sol = new THREE.DirectionalLight(0xfff0d0, 2.3);
+    sol.position.set(9, 18, 8);
+    sol.castShadow = true;
+    sol.shadow.mapSize.set(2048, 2048);
+    const sc = sol.shadow.camera;
+    sc.left = sc.bottom = -19;
+    sc.right = sc.top = 19;
+    sc.near = 1;
+    sc.far = 60;
+    sol.shadow.bias = -0.0006;
+    sol.shadow.normalBias = 0.03;
+    this.scene.add(sol);
+
+    this.montarCenario();
+
+    for (let i = 0; i < COLS * ROWS; i++) {
+      const g = new THREE.Group();
+      g.position.copy(posCanteiro(i));
+      this.scene.add(g);
+      this.vistas.push({ g, pronta: false, fase: Math.random() * 10 });
+    }
+    this.mold.visible = false;
+    this.scene.add(this.mold);
+
+    const c = (this.controls = new OrbitControls(this.camera, r.domElement));
+    c.target.set(0, 0, 0.2);
+    c.enableDamping = true;
+    c.dampingFactor = 0.08;
+    c.minDistance = 9;
+    c.maxDistance = 32;
+    c.minPolarAngle = 0.45;
+    c.maxPolarAngle = 1.15;
+    c.minAzimuthAngle = -0.9;
+    c.maxAzimuthAngle = 0.9;
+    c.screenSpacePanning = false;
+    c.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
+
+    addEventListener('resize', () => this.redimensionar());
+    this.redimensionar(true);
+    r.setAnimationLoop(() => this.quadro());
+  }
+
+  private redimensionar(enquadrar = false) {
+    const w = this.el.clientWidth;
+    const h = this.el.clientHeight;
+    this.renderer.setSize(w, h);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    if (enquadrar) {
+      // retrato (celular em pé) precisa de mais distância para a roça caber de lado a lado
+      const dist = this.camera.aspect < 1 ? 15 / this.camera.aspect + 4 : 19;
+      const dir = new THREE.Vector3(0, Math.cos(0.92), Math.sin(0.92));
+      this.camera.position.copy(this.controls.target).addScaledVector(dir, Math.min(dist, 32));
+    }
+  }
+
+  private montarCenario() {
+    const s = this.scene;
+    const chao = new THREE.Mesh(new THREE.CircleGeometry(90, 64), col(0xa3d46a));
+    chao.rotation.x = -Math.PI / 2;
+    chao.receiveShadow = true;
+    s.add(chao);
+
+    const meiaL = (COLS * M.PITCH) / 2 + 0.55;
+    const meiaP = (ROWS * M.PITCH) / 2 + 0.55;
+    // terra batida em volta dos canteiros e o caminho até a porteira
+    const terra = new THREE.Mesh(new THREE.BoxGeometry(meiaL * 2 - 0.3, 0.04, meiaP * 2 - 0.3), col(0xc9b07a));
+    terra.position.y = 0.02;
+    terra.receiveShadow = true;
+    s.add(terra);
+    const caminho = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.04, 14), col(0xd9be8a));
+    caminho.position.set(0, 0.02, meiaP + 7);
+    caminho.receiveShadow = true;
+    s.add(caminho);
+    s.add(M.cerca(meiaL, meiaP, 1.8));
+
+    const casa = M.casa();
+    casa.position.set(-9.5, 0, -6);
+    casa.rotation.y = 0.55;
+    s.add(casa);
+    const celeiro = M.celeiro();
+    celeiro.position.set(9.5, 0, -6.5);
+    celeiro.rotation.y = -0.5;
+    s.add(celeiro);
+    const lago = M.lago();
+    lago.position.set(-10, 0, 5);
+    s.add(lago);
+
+    const arvores: [number, number][] = [
+      [-14, -11], [-6, -12], [-2, -13], [3, -12.5], [14, -11], [16, -3], [15, 4], [12, 9], [-15, -2], [-16, 9], [-7, 11], [7, 12], [-4, 15], [5, 17], [-19, -9], [19, -8],
+    ];
+    for (const [x, z] of arvores) {
+      const a = M.arvore();
+      a.position.set(x, 0, z);
+      a.rotation.y = Math.random() * 6;
+      s.add(a);
+    }
+    for (const [x, z] of [[-6.5, -3.5], [6.8, -2.6], [-7, 6.5], [7.5, 6], [-12, -6], [12, 0], [3, 9], [-3, 9.5]]) {
+      const b = M.arbusto();
+      b.position.set(x, 0, z);
+      s.add(b);
+    }
+
+    // morros ao longe, para o horizonte não ser uma linha reta
+    for (const [x, z, sx, sy, sz] of [[-30, -40, 22, 6, 12], [5, -48, 26, 8, 12], [36, -36, 20, 5, 12], [-48, -5, 12, 5, 20], [48, 4, 12, 4, 20]]) {
+      const m = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 12), col(0x93c75e));
+      m.position.set(x, 0, z);
+      m.scale.set(sx, sy, sz);
+      s.add(m);
+    }
+
+    // tufos de capim e flores, instanciados (um desenho cada)
+    const livre = (x: number, z: number) => !(Math.abs(x) < meiaL + 0.6 && Math.abs(z) < meiaP + 0.6) && !(Math.abs(x) < 1.2 && z > 0);
+    const tufos = new THREE.InstancedMesh(new THREE.ConeGeometry(0.06, 0.24, 4), col(0x86c254), 700);
+    const flores = new THREE.InstancedMesh(new THREE.SphereGeometry(0.08, 6, 4), new THREE.MeshStandardMaterial({ roughness: 1 }), 160);
+    const mtx = new THREE.Matrix4();
+    const cores = [0xffffff, 0xf7d23e, 0xf28ab0, 0xb89af0];
+    let nt = 0;
+    let nf = 0;
+    while (nt < tufos.count || nf < flores.count) {
+      const a = Math.random() * Math.PI * 2;
+      const d = 6 + Math.pow(Math.random(), 0.7) * 30;
+      const x = Math.cos(a) * d;
+      const z = Math.sin(a) * d;
+      if (!livre(x, z)) continue;
+      if (nt < tufos.count) {
+        mtx.makeTranslation(x, 0.1, z);
+        tufos.setMatrixAt(nt++, mtx);
+      } else {
+        mtx.makeTranslation(x, 0.06, z);
+        flores.setMatrixAt(nf, mtx);
+        flores.setColorAt(nf++, new THREE.Color(cores[nf % cores.length]));
+      }
+    }
+    tufos.receiveShadow = flores.receiveShadow = true;
+    s.add(tufos, flores);
+
+    for (let j = 0; j < 7; j++) {
+      const n = M.nuvem();
+      n.position.set(-50 + j * 16 + Math.random() * 8, 13 + Math.random() * 5, -40 + Math.random() * 35);
+      s.add(n);
+      this.nuvens.push(n);
+    }
+  }
+
+  /**
+   * Põe a cena igual ao save. `anim` é o canteiro em que a pessoa acabou de mexer (ganha animação);
+   * as trocas de estágio pelo tempo também animam, menos na primeira montagem.
+   */
+  sync(s: Save, now: number, anim = -1) {
+    for (let i = 0; i < this.vistas.length; i++) {
+      const v = this.vistas[i];
+      const p = s.plots[i];
+      const primeira = v.tileKey === undefined;
+      const tileKey = p.k;
+      if (tileKey !== v.tileKey) {
+        if (v.tile) v.g.remove(v.tile);
+        v.tile = M.canteiro(p.k);
+        v.g.add(v.tile);
+        v.tileKey = tileKey;
+        if (!primeira && i === anim) this.pulo(v.tile, 0.35);
+      }
+      const est = p.k === 'plantado' ? estagio(p, now) : -1;
+      const cropKey = p.k === 'plantado' ? `${p.crop}:${est}` : '';
+      if (cropKey !== v.cropKey) {
+        const velha = v.crop;
+        if (velha) {
+          if (!cropKey && i === anim) this.sumir(v.g, velha);
+          else v.g.remove(velha);
+        }
+        v.crop = undefined;
+        if (p.k === 'plantado') {
+          v.crop = M.cultura(p.crop, est);
+          v.crop.position.y = M.SOLO;
+          v.g.add(v.crop);
+          if (!primeira || i === anim) this.pulo(v.crop, 0.45);
+        }
+        v.cropKey = cropKey;
+      }
+      const pronta = est === 3;
+      if (pronta !== v.pronta) {
+        v.pronta = pronta;
+        if (pronta) {
+          v.brilho = M.brilho();
+          v.g.add(v.brilho);
+        } else if (v.brilho) {
+          v.g.remove(v.brilho);
+          v.brilho = undefined;
+        }
+      }
+    }
+  }
+
+  /** Índice do canteiro sob o ponto da tela, ou -1. */
+  pick(x: number, y: number): number {
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    const ndc = new THREE.Vector2(((x - rect.left) / rect.width) * 2 - 1, -((y - rect.top) / rect.height) * 2 + 1);
+    this.ray.setFromCamera(ndc, this.camera);
+    const hit = new THREE.Vector3();
+    if (!this.ray.ray.intersectPlane(this.chao, hit)) return -1;
+    const c = Math.round(hit.x / M.PITCH + (COLS - 1) / 2);
+    const r = Math.round((ROWS - 1) / 2 - hit.z / M.PITCH);
+    if (c < 0 || c >= COLS || r < 0 || r >= ROWS) return -1;
+    const centro = posCanteiro(r * COLS + c);
+    if (Math.abs(hit.x - centro.x) > M.PITCH / 2 || Math.abs(hit.z - centro.z) > M.PITCH / 2) return -1;
+    return r * COLS + c;
+  }
+
+  /** Posição na tela (px) de um ponto acima do canteiro. */
+  naTela(i: number, altura = 0.9): { x: number; y: number } {
+    const v = posCanteiro(i).setY(altura).project(this.camera);
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    return { x: rect.left + ((v.x + 1) / 2) * rect.width, y: rect.top + ((1 - v.y) / 2) * rect.height };
+  }
+
+  marcar(i: number) {
+    this.mold.visible = i >= 0;
+    if (i >= 0) this.mold.position.copy(posCanteiro(i)).setY(0.22);
+  }
+
+  /** Terra (ou folhas, ou moedas) pulando do canteiro. */
+  poeira(i: number, cores: number[], n = 14, forca = 1) {
+    if (this.reduzido) n = Math.ceil(n / 3);
+    const base = posCanteiro(i);
+    const geo = new THREE.IcosahedronGeometry(1, 0);
+    for (let k = 0; k < n; k++) {
+      const o = new THREE.Mesh(geo, col(cores[k % cores.length]));
+      const s = 0.05 + Math.random() * 0.06;
+      o.scale.setScalar(s);
+      o.position.set(base.x + (Math.random() - 0.5) * 1.2, 0.3, base.z + (Math.random() - 0.5) * 1.2);
+      const v = new THREE.Vector3((Math.random() - 0.5) * 2.5, (2.5 + Math.random() * 2.5) * forca, (Math.random() - 0.5) * 2.5);
+      this.scene.add(o);
+      const total = 0.6 + Math.random() * 0.4;
+      this.parts.push({ o, v, vida: total, total });
+    }
+  }
+
+  private pulo(o: THREE.Object3D, dur: number) {
+    if (this.reduzido) return;
+    o.scale.setScalar(0.01);
+    this.tweens.push({ t: 0, dur, step: (k) => o.scale.setScalar(Math.max(0.01, easeOutBack(k))) });
+  }
+
+  /** A colheita sobe e encolhe. */
+  private sumir(g: THREE.Group, o: THREE.Object3D) {
+    if (this.reduzido) {
+      g.remove(o);
+      return;
+    }
+    const y0 = o.position.y;
+    this.tweens.push({
+      t: 0,
+      dur: 0.45,
+      step: (k) => {
+        o.position.y = y0 + Math.sin(k * Math.PI * 0.5) * 0.8;
+        o.scale.setScalar(k < 0.4 ? 1 + k * 0.5 : 1.2 * (1 - (k - 0.4) / 0.6));
+      },
+      end: () => g.remove(o),
+    });
+  }
+
+  private quadro() {
+    const dt = Math.min(this.relogio.getDelta(), 0.05);
+    const t = this.relogio.elapsedTime;
+    this.controls.update();
+    // não deixa a câmera passear para longe da roça
+    const tg = this.controls.target;
+    const lim = new THREE.Vector3(THREE.MathUtils.clamp(tg.x, -6, 6), 0, THREE.MathUtils.clamp(tg.z, -6, 7));
+    if (!lim.equals(tg)) {
+      const d = lim.clone().sub(tg);
+      tg.add(d);
+      this.camera.position.add(d);
+    }
+
+    for (let k = this.tweens.length - 1; k >= 0; k--) {
+      const tw = this.tweens[k];
+      tw.t += dt;
+      const f = Math.min(1, tw.t / tw.dur);
+      tw.step(f);
+      if (f >= 1) {
+        this.tweens.splice(k, 1);
+        tw.end?.();
+      }
+    }
+    for (let k = this.parts.length - 1; k >= 0; k--) {
+      const p = this.parts[k];
+      p.vida -= dt;
+      p.v.y -= 12 * dt;
+      p.o.position.addScaledVector(p.v, dt);
+      if (p.o.position.y < 0.1) {
+        p.o.position.y = 0.1;
+        p.v.set(p.v.x * 0.5, -p.v.y * 0.3, p.v.z * 0.5);
+      }
+      p.o.scale.multiplyScalar(p.vida < 0.2 ? 0.85 : 1);
+      if (p.vida <= 0) {
+        this.scene.remove(p.o);
+        this.parts.splice(k, 1);
+      }
+    }
+    if (!this.reduzido) {
+      for (const v of this.vistas) {
+        if (v.crop && !this.tweens.length) v.crop.rotation.z = Math.sin(t * 1.3 + v.fase) * 0.015;
+        if (v.pronta && v.crop) v.crop.scale.y = 1 + Math.sin(t * 4 + v.fase) * 0.035;
+        if (v.brilho) {
+          v.brilho.rotation.y = t * 1.2 + v.fase;
+          v.brilho.position.y = Math.sin(t * 2.5 + v.fase) * 0.08;
+        }
+      }
+      for (const n of this.nuvens) {
+        n.position.x += dt * 0.6;
+        if (n.position.x > 60) n.position.x = -60;
+      }
+    }
+    this.mold.scale.setScalar(1 + Math.sin(t * 5) * 0.012);
+    this.renderer.render(this.scene, this.camera);
+  }
+}
+
+/** Desenha cada semente madura num quadradinho (para a bandeja de sementes). */
+export function iconesDasSementes(ids: CropId[], montar: (id: CropId) => THREE.Object3D): Record<string, string> {
+  const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+  r.setSize(128, 128);
+  r.setPixelRatio(1);
+  r.toneMapping = THREE.NeutralToneMapping;
+  const out: Record<string, string> = {};
+  for (const id of ids) {
+    const scene = new THREE.Scene();
+    scene.add(new THREE.HemisphereLight(0xfff1dc, 0xb7c3d8, 1.4));
+    const sol = new THREE.DirectionalLight(0xfff0d0, 2.2);
+    sol.position.set(2, 4, 3);
+    scene.add(sol);
+    const o = montar(id);
+    scene.add(o);
+    const box = new THREE.Box3().setFromObject(o);
+    const size = box.getSize(new THREE.Vector3());
+    const centro = box.getCenter(new THREE.Vector3());
+    const cam = new THREE.PerspectiveCamera(30, 1, 0.01, 50);
+    const raio = Math.max(size.x, size.y, size.z) * 0.62;
+    const dist = raio / Math.tan((15 * Math.PI) / 180);
+    cam.position.set(centro.x, centro.y + dist * 0.45, centro.z + dist * 0.9);
+    cam.lookAt(centro);
+    r.render(scene, cam);
+    out[id] = r.domElement.toDataURL('image/png');
+  }
+  r.dispose();
+  r.forceContextLoss();
+  return out;
+}
