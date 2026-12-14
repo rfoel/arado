@@ -23,19 +23,20 @@ const PX = typeof devicePixelRatio === 'number' ? Math.min(devicePixelRatio, 2) 
     /directLight\.color \*= (\( directLight\.visible && receiveShadow \) \? getShadow\( directionalShadowMap[^\n]*: 1\.0);/,
     'float celS = $1;\n\t\t#ifdef STANDARD\n\t\tcelSombra = celS;\n\t\t#endif\n\t\tdirectLight.color *= celS;',
   );
-  // hachura de nanquim na tela: riscos na diagonal, meio tortos e falhados, só onde não bate luz
+  // hachura de nanquim na tela: riscos contínuos na diagonal, de espessura irregular, só no lado escuro das formas.
+  // No que olha para cima (chão, topo das coisas) a sombra projetada fica uma mancha chapada, sem risco.
   C.opaque_fragment =
     `#if defined( STANDARD ) && ! defined( SEM_TINTA )
 {
 	vec2 fc = gl_FragCoord.xy / ${PX.toFixed(2)};
 	float d = ( fc.x + fc.y ) * 0.7071;
 	float e = ( fc.x - fc.y ) * 0.7071;
-	float u = ( d + sin( e * 0.045 + sin( d * 0.021 ) * 2.0 ) * 0.9 ) / 7.0;
-	float fila = floor( u );
-	float falha = smoothstep( -0.75, -0.55, sin( e * 0.075 + fila * 12.9898 ) );
-	float traco = ( 1.0 - smoothstep( 0.1, 0.17, abs( fract( u ) - 0.5 ) ) ) * falha;
-	float sombra = 1.0 - smoothstep( 0.2, 0.8, celLuz );
-	outgoingLight = mix( outgoingLight, outgoingLight * vec3( 0.6, 0.5, 0.48 ), traco * sombra );
+	float u = ( d + sin( e * 0.04 + sin( d * 0.021 ) * 2.0 ) * 0.8 ) / 6.0;
+	float fino = 0.1 + 0.05 * sin( e * 0.05 + floor( u ) * 2.4 );
+	float traco = 1.0 - smoothstep( fino, fino + 0.07, abs( fract( u ) - 0.5 ) );
+	float cima = dot( normal, normalize( ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz ) );
+	float forma = ( 1.0 - smoothstep( 0.2, 0.8, celLuz ) ) * ( 1.0 - smoothstep( 0.45, 0.8, cima ) );
+	outgoingLight = mix( outgoingLight, outgoingLight * vec3( 0.66, 0.56, 0.54 ), traco * forma );
 }
 #endif
 ` + C.opaque_fragment;

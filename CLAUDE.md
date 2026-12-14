@@ -24,8 +24,10 @@ cores da paleta `COR` em `src/models.ts`, risquinhos com `risco()`.
 - Não mude o `id` de uma cultura ou de uma carta nem o formato do save sem migrar (`validar` em `rules.ts`, chave `arado:v1`
   no localStorage).
 - `src/models.ts`: modelos com `col()` e `bake` (poucos desenhos por quadro); `src/scene.ts` desenha o save.
-- Interface: identidade de pacotinho de semente (kraft, tinta marrom, verde da folha; amarelo só na moeda),
-  fontes Lilita One e Nunito. Sem emoji; ícones desenhados. Animações respeitam prefers-reduced-motion.
+- Interface (`src/style.css`): o mesmo desenho a nanquim da roça. Etiquetas de papel creme com contorno torto e sombra
+  de tinta deslocada: são SVGs usados como `border-image` (variáveis `--cx-*`; a classe escolhe a cor com `--cx`), o
+  nível é uma roseta de prêmio (`--roseta`), `--risco` é a hachura. Verde da folha, vermelho do celeiro, amarelo só
+  na moeda; fontes Lilita One e Nunito. Sem emoji; ícones desenhados. Animações respeitam prefers-reduced-motion.
 - Conta opcional (login por código no email, molde do Gatobu): guarda o sítio na nuvem. `server/` (API `/v1`, igual
   no Node local e na Lambda; layout das chaves no topo de `server/app.ts`), `src/conta.ts` (entrar e sincronizar: ao
   entrar fica o mais adiantado, `escolherAoEntrar` em `rules.ts`; depois vale o último a mexer). Sem servidor, o jogo

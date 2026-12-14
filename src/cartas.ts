@@ -7,7 +7,7 @@ import * as R from './rules';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
-const T = 'stroke="#2b2118" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"';
+const T = 'stroke="#3a2a20" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"';
 const NUVEM = (fill: string) => `<path d="M7 15a4 4 0 0 1 .5-8 5 5 0 0 1 9.4 1.2A3.4 3.4 0 0 1 17 15z" fill="${fill}" ${T}/>`;
 const GOTA = (x: number, y: number) => `<path d="M${x} ${y}c-1 1.6-1.6 2.5-1.6 3.2a1.6 1.6 0 0 0 3.2 0c0-.7-.6-1.6-1.6-3.2z" fill="#7cc3e8" ${T} stroke-width="1.5"/>`;
 
@@ -28,7 +28,7 @@ export function cartaHtml(id: R.CartaId): string {
   return `<span class="faixa">${RARIDADE[c.raridade]}</span><span class="arte">${ICONE[id]}</span><b>${c.nome}</b><small>${c.texto}</small>`;
 }
 
-const MOEDA = '<svg class="moeda" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#f2b632" stroke="#2b2118" stroke-width="2.5"/><circle cx="12" cy="12" r="6" fill="none" stroke="#c98a12" stroke-width="2.5"/></svg>';
+const MOEDA = '<svg class="moeda" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#f2b632" stroke="#3a2a20" stroke-width="2.5"/><circle cx="12" cy="12" r="6" fill="none" stroke="#c98a12" stroke-width="2.5"/></svg>';
 
 export interface Jogo {
   save(): R.Save;

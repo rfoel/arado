@@ -22,6 +22,15 @@ export const NEXT = 'next';
 /** Todas as entradas, a mais nova primeiro (incluindo a NEXT, para os scripts). */
 export const ENTRIES: Release[] = [
   {
+    version: NEXT,
+    date: '',
+    title: 'Placas e etiquetas novas',
+    changes: [
+      'A interface foi redesenhada no mesmo traço da roça: etiquetas de papel com contorno à mão, pacotinhos de semente novos e o nível numa roseta de prêmio de feira.',
+      'Sombras mais limpas: no chão viram uma mancha só, e o riscado fica apenas no lado escuro das casas, árvores e plantas.',
+    ],
+  },
+  {
     version: '0.2.0',
     date: '2026-12-14',
     title: 'O sítio virou desenho',
