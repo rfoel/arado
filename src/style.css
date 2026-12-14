@@ -541,6 +541,10 @@ button.carta:not(:disabled):hover { transform: translateY(-5px) rotate(-1deg); }
 .novidades-lista ul { margin: 0; padding-left: 18px; font-size: 14px; font-weight: 500; }
 .novidades-lista li { margin: 4px 0; }
 
+/* feedback: o widget do Pegada marca o botão quando chega resposta */
+.link.feedback { position: relative; display: inline-flex; align-items: center; gap: 6px; margin: 2px auto 4px; }
+.link.feedback[data-pegada-unread]::after { content: ''; width: 11px; height: 11px; border-radius: 50%; background: var(--tomate); border: 2px solid var(--tinta); }
+
 /* ---------- conta ---------- */
 .conta { border-top: 2.5px dashed rgba(58, 42, 32, 0.4); margin: 4px 0 10px; padding-top: 12px; }
 .conta p { font-size: 14px; margin: 4px 0 10px; }

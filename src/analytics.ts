@@ -20,6 +20,22 @@ export function iniciarAnalytics() {
   s.dataset.site = SITE;
   s.setAttribute('data-heatmap', '');
   document.head.appendChild(s);
+  // feedback com conversa: sem botão flutuante (taparia a roça), abre pelo "Mandar feedback" dos Ajustes
+  const f = document.createElement('script');
+  f.defer = true;
+  f.src = 'https://pegada.dev/f.js';
+  f.dataset.site = SITE;
+  f.dataset.button = 'false';
+  f.dataset.trigger = '#btn-feedback';
+  document.head.appendChild(f);
+}
+
+/** Email da conta já preenchido no feedback (o f.js lê o data-email do script, mesmo depois de carregar). */
+export function emailNoFeedback(email: string | null) {
+  const f = document.querySelector<HTMLScriptElement>('script[src$="/f.js"]');
+  if (!f) return;
+  if (email) f.dataset.email = email;
+  else delete f.dataset.email;
 }
 
 /** Manda um evento; sem o script (bloqueador, offline, dev) não faz nada. */

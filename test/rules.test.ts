@@ -381,3 +381,16 @@ test('save antigo ganha os campos novos', () => {
   assert.equal(typeof s.ev, 'number');
   assert.ok(R.atualizar(s, VERAO));
 });
+
+test('nomes no plural e pedidos de gente diferente', () => {
+  assert.equal(R.quantas('alface', 1), '1 alface');
+  assert.equal(R.quantas('alface', 8), '8 alfaces');
+  assert.equal(R.quantas('girassol', 3), '3 girassóis');
+  assert.equal(R.quantas('milho', 2), '2 espigas de milho');
+  for (let sorte = 0; sorte < 50; sorte++) {
+    const s = R.novoSitio(0);
+    s.sorte = sorte;
+    const q = R.quadroDeAgora(s, VERAO);
+    assert.equal(new Set(q.lista.map((p) => p.quem)).size, 3);
+  }
+});

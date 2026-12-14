@@ -18,18 +18,26 @@ export interface Crop {
   tempo: number;
   /** o jeito dela com as vizinhas (vizinhança, ver bonusDe e plantar) */
   dom: string;
+  /** em minúsculas, para contar: "1 alface", "3 alfaces" */
+  um: string;
+  varios: string;
+  /** gênero, para "no milho" / "na alface" */
+  g: 'o' | 'a';
 }
 
 export const CROPS: Crop[] = [
-  { id: 'alface', nome: 'Alface', nivel: 1, custo: 10, venda: 16, xp: 1, tempo: 30, dom: 'Cada alface vizinha dá +1 xp na colheita.' },
-  { id: 'cenoura', nome: 'Cenoura', nivel: 1, custo: 15, venda: 30, xp: 2, tempo: 2 * 60, dom: 'Solta a terra: quem é plantado do lado cresce 10% mais rápido.' },
-  { id: 'milho', nome: 'Milho', nivel: 2, custo: 25, venda: 55, xp: 3, tempo: 5 * 60, dom: 'Alto e cheiroso: as vizinhas não pegam praga.' },
-  { id: 'tomate', nome: 'Tomate', nivel: 3, custo: 40, venda: 95, xp: 5, tempo: 15 * 60, dom: 'Vende 30% a mais com milho do lado.' },
-  { id: 'morango', nome: 'Morango', nivel: 4, custo: 60, venda: 150, xp: 7, tempo: 30 * 60, dom: 'Atrai sorte: as vizinhas têm o dobro de chance de sair gigante.' },
-  { id: 'abobora', nome: 'Abóbora', nivel: 5, custo: 80, venda: 220, xp: 10, tempo: 60 * 60, dom: 'Gosta de espaço: vende o dobro se não tiver nada plantado colado.' },
-  { id: 'girassol', nome: 'Girassol', nivel: 6, custo: 100, venda: 320, xp: 14, tempo: 4 * 3600, dom: 'Chama as abelhas: as vizinhas vendem 25% a mais.' },
-  { id: 'melancia', nome: 'Melancia', nivel: 8, custo: 150, venda: 520, xp: 20, tempo: 8 * 3600, dom: 'Vende 30% a mais se pegou chuva enquanto crescia.' },
+  { id: 'alface', nome: 'Alface', nivel: 1, custo: 10, venda: 16, xp: 1, tempo: 30, dom: 'Cada alface vizinha dá +1 xp na colheita.', um: 'alface', varios: 'alfaces', g: 'a' },
+  { id: 'cenoura', nome: 'Cenoura', nivel: 1, custo: 15, venda: 30, xp: 2, tempo: 2 * 60, dom: 'Solta a terra: quem é plantado do lado cresce 10% mais rápido.', um: 'cenoura', varios: 'cenouras', g: 'a' },
+  { id: 'milho', nome: 'Milho', nivel: 2, custo: 25, venda: 55, xp: 3, tempo: 5 * 60, dom: 'Alto e cheiroso: as vizinhas não pegam praga.', um: 'espiga de milho', varios: 'espigas de milho', g: 'o' },
+  { id: 'tomate', nome: 'Tomate', nivel: 3, custo: 40, venda: 95, xp: 5, tempo: 15 * 60, dom: 'Vende 30% a mais com milho do lado.', um: 'tomate', varios: 'tomates', g: 'o' },
+  { id: 'morango', nome: 'Morango', nivel: 4, custo: 60, venda: 150, xp: 7, tempo: 30 * 60, dom: 'Atrai sorte: as vizinhas têm o dobro de chance de sair gigante.', um: 'morango', varios: 'morangos', g: 'o' },
+  { id: 'abobora', nome: 'Abóbora', nivel: 5, custo: 80, venda: 220, xp: 10, tempo: 60 * 60, dom: 'Gosta de espaço: vende o dobro se não tiver nada plantado colado.', um: 'abóbora', varios: 'abóboras', g: 'a' },
+  { id: 'girassol', nome: 'Girassol', nivel: 6, custo: 100, venda: 320, xp: 14, tempo: 4 * 3600, dom: 'Chama as abelhas: as vizinhas vendem 25% a mais.', um: 'girassol', varios: 'girassóis', g: 'o' },
+  { id: 'melancia', nome: 'Melancia', nivel: 8, custo: 150, venda: 520, xp: 20, tempo: 8 * 3600, dom: 'Vende 30% a mais se pegou chuva enquanto crescia.', um: 'melancia', varios: 'melancias', g: 'a' },
 ];
+/** "1 alface", "3 alfaces", "2 espigas de milho" */
+export const quantas = (id: CropId, n: number) => `${n} ${n === 1 ? CROP[id].um : CROP[id].varios}`;
+
 export const CROP = Object.fromEntries(CROPS.map((c) => [c.id, c])) as Record<CropId, Crop>;
 
 /**
@@ -430,9 +438,8 @@ export interface Bonus {
 export function bonusDe(s: Save, i: number, crop: CropId, now: number): Bonus[] {
   const out: Bonus[] = [];
   const viz = vizinhos(i).map((j) => plantaEm(s, j));
-  const nome = CROP[crop].nome.toLowerCase();
   const iguais = viz.filter((v) => v === crop).length;
-  if (iguais) out.push({ txt: iguais > 1 ? `${iguais} de ${nome} do lado` : `${nome} do lado`, pct: 10 * iguais });
+  if (iguais) out.push({ txt: `${iguais > 1 ? quantas(crop, iguais) : CROP[crop].um} do lado`, pct: 10 * iguais });
   if (crop !== 'girassol') {
     const gir = viz.filter((v) => v === 'girassol').length;
     if (gir) out.push({ txt: gir > 1 ? `${gir} girassóis do lado` : 'girassol do lado', pct: gir * (s.rel.includes('colmeia') ? 50 : 25) });
@@ -815,6 +822,11 @@ export function quadroDeAgora(s: Save, now: number): Quadro {
       const p = velha[k];
       return p && p.aceito && !p.fim ? p : gerarPedido(s.sorte, rodada, k, nivel, liberados(s));
     });
+    // cada pedido do quadro é de uma pessoa diferente
+    lista.forEach((p, k) => {
+      if (p.aceito) return;
+      while (lista.some((o, j) => j !== k && o.quem === p.quem)) p.quem = (p.quem + 1) % QUEM.length;
+    });
     s.pedidos = { rodada, lista };
   }
   return s.pedidos;
@@ -1078,7 +1090,7 @@ export function textoMeta(m: Meta): string {
     case 'vender':
       return `Ganhe ${m.alvo.toLocaleString('pt-BR')} moedas com colheitas e pedidos`;
     case 'colher':
-      return `Colha ${m.alvo} de ${CROP[m.crop!].nome.toLowerCase()}`;
+      return `Colha ${quantas(m.crop!, m.alvo)}`;
     case 'pedidos':
       return `Entregue ${m.alvo} pedidos`;
     case 'gigantes':

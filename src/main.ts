@@ -5,7 +5,7 @@ import { bake, outlineMat, TINTA } from './toon';
 import { planta } from './models';
 import { som } from './audio';
 import * as R from './rules';
-import { iniciarAnalytics, track } from './analytics';
+import { emailNoFeedback, iniciarAnalytics, track } from './analytics';
 import { Conta } from './conta';
 import { Cartas } from './cartas';
 import { Painel } from './painel';
@@ -448,6 +448,27 @@ $('btn-novidades').onclick = () => {
 };
 bolinhaNovidades();
 
+// feedback: o widget do Pegada (f.js, src/analytics.ts) abre pelo botão dos Ajustes; fecha os Ajustes antes
+$('btn-feedback').addEventListener('click', () => {
+  // o nosso ouvinte entra antes do f.js: o email da conta já vai preenchido
+  emailNoFeedback(conta?.email ?? null);
+  $('ajustes').hidden = true;
+  track('feedback_aberto');
+});
+type PegadaFeedback = { context?: () => Record<string, string | number | boolean> };
+const pegadaWin = window as unknown as { pegadaFeedback?: PegadaFeedback };
+pegadaWin.pegadaFeedback = Object.assign(pegadaWin.pegadaFeedback ?? {}, {
+  // onde a pessoa estava (vai junto de cada envio)
+  context: () => ({
+    nivel: R.nivelDe(save.xp).nivel,
+    conta: conta?.email ? 'com conta' : 'sem conta',
+    estacao: R.estacaoDe(Date.now()).nome,
+    versao: VERSION,
+    tela: `${innerWidth}x${innerHeight}`,
+    toque: matchMedia('(pointer: coarse)').matches,
+  }),
+});
+
 let confirmaRecomecar = false;
 $('btn-recomecar').onclick = () => {
   if (!confirmaRecomecar) {
@@ -529,10 +550,12 @@ function contar(ns: R.Novidade[]) {
   let bom = false;
   for (const n of ns) {
     switch (n.tipo) {
-      case 'praga':
-        txt.push(`Praga no ${R.CROP[(save.plots[n.i] as { crop: R.CropId }).crop].nome.toLowerCase()}! Toque nele para tirar.`);
+      case 'praga': {
+        const c = R.CROP[(save.plots[n.i] as { crop: R.CropId }).crop];
+        txt.push(`Praga n${c.g} ${c.nome.toLowerCase()}! Toque nel${c.g === 'a' ? 'a' : 'e'} para tirar.`);
         fazenda.poeira(n.i, [0x7fae3c, 0x5e8a2c], 8, 0.6);
         break;
+      }
       case 'espalhou':
         txt.push('A praga passou para a planta do lado.');
         break;

@@ -94,7 +94,7 @@ export class Painel {
         .map(([id, n], j) => {
           const c = R.CROP[id];
           const feito = p.feito[j] >= n;
-          return `<li class="${feito ? 'ok' : ''}"><img src="${this.jogo.icones[id]}" alt=""><span><b>${p.aceito ? `${p.feito[j]}/${n}` : n}</b> ${c.nome.toLowerCase()}</span></li>`;
+          return `<li class="${feito ? 'ok' : ''}"><img src="${this.jogo.icones[id]}" alt=""><span><b>${p.aceito ? `${p.feito[j]}/${n}` : n}</b> ${n === 1 ? c.um : c.varios}</span></li>`;
         })
         .join('');
       const carta = p.carta ? `<span class="premio-carta" title="${R.CARTA[p.carta].nome}">+ ${ICONE[p.carta]}</span>` : '';
