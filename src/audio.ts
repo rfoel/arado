@@ -110,10 +110,12 @@ export const som = {
     tom(520, 0.08, 'sine', 0.1, 0, 760);
     tom(880, 0.06, 'sine', 0.05, 0.05);
   },
-  colher() {
-    tom(660, 0.12, 'triangle', 0.1);
-    tom(990, 0.18, 'triangle', 0.09, 0.07);
-    tom(1320, 0.14, 'sine', 0.05, 0.13);
+  /** `serie`: quantas colheitas seguidas já vieram antes desta (cada uma sobe meio tom, até uma oitava) */
+  colher(serie = 0) {
+    const f = 2 ** (Math.min(12, serie) / 12);
+    tom(660 * f, 0.12, 'triangle', 0.1);
+    tom(990 * f, 0.18, 'triangle', 0.09, 0.07);
+    tom(1320 * f, 0.14, 'sine', 0.05, 0.13);
   },
   comprar() {
     tom(784, 0.1, 'square', 0.04);

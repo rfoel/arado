@@ -661,3 +661,149 @@ test('save de antes das melhorias e criações abre sem nada disso; lixo é desc
   assert.deepEqual(w.melhorias, { regador: R.MELHORIA.regador.precos.length });
   assert.deepEqual(w.criacao, { vaca: { n: R.CRIACAO.vaca.max, t: 5, p: 1 } });
 });
+
+test('guia: um objetivo de cada vez, o prêmio só entra ao receber', () => {
+  const s = R.novoSitio(VERAO);
+  assert.equal(R.objetivoAtual(s)!.id, 'colher');
+  assert.equal(R.receberObjetivo(s, VERAO).ok, false);
+  for (let k = 0; k < 3; k++) {
+    s.plots[1] = { k: 'plantado', crop: 'alface', t: VERAO - MIN };
+    assert.ok(R.colher(s, 1, VERAO, SEM_SORTE).ok);
+  }
+  assert.equal(R.progressoObjetivo(s), 3);
+  assert.ok(R.objetivoFeito(s));
+  const antes = s.moedas;
+  const r = R.receberObjetivo(s, VERAO);
+  assert.ok(r.ok && r.premio.moedas === 30);
+  assert.equal(s.moedas, antes + 30);
+  // o que foi feito antes da vez não conta: o próximo começa do zero
+  assert.equal(R.objetivoAtual(s)!.id, 'ovos');
+  assert.equal(R.progressoObjetivo(s), 0);
+  // objetivo de nível olha o sítio, não um contador
+  s.guia = { k: R.OBJETIVOS.findIndex((o) => o.id === 'nivel2'), p: 0 };
+  assert.equal(R.objetivoFeito(s), false);
+  s.xp = R.xpDoNivel(1);
+  assert.ok(R.objetivoFeito(s));
+  s.mao = [];
+  const c = R.receberObjetivo(s, VERAO);
+  assert.ok(c.ok && c.premio.carta === 'chuva');
+  assert.deepEqual(s.mao, ['chuva']);
+  // mão cheia: a carta vira moedas
+  s.guia = { k: R.OBJETIVOS.findIndex((o) => o.id === 'nivel2'), p: 0 };
+  s.mao = Array(R.maoMax(s)).fill('adubo');
+  const m = R.receberObjetivo(s, VERAO);
+  assert.ok(m.ok && !m.premio.carta && m.premio.moedas === R.CARTA.chuva.preco);
+});
+
+test('todo objetivo do guia dá para cumprir no nível em que aparece', () => {
+  const ids = new Set(R.OBJETIVOS.map((o) => o.id));
+  assert.equal(ids.size, R.OBJETIVOS.length);
+  for (const o of R.OBJETIVOS) {
+    assert.ok(o.alvo > 0 && o.txt && o.dica, o.id);
+    if (o.premio.carta) assert.ok(R.CARTA[o.premio.carta], o.id);
+  }
+  // as cartas de prêmio vêm depois do nível em que a carta existe
+  const nivelAte = (k: number) => Math.max(1, ...R.OBJETIVOS.slice(0, k + 1).filter((o) => o.tipo === 'nivel').map((o) => o.alvo));
+  R.OBJETIVOS.forEach((o, k) => {
+    if (o.premio.carta) assert.ok(R.CARTA[o.premio.carta].nivel <= nivelAte(k), o.id);
+  });
+});
+
+test('tarefas do dia: só depois do guia, três diferentes, as mesmas no mesmo dia, baú no fim', () => {
+  const s = sitio();
+  s.guia = { k: 0, p: 0 };
+  assert.equal(R.tarefasDeHoje(s, VERAO), null);
+  s.guia = { k: R.OBJETIVOS.length, p: 0 };
+  const d = R.tarefasDeHoje(s, VERAO)!;
+  assert.equal(d.lista.length, 3);
+  assert.equal(new Set(d.lista.map((t) => t.tipo)).size, 3);
+  assert.deepEqual(R.sortearTarefas(s.sorte, d.dia, 20), R.sortearTarefas(s.sorte, d.dia, 20));
+  for (const t of d.lista) assert.ok(R.textoTarefa(t).length > 5);
+  assert.equal(R.receberTarefa(s, 0, VERAO).ok, false);
+  assert.equal(R.abrirBau(s, VERAO).ok, false);
+  for (const t of d.lista) t.p = t.alvo;
+  assert.equal(R.tarefasParaReceber(s), 3);
+  const antes = s.moedas;
+  for (let k = 0; k < 3; k++) assert.ok(R.receberTarefa(s, k, VERAO).ok);
+  assert.equal(s.moedas, antes + d.lista.reduce((a, t) => a + t.moedas, 0));
+  assert.equal(R.receberTarefa(s, 0, VERAO).ok, false);
+  assert.equal(R.tarefasParaReceber(s), 1);
+  s.mao = [];
+  const b = R.abrirBau(s, VERAO);
+  assert.ok(b.ok && b.premio.carta && b.premio.moedas);
+  assert.equal(s.mao.length, 1);
+  assert.equal(R.abrirBau(s, VERAO).ok, false);
+  assert.equal(R.tarefasParaReceber(s), 0);
+});
+
+test('tarefas do dia: contam o que se faz e, virando o dia, a feita e não recebida paga sozinha', () => {
+  const s = sitio();
+  s.guia = { k: R.OBJETIVOS.length, p: 0 };
+  R.tarefasDeHoje(s, VERAO);
+  s.dia!.lista = [
+    { tipo: 'colher', crop: 'cenoura', alvo: 2, p: 0, moedas: 100, xp: 5, pago: 0 },
+    { tipo: 'colher', alvo: 3, p: 0, moedas: 100, xp: 5, pago: 0 },
+    { tipo: 'moedas', alvo: 50, p: 0, moedas: 100, xp: 5, pago: 0 },
+  ];
+  const colhe = (crop: R.CropId) => {
+    s.plots[12] = { k: 'plantado', crop, t: VERAO - HORA * 3 };
+    assert.ok(R.colher(s, 12, VERAO, SEM_SORTE).ok);
+  };
+  colhe('alface');
+  assert.deepEqual(s.dia!.lista.map((t) => t.p), [0, 1, 0]);
+  colhe('cenoura');
+  colhe('cenoura');
+  assert.deepEqual(s.dia!.lista.map((t) => t.p), [2, 3, 0]);
+  assert.ok(R.venderTudo(s, VERAO).ok);
+  assert.equal(s.dia!.lista[2].p, 50);
+  // save vai e volta inteiro
+  const volta = R.validar(JSON.parse(JSON.stringify(s)))!;
+  assert.deepEqual(volta.dia, s.dia);
+  assert.deepEqual(volta.guia, s.guia);
+  const antes = s.moedas;
+  const amanha = VERAO + 24 * HORA;
+  const novo = R.tarefasDeHoje(s, amanha)!;
+  assert.equal(s.moedas, antes + 300);
+  assert.equal(novo.dia, R.chaveDoDia(amanha));
+  assert.ok(novo.lista.every((t) => t.p === 0 && !t.pago));
+});
+
+test('save de antes do guia: quem está no começo ganha o guia, quem já passou do nível 4 vai direto às tarefas', () => {
+  const novato = JSON.parse(JSON.stringify(R.novoSitio(0)));
+  delete novato.guia;
+  delete novato.dia;
+  assert.deepEqual(R.validar(novato)!.guia, { k: 0, p: 0 });
+  const velho = JSON.parse(JSON.stringify(sitio()));
+  delete velho.guia;
+  velho.dia = { dia: 'x', lista: [{ tipo: 'nada' }] };
+  const s = R.validar(velho)!;
+  assert.ok(R.guiaAcabou(s));
+  assert.equal(s.dia, null);
+  assert.ok(R.tarefasDeHoje(s, VERAO));
+});
+
+test('colheita em série, o que cada nível libera e o resumo de quem volta', () => {
+  assert.equal(R.xpDaSerie(4), 0);
+  assert.equal(R.xpDaSerie(5), 2);
+  assert.equal(R.xpDaSerie(14), 4);
+  const s = R.novoSitio(VERAO);
+  assert.equal(R.premiarSerie(s, 3).ok, false);
+  assert.ok(R.premiarSerie(s, 10).ok);
+  assert.equal(s.xp, 4);
+  assert.ok(R.novidadesDoNivel(2).some((x) => /milho/.test(x)));
+  assert.ok(R.novidadesDoNivel(2).some((x) => /Cozinha/.test(x)));
+  assert.ok(R.novidadesDoNivel(4).some((x) => /curral/.test(x)));
+  assert.deepEqual(R.novidadesDoNivel(40), []);
+  assert.equal(R.proximaNovidade(6)!.nivel, 8);
+  assert.equal(R.proximaNovidade(30), null);
+  const v = sitio();
+  v.plots[0] = { k: 'plantado', crop: 'alface', t: VERAO - MIN };
+  v.plots[1] = { k: 'plantado', crop: 'melancia', t: VERAO - MIN };
+  v.arvores = [VERAO - R.FRUTA_TEMPO, VERAO, VERAO];
+  const p = R.prontos(v, VERAO);
+  assert.equal(p.canteiros, 1);
+  assert.equal(p.arvores, 1);
+  assert.ok(R.totalProntos(p) >= 2);
+  assert.ok(R.resumoDaVolta(p).includes('1 canteiro pronto'));
+  assert.ok(R.resumoDaVolta(p).includes('1 laranjeira carregada'));
+});

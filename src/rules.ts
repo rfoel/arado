@@ -132,6 +132,10 @@ export interface Save {
   melhorias: Partial<Record<MelhoriaId, number>>;
   /** curral e apiário: quantos bichos, desde quando produzem (ms) e o que já estava pronto em `t` (com fração) */
   criacao: Partial<Record<CriacaoId, { n: number; t: number; p: number }>>;
+  /** o guia do começo: em qual objetivo de OBJETIVOS está (k) e quanto já fez dele (p) */
+  guia: { k: number; p: number };
+  /** as tarefas de hoje (só depois do guia) */
+  dia: TarefasDoDia | null;
 }
 
 /** canteiros liberados no começo: as duas fileiras da frente, no meio */
@@ -173,6 +177,8 @@ export function novoSitio(now: number): Save {
     fogao: [null],
     melhorias: {},
     criacao: {},
+    guia: { k: 0, p: 0 },
+    dia: null,
   };
 }
 
@@ -274,6 +280,12 @@ export function validar(x: unknown): Save | null {
     if (!x || !qtd) continue;
     s.criacao[c.id] = { n: qtd, t: typeof x.t === 'number' ? x.t : Date.now(), p: typeof x.p === 'number' && x.p >= 0 ? x.p : 0 };
   }
+  // guia e tarefas do dia (2026-12-14): quem já estava adiantado (nível 4) não precisa do guia e vai direto às tarefas
+  const g0 = s.guia as Partial<Save['guia']> | undefined;
+  if (g0 && typeof g0.k === 'number' && g0.k >= 0) s.guia = { k: Math.min(OBJETIVOS.length, Math.floor(g0.k)), p: n(g0.p) };
+  else s.guia = { k: nivelDe(s.xp).nivel >= 4 ? OBJETIVOS.length : 0, p: 0 };
+  const d0 = s.dia;
+  s.dia = d0 && typeof d0.dia === 'string' && Array.isArray(d0.lista) && d0.lista.length > 0 && d0.lista.every(tarefaOk) ? { dia: d0.dia, lista: d0.lista, bau: d0.bau ? 1 : 0 } : null;
   return s;
 }
 
@@ -443,7 +455,7 @@ export interface InfoColheita {
 export type Resultado = { ok: true; moedas: number; xp: number; info?: InfoColheita } | { ok: false; motivo: string };
 
 const ok = (moedas = 0, xp = 0): Resultado => ({ ok: true, moedas, xp });
-const nao = (motivo: string): Resultado => ({ ok: false, motivo });
+const nao = (motivo: string): { ok: false; motivo: string } => ({ ok: false, motivo });
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
 export function arar(s: Save, i: number): Resultado {
@@ -612,6 +624,8 @@ export function colher(s: Save, i: number, now: number, rnd: () => number = Math
   avancarMeta(s, 'vender', venda);
   avancarMeta(s, 'colher', 1, p.crop);
   if (sorte) avancarMeta(s, 'gigantes', 1);
+  feito(s, 'colher', 1, p.crop);
+  if (sorte) feito(s, 'sorte');
   limparChuvas(s, now);
   return { ok: true, moedas: venda, xp, info: { sorte, replantou, guardou: g.guardou, vendeu: mult - g.guardou, bonus: pv.bonus } };
 }
@@ -622,6 +636,7 @@ export function limpar(s: Save, i: number): Resultado {
   if (s.moedas < preco) return nao(`Faltam ${preco - s.moedas} moedas.`);
   s.moedas -= preco;
   s.plots[i] = { k: 'grama' };
+  feito(s, 'limpar');
   return ok(-preco, 0);
 }
 
@@ -757,6 +772,7 @@ export function comprarCarta(s: Save, dia: string, k: number): Resultado {
   s.moedas -= c.preco;
   f.vendidas[k] = true;
   s.mao.push(id);
+  feito(s, 'comprar-carta');
   return ok(-c.preco, 0);
 }
 
@@ -792,6 +808,7 @@ export function usarCarta(s: Save, k: number, now: number, alvo = -1): Resultado
       break;
   }
   s.mao.splice(k, 1);
+  feito(s, 'usar-carta');
   return ok(0, 0);
 }
 
@@ -928,6 +945,7 @@ export function entregarPedido(s: Save, k: number, now: number): Resultado & { c
   s.xp += p.xp;
   avancarMeta(s, 'pedidos', 1);
   avancarMeta(s, 'vender', moedas);
+  feito(s, 'pedido');
   return { ok: true, moedas, xp: p.xp, carta };
 }
 
@@ -991,7 +1009,8 @@ function visto(s: Save, x: string) {
  */
 export function atualizar(s: Save, now: number): { novidades: Novidade[]; mudou: boolean } {
   const novidades: Novidade[] = [];
-  const antes = JSON.stringify([s.est?.id, s.pedidos?.rodada, s.ev, s.visita, s.plots, s.chuvas.length, s.moedas]);
+  const antes = JSON.stringify([s.est?.id, s.pedidos?.rodada, s.ev, s.visita, s.plots, s.chuvas.length, s.moedas, s.dia?.dia]);
+  tarefasDeHoje(s, now);
   const est = s.est?.id;
   estacaoDeAgora(s, now);
   if (est !== undefined && est !== s.est!.id) novidades.push({ tipo: 'estacao', nome: estacaoDe(now).nome });
@@ -1055,7 +1074,7 @@ export function atualizar(s: Save, now: number): { novidades: Novidade[]; mudou:
       });
     }
   }
-  const depois = JSON.stringify([s.est?.id, s.pedidos?.rodada, s.ev, s.visita, s.plots, s.chuvas.length, s.moedas]);
+  const depois = JSON.stringify([s.est?.id, s.pedidos?.rodada, s.ev, s.visita, s.plots, s.chuvas.length, s.moedas, s.dia?.dia]);
   return { novidades, mudou: novidades.length > 0 || antes !== depois };
 }
 
@@ -1082,6 +1101,7 @@ export function comprarVisita(s: Save, now: number): Resultado {
   s.moedas -= v.preco;
   s.mao.push(v.carta);
   s.visita = null;
+  feito(s, 'comprar-carta');
   return ok(-v.preco);
 }
 
@@ -1168,6 +1188,8 @@ export function estacaoDeAgora(s: Save, now: number): Estacao {
 }
 
 function avancarMeta(s: Save, tipo: TipoMeta, n: number, crop?: CropId) {
+  // o que conta para "ganhe moedas" da estação conta para a tarefa do dia também
+  if (tipo === 'vender') feito(s, 'moedas', n);
   const e = s.est;
   if (!e || e.feita || e.meta.tipo !== tipo || (e.meta.crop && e.meta.crop !== crop)) return;
   e.prog = Math.min(e.meta.alvo, e.prog + n);
@@ -1353,6 +1375,7 @@ export function venderItem(s: Save, id: Guardado, now: number, n = temNo(s, id))
   tirar(s, id, n);
   s.moedas += v;
   avancarMeta(s, 'vender', v);
+  feito(s, 'vender');
   return ok(v, 0);
 }
 
@@ -1363,6 +1386,7 @@ export function venderTudo(s: Save, now: number): Resultado {
   s.estoque = {};
   s.moedas += v;
   avancarMeta(s, 'vender', v);
+  feito(s, 'vender');
   return ok(v, 0);
 }
 
@@ -1372,6 +1396,7 @@ export function ampliarCeleiro(s: Save): Resultado {
   if (s.moedas < preco) return nao(`Faltam ${preco - s.moedas} moedas para ampliar o celeiro.`);
   s.moedas -= preco;
   s.celeiro++;
+  feito(s, 'obra');
   return ok(-preco);
 }
 
@@ -1443,6 +1468,7 @@ export function recolherOvos(s: Save, now: number): Resultado {
   contarOvos(s, now);
   s.ovosP = s.ovosP >= ninhoMax(s) ? 0 : s.ovosP - n;
   const g = guardar(s, 'ovo', n, now);
+  feito(s, 'ovo', n);
   s.xp += 1;
   return ok(g.moedas, 1);
 }
@@ -1455,6 +1481,7 @@ export function construirGalinheiro(s: Save): Resultado {
   if (s.moedas < PRECO_GALINHEIRO) return nao(`Faltam ${PRECO_GALINHEIRO - s.moedas} moedas para o galinheiro.`);
   s.moedas -= PRECO_GALINHEIRO;
   s.galinheiro = 1;
+  feito(s, 'obra');
   return ok(-PRECO_GALINHEIRO);
 }
 
@@ -1478,6 +1505,7 @@ export function colherArvore(s: Save, k: number, now: number): Resultado {
   if (!arvorePronta(s, k, now)) return nao('As laranjas ainda estão verdes.');
   s.arvores[k] = now;
   const g = guardar(s, 'laranja', FRUTAS_POR_ARVORE, now);
+  feito(s, 'laranja', FRUTAS_POR_ARVORE);
   s.xp += 1;
   return ok(g.moedas, 1);
 }
@@ -1579,6 +1607,7 @@ export function comprarFogao(s: Save): Resultado {
   if (s.moedas < preco) return nao(`Faltam ${preco - s.moedas} moedas para o fogão.`);
   s.moedas -= preco;
   s.fogao.push(null);
+  feito(s, 'obra');
   return ok(-preco);
 }
 
@@ -1592,6 +1621,7 @@ export function servir(s: Save, k: number, now: number): Resultado {
   s.moedas += v;
   s.xp += r.xp;
   avancarMeta(s, 'vender', v);
+  feito(s, 'prato');
   return ok(v, r.xp);
 }
 
@@ -1648,6 +1678,7 @@ export function melhorar(s: Save, id: MelhoriaId, now: number): Resultado {
   }
   s.moedas -= preco;
   s.melhorias[id] = nivelMelhoria(s, id) + 1;
+  feito(s, 'obra');
   return ok(-preco);
 }
 
@@ -1715,6 +1746,7 @@ export function construirCriacao(s: Save, id: CriacaoId, now: number): Resultado
   if (s.moedas < c.preco) return nao(`Faltam ${c.preco - s.moedas} moedas para o ${c.obra.toLowerCase()}.`);
   s.moedas -= c.preco;
   s.criacao[id] = { n: 1, t: now, p: 0 };
+  feito(s, 'obra');
   return ok(-c.preco);
 }
 
@@ -1741,4 +1773,316 @@ export function recolherCriacao(s: Save, id: CriacaoId, now: number): Resultado 
   const xp = 1 + Math.floor(n / 3);
   s.xp += xp;
   return ok(g.moedas, xp);
+}
+
+// ---------- objetivos (o guia do começo) e tarefas do dia ----------
+// Sempre um próximo passo na tela (2026-12-14, pedido do Rafael: "mais viciante e legal"). Primeiro o guia: uma fila
+// de objetivos, um de cada vez, que apresenta o sítio (ninho, celeiro, cartas, cozinha, pedidos, obras) e paga um
+// prêmio em cada um. Acabou o guia, entram as tarefas do dia: três por dia, sorteadas pela `sorte` e o dia local, e um
+// baú para quem fecha as três. O prêmio só entra quando a pessoa toca para receber.
+
+/** O que o jogo conta para os objetivos e as tarefas. `vender` é uma venda no celeiro; `moedas` é o que se ganhou. */
+export type Feito = 'colher' | 'vender' | 'moedas' | 'pedido' | 'ovo' | 'laranja' | 'prato' | 'comprar-carta' | 'usar-carta' | 'limpar' | 'sorte' | 'obra';
+const FEITOS: Feito[] = ['colher', 'vender', 'moedas', 'pedido', 'ovo', 'laranja', 'prato', 'comprar-carta', 'usar-carta', 'limpar', 'sorte', 'obra'];
+
+export interface Recompensa {
+  moedas?: number;
+  xp?: number;
+  carta?: CartaId;
+}
+
+export interface Objetivo {
+  id: string;
+  txt: string;
+  /** como se faz (aparece ao tocar no objetivo ainda por fazer) */
+  dica: string;
+  /** um Feito (conta enquanto o objetivo está na vez), o nível ou quantos canteiros limpos */
+  tipo: Feito | 'nivel' | 'canteiros';
+  alvo: number;
+  premio: Recompensa;
+}
+
+/** A fila do guia. O save guarda a posição: objetivo novo entra só no fim. */
+export const OBJETIVOS: Objetivo[] = [
+  { id: 'colher', txt: 'Colha 3 plantações', dica: 'Toque num canteiro para arar, de novo para plantar e, quando crescer, para colher.', tipo: 'colher', alvo: 3, premio: { moedas: 30 } },
+  { id: 'ovos', txt: 'Recolha os ovos do ninho', dica: 'As galinhas botam no ninho do terreiro. Quando tem ovo, aparece uma bolinha em cima: toque nela.', tipo: 'ovo', alvo: 1, premio: { moedas: 30 } },
+  { id: 'vender', txt: 'Venda algo no celeiro', dica: 'O que você colhe fica no celeiro. Abra no botão vermelho do lado e venda.', tipo: 'vender', alvo: 1, premio: { moedas: 40 } },
+  { id: 'nivel2', txt: 'Chegue ao nível 2', dica: 'Arar e colher dão xp. Cenoura dá o dobro da alface.', tipo: 'nivel', alvo: 2, premio: { carta: 'chuva' } },
+  { id: 'carta', txt: 'Use uma carta', dica: 'Suas cartas ficam embaixo, do lado das sementes. Toque numa para usar.', tipo: 'usar-carta', alvo: 1, premio: { moedas: 50 } },
+  { id: 'laranjas', txt: 'Colha as laranjas de uma laranjeira', dica: 'As laranjeiras ficam no fundo do sítio. Toque na bolinha da laranja quando aparecer.', tipo: 'laranja', alvo: 3, premio: { moedas: 40 } },
+  { id: 'prato', txt: 'Sirva um prato da cozinha', dica: 'Abra a cozinha no botão da casa: 3 ovos viram ovos mexidos, 3 laranjas viram suco. Pronto, toque para servir.', tipo: 'prato', alvo: 1, premio: { moedas: 60, xp: 5 } },
+  { id: 'terreno', txt: 'Limpe um terreno', dica: 'Toque num canteiro com mato para limpar e ganhar mais um lugar para plantar.', tipo: 'limpar', alvo: 1, premio: { carta: 'sementes' } },
+  { id: 'pedido', txt: 'Entregue um pedido', dica: 'Veja os pedidos no botão da prancheta. Junte no celeiro o que pedem e toque em Entregar.', tipo: 'pedido', alvo: 1, premio: { moedas: 80 } },
+  { id: 'feira', txt: 'Compre uma carta na feira', dica: 'A feira é o primeiro botão do lado: três cartas novas todo dia.', tipo: 'comprar-carta', alvo: 1, premio: { moedas: 50 } },
+  { id: 'nivel3', txt: 'Chegue ao nível 3', dica: 'Pedidos e pratos dão bastante xp.', tipo: 'nivel', alvo: 3, premio: { carta: 'feira-boa' } },
+  { id: 'obra', txt: 'Faça uma obra ou melhoria', dica: 'No botão do martelo: galinheiro, regador e outras. Ampliar o celeiro e comprar um fogão também valem.', tipo: 'obra', alvo: 1, premio: { moedas: 150 } },
+  { id: 'canteiros', txt: 'Tenha 10 canteiros limpos', dica: 'Cada terreno limpo custa um pouco mais que o anterior.', tipo: 'canteiros', alvo: 10, premio: { moedas: 100, carta: 'arco-iris' } },
+];
+
+/** O objetivo da vez, ou null se o guia acabou. */
+export const objetivoAtual = (s: Save): Objetivo | null => OBJETIVOS[s.guia.k] ?? null;
+export const guiaAcabou = (s: Save) => s.guia.k >= OBJETIVOS.length;
+
+/** Quanto do objetivo da vez já está feito (até o alvo). */
+export function progressoObjetivo(s: Save): number {
+  const o = objetivoAtual(s);
+  if (!o) return 0;
+  const p = o.tipo === 'nivel' ? nivelDe(s.xp).nivel : o.tipo === 'canteiros' ? liberados(s) : s.guia.p;
+  return Math.min(o.alvo, p);
+}
+export const objetivoFeito = (s: Save) => {
+  const o = objetivoAtual(s);
+  return !!o && progressoObjetivo(s) >= o.alvo;
+};
+
+/** Põe o prêmio no sítio. Sem lugar na mão, a carta vira o preço dela em moedas (e volta `carta: undefined`). */
+function premiar(s: Save, r: Recompensa): Recompensa {
+  const out: Recompensa = {};
+  let moedas = r.moedas ?? 0;
+  if (r.carta) {
+    if (s.mao.length < maoMax(s)) {
+      s.mao.push(r.carta);
+      out.carta = r.carta;
+    } else moedas += CARTA[r.carta].preco;
+  }
+  if (moedas) out.moedas = moedas;
+  if (r.xp) out.xp = r.xp;
+  s.moedas += moedas;
+  s.xp += r.xp ?? 0;
+  return out;
+}
+
+export type Recebido = { ok: true; moedas: number; xp: number; premio: Recompensa } | { ok: false; motivo: string };
+const recebido = (premio: Recompensa): Recebido => ({ ok: true, moedas: premio.moedas ?? 0, xp: premio.xp ?? 0, premio });
+
+/** Recebe o prêmio do objetivo feito e passa para o próximo (acabou o guia: sorteia as tarefas de hoje). */
+export function receberObjetivo(s: Save, now: number): Recebido {
+  const o = objetivoAtual(s);
+  if (!o) return nao('O guia já acabou.');
+  if (!objetivoFeito(s)) return nao(o.dica);
+  s.guia = { k: s.guia.k + 1, p: 0 };
+  const premio = premiar(s, o.premio);
+  tarefasDeHoje(s, now);
+  return recebido(premio);
+}
+
+export interface Tarefa {
+  tipo: Feito;
+  alvo: number;
+  crop?: CropId;
+  /** quanto já fez */
+  p: number;
+  /** o prêmio (fechado quando a tarefa é sorteada) */
+  moedas: number;
+  xp: number;
+  /** já recebeu o prêmio */
+  pago: 0 | 1;
+}
+export interface TarefasDoDia {
+  dia: string;
+  lista: Tarefa[];
+  /** já abriu o baú das três */
+  bau: 0 | 1;
+}
+const tarefaOk = (t: Tarefa) =>
+  !!t && FEITOS.includes(t.tipo) && typeof t.alvo === 'number' && t.alvo > 0 && typeof t.p === 'number' && typeof t.moedas === 'number' && typeof t.xp === 'number' && (t.crop === undefined || !!CROP[t.crop]);
+
+/** As três tarefas do dia para o sítio (a mesma `sorte` no mesmo dia dá as mesmas). */
+export function sortearTarefas(sorte: number, dia: string, nivel: number): Tarefa[] {
+  const rnd = sorteador(sorte ^ hashTexto(`dia#${dia}`));
+  const pode = CROPS.filter((c) => c.nivel <= nivel);
+  const c = pode[Math.floor(rnd() * pode.length)];
+  const opcoes: Pick<Tarefa, 'tipo' | 'alvo' | 'crop'>[] = [
+    { tipo: 'colher', alvo: Math.min(60, 10 + 5 * nivel) },
+    { tipo: 'colher', crop: c.id, alvo: c.tempo <= 5 * 60 ? 12 : c.tempo <= 3600 ? 6 : 2 },
+    { tipo: 'moedas', alvo: Math.max(200, Math.round((150 * Math.pow(nivel, 1.3)) / 50) * 50) },
+    { tipo: 'pedido', alvo: nivel >= 6 ? 2 : 1 },
+    { tipo: 'ovo', alvo: 6 },
+    { tipo: 'usar-carta', alvo: 1 },
+  ];
+  if (nivel >= NIVEL_ARVORES) opcoes.push({ tipo: 'laranja', alvo: 9 });
+  if (nivel >= NIVEL_COZINHA) opcoes.push({ tipo: 'prato', alvo: 2 });
+  if (nivel >= 3) opcoes.push({ tipo: 'sorte', alvo: 1 });
+  const lista: Tarefa[] = [];
+  while (lista.length < 3) {
+    // sem duas do mesmo tipo (as duas de colher não saem juntas)
+    const livres = opcoes.filter((o) => !lista.some((t) => t.tipo === o.tipo));
+    const o = livres[Math.floor(rnd() * livres.length)];
+    lista.push({ ...o, p: 0, moedas: Math.round((30 + 20 * nivel) / 5) * 5, xp: 3 + nivel, pago: 0 });
+  }
+  return lista;
+}
+
+export function textoTarefa(t: Pick<Tarefa, 'tipo' | 'alvo' | 'crop'>): string {
+  const n = t.alvo;
+  switch (t.tipo) {
+    case 'colher':
+      return t.crop ? `Colha ${quantas(t.crop, n)}` : `Colha ${plural(n, 'plantação', 'plantações')}`;
+    case 'moedas':
+      return `Ganhe ${n.toLocaleString('pt-BR')} moedas vendendo`;
+    case 'pedido':
+      return `Entregue ${plural(n, 'pedido', 'pedidos')}`;
+    case 'ovo':
+      return `Recolha ${plural(n, 'ovo', 'ovos')}`;
+    case 'laranja':
+      return `Colha ${plural(n, 'laranja', 'laranjas')}`;
+    case 'prato':
+      return `Sirva ${plural(n, 'prato', 'pratos')} da cozinha`;
+    case 'usar-carta':
+      return `Use ${plural(n, 'carta', 'cartas')}`;
+    case 'comprar-carta':
+      return `Compre ${plural(n, 'carta', 'cartas')}`;
+    case 'sorte':
+      return n === 1 ? 'Colha uma gigante ou dourada' : `Colha ${n} gigantes ou douradas`;
+    case 'vender':
+      return `Venda ${n} ${n === 1 ? 'vez' : 'vezes'} no celeiro`;
+    case 'limpar':
+      return `Limpe ${plural(n, 'terreno', 'terrenos')}`;
+    case 'obra':
+      return `Faça ${plural(n, 'obra', 'obras')}`;
+  }
+}
+
+/**
+ * As tarefas de hoje (null enquanto o guia não acabou). Virou o dia: as de ontem já feitas e não recebidas pagam
+ * sozinhas, e vêm três novas.
+ */
+export function tarefasDeHoje(s: Save, now: number): TarefasDoDia | null {
+  if (!guiaAcabou(s)) return null;
+  const dia = chaveDoDia(now);
+  if (!s.dia || s.dia.dia !== dia) {
+    for (const t of s.dia?.lista ?? []) if (!t.pago && t.p >= t.alvo) premiar(s, { moedas: t.moedas, xp: t.xp });
+    s.dia = { dia, lista: sortearTarefas(s.sorte, dia, nivelDe(s.xp).nivel), bau: 0 };
+  }
+  return s.dia;
+}
+
+export const tarefaFeita = (t: Tarefa) => t.p >= t.alvo;
+/** Quantas tarefas (e o baú) estão feitas esperando o toque para receber. */
+export function tarefasParaReceber(s: Save): number {
+  const d = s.dia;
+  if (!d) return 0;
+  return d.lista.filter((t) => !t.pago && tarefaFeita(t)).length + (!d.bau && d.lista.every((t) => t.pago) ? 1 : 0);
+}
+
+export function receberTarefa(s: Save, k: number, now: number): Recebido {
+  const t = tarefasDeHoje(s, now)?.lista[k];
+  if (!t) return nao('Essa tarefa não é de hoje.');
+  if (t.pago) return nao('Essa você já recebeu.');
+  if (!tarefaFeita(t)) return nao(`Ainda falta: ${t.p.toLocaleString('pt-BR')} de ${t.alvo.toLocaleString('pt-BR')}.`);
+  t.pago = 1;
+  return recebido(premiar(s, { moedas: t.moedas, xp: t.xp }));
+}
+
+/** O baú de quem fechou as três: moedas e uma carta boa ou rara (sorteada pelo sítio e o dia). */
+export function premioDoBau(s: Save, dia: string): Recompensa {
+  const nivel = nivelDe(s.xp).nivel;
+  const rnd = sorteador(s.sorte ^ hashTexto(`bau#${dia}`));
+  const boas = CARTAS.filter((c) => c.nivel <= nivel && c.raridade !== 'comum');
+  const pool = boas.length ? boas : CARTAS.filter((c) => c.nivel <= nivel);
+  return { moedas: 50 + 30 * nivel, carta: pool[Math.floor(rnd() * pool.length)].id };
+}
+
+export function abrirBau(s: Save, now: number): Recebido {
+  const d = tarefasDeHoje(s, now);
+  if (!d) return nao('O baú é das tarefas do dia.');
+  if (d.bau) return nao('O baú de hoje já foi aberto.');
+  if (!d.lista.every((t) => t.pago)) return nao('O baú abre quando as três tarefas estiverem recebidas.');
+  d.bau = 1;
+  return recebido(premiar(s, premioDoBau(s, d.dia)));
+}
+
+/** Conta uma coisa feita para o objetivo da vez e para as tarefas de hoje. */
+function feito(s: Save, tipo: Feito, n = 1, crop?: CropId) {
+  if (n <= 0) return;
+  const o = objetivoAtual(s);
+  if (o && o.tipo === tipo) s.guia.p = Math.min(o.alvo, s.guia.p + n);
+  for (const t of s.dia?.lista ?? []) if (t.tipo === tipo && !t.pago && (!t.crop || t.crop === crop)) t.p = Math.min(t.alvo, t.p + n);
+}
+
+// ---------- colheita em série ----------
+// Colher uma atrás da outra sem parar (a tela conta a série) rende xp no fim: vale a pena plantar para amadurecer junto.
+
+export const SERIE_MIN = 5;
+/** xp de uma série de n colheitas seguidas: 2 a cada 5. */
+export const xpDaSerie = (n: number) => (n >= SERIE_MIN ? Math.floor(n / 5) * 2 : 0);
+export function premiarSerie(s: Save, n: number): Resultado {
+  const xp = xpDaSerie(n);
+  if (!xp) return nao('Série curta demais.');
+  s.xp += xp;
+  return ok(0, xp);
+}
+
+// ---------- o que cada nível libera, e o que está pronto ----------
+
+/** O que o nível n libera, por extenso (para a festa do nível e o "falta pouco"). */
+export function novidadesDoNivel(n: number): string[] {
+  const out: string[] = [];
+  for (const c of liberaNoNivel(n)) out.push(`Semente de ${c.nome.toLowerCase()}`);
+  if (n === NIVEL_ARVORES) out.push('As laranjeiras do fundo dão laranja');
+  if (n === NIVEL_COZINHA) out.push('Cozinha da casa');
+  // tudo o que se constrói ou melhora no botão do martelo, numa linha só
+  const obras = [...(n === NIVEL_GALINHEIRO ? ['galinheiro'] : []), ...CRIACOES.filter((c) => c.nivel === n).map((c) => c.obra.toLowerCase()), ...MELHORIAS.filter((m) => m.nivel === n).map((m) => m.nome.toLowerCase())];
+  if (obras.length) out.push(`Nas obras: ${obras.join(', ')}`);
+  if (n === NIVEL_EVENTOS) out.push('Acontecimentos: praga, geada e viajante');
+  const rec = RECEITAS.filter((r) => r.nivel === n).map((r) => r.nome.toLowerCase());
+  if (rec.length) out.push(`${rec.length > 1 ? 'Receitas' : 'Receita'}: ${rec.join(', ')}`);
+  const car = CARTAS.filter((c) => c.nivel === n && n > 1).map((c) => c.nome.toLowerCase());
+  if (car.length) out.push(`Na feira: ${car.join(', ')}`);
+  return out;
+}
+
+/** O próximo nível depois de n que libera alguma coisa (null: nada mais para liberar). */
+export function proximaNovidade(n: number): { nivel: number; lista: string[] } | null {
+  for (let k = n + 1; k <= n + 12; k++) {
+    const lista = novidadesDoNivel(k);
+    if (lista.length) return { nivel: k, lista };
+  }
+  return null;
+}
+
+/** O que está pronto esperando um toque, agora. */
+export interface Prontos {
+  canteiros: number;
+  pragas: number;
+  ovos: number;
+  /** laranjeiras com fruta */
+  arvores: number;
+  pratos: number;
+  leite: number;
+  mel: number;
+  /** pedidos que já dá para entregar */
+  pedidos: number;
+  /** tarefas e objetivo com prêmio para receber */
+  premios: number;
+}
+export function prontos(s: Save, now: number): Prontos {
+  return {
+    canteiros: s.plots.filter((p) => p.k === 'plantado' && p.praga === undefined && pronta(p, now, s.chuvas)).length,
+    pragas: s.plots.filter((p) => p.k === 'plantado' && p.praga !== undefined).length,
+    ovos: ovosNoNinho(s, now),
+    arvores: ARVORES.filter((k) => arvorePronta(s, k, now)).length,
+    pratos: s.fogao.filter((p) => p && estadoPanela(p, now) === 'pronta').length,
+    leite: prontosNaCriacao(s, 'vaca', now),
+    mel: prontosNaCriacao(s, 'abelha', now),
+    pedidos: (s.pedidos?.lista ?? []).filter((p) => pedidoAberto(p, now) && podeEntregar(s, p)).length,
+    premios: tarefasParaReceber(s) + (objetivoFeito(s) ? 1 : 0),
+  };
+}
+/** Quantas coisas esperam um toque (para o título da aba). */
+export const totalProntos = (p: Prontos) => p.canteiros + p.pragas + (p.ovos ? 1 : 0) + p.arvores + p.pratos + (p.leite ? 1 : 0) + (p.mel ? 1 : 0) + p.pedidos + p.premios;
+
+/** O resumo de quem volta, em frases curtas ("4 canteiros prontos", "6 ovos no ninho"). */
+export function resumoDaVolta(p: Prontos): string[] {
+  const out: string[] = [];
+  if (p.canteiros) out.push(plural(p.canteiros, 'canteiro pronto', 'canteiros prontos'));
+  if (p.pragas) out.push(p.pragas === 1 ? 'praga num canteiro' : `praga em ${p.pragas} canteiros`);
+  if (p.ovos) out.push(`${plural(p.ovos, 'ovo', 'ovos')} no ninho`);
+  if (p.arvores) out.push(plural(p.arvores, 'laranjeira carregada', 'laranjeiras carregadas'));
+  if (p.pratos) out.push(plural(p.pratos, 'prato pronto', 'pratos prontos'));
+  if (p.leite) out.push(quantosItens('leite', p.leite));
+  if (p.mel) out.push(quantosItens('mel', p.mel));
+  if (p.pedidos) out.push(plural(p.pedidos, 'pedido para entregar', 'pedidos para entregar'));
+  if (p.premios) out.push(plural(p.premios, 'prêmio para receber', 'prêmios para receber'));
+  return out;
 }

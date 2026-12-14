@@ -43,6 +43,13 @@ cores da paleta `COR` em `src/models.ts`, risquinhos com `risco()`.
   no save, `{ n, t, p }` como o ninho). Janela `#obras` em `src/tarefas.ts` (o galinheiro também está lá); na cena,
   `CURRAL`, `APIARIO` e `placaObra()` marcando o lugar antes de construir. Os preços são o ralo das moedas do meio do
   jogo: subir preço é melhor do que deixar sobrar moeda sem destino.
+- Próximo passo sempre na tela (2026-12-14, pedido do Rafael: "mais viciante e legal"): guia do começo (`OBJETIVOS`,
+  `guia` no save guarda a posição: objetivo novo só no fim da fila) e, acabado o guia, tarefas do dia (`dia`,
+  `tarefasDeHoje`, três sorteadas pela `sorte` + dia local, baú em `abrirBau`). Tudo conta por `feito()` nas regras; o
+  prêmio só entra no toque (`receberObjetivo`, `receberTarefa`). Na tela: `src/objetivos.ts` (etiqueta `#objetivo` e
+  janela `#tarefas-dia`). Colheita em série (`premiarSerie`, contador `#serie` no `main.ts`), janela de nível novo
+  (`novidadesDoNivel`, `festaDoNivel`: espera a pessoa parar de mexer na roça) e resumo de quem volta (`prontos`,
+  `resumoDaVolta`; o título da aba conta o que está pronto quando ela está escondida).
 - Sol: dia do jogo de 12 min (`horaDoJogo`), só enfeite; céu, luz e chuva em `src/ceu.ts`, interface das cartas em
   `src/cartas.ts`.
 - Não mude o `id` de uma cultura ou de uma carta nem o formato do save sem migrar (`validar` em `rules.ts`, chave `arado:v1`

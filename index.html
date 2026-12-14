@@ -143,6 +143,7 @@
       </button>
     </nav>
     <div class="esquerda">
+      <button id="objetivo" class="objetivo" hidden></button>
       <div id="avisos-roca" class="efeitos" aria-live="polite"></div>
       <div id="efeitos" class="efeitos" aria-live="polite"></div>
     </div>
@@ -156,6 +157,7 @@
     <div id="dica" class="dica" hidden></div>
     <div id="aviso" class="aviso" hidden></div>
     <div id="fx"></div>
+    <div id="serie" class="serie" hidden></div>
 
     <div id="abertura" class="overlay">
       <div class="cartao abertura">
@@ -280,6 +282,26 @@
         <h2>Caderno do sítio</h2>
         <div id="caderno-corpo" class="caderno"></div>
         <button class="botao" data-fechar>Fechar o caderno</button>
+      </div>
+    </div>
+
+    <div id="tarefas-dia" class="overlay" hidden>
+      <div class="cartao largo">
+        <h2>Tarefas do dia</h2>
+        <p class="sub">Três por dia. Feita a tarefa, toque em Receber. Quem recebe as três abre o baú.</p>
+        <div id="tarefas-lista" class="tarefas-lista"></div>
+        <p id="tarefas-rodape" class="sub"></p>
+        <button class="botao" data-fechar>Voltar para a roça</button>
+      </div>
+    </div>
+
+    <div id="subiu" class="overlay" hidden>
+      <div class="cartao subiu">
+        <span id="subiu-selo" class="selo grande"></span>
+        <h2 id="subiu-titulo"></h2>
+        <ul id="subiu-lista" class="subiu-lista"></ul>
+        <p id="subiu-prox" class="sub"></p>
+        <button class="botao" data-fechar>Continuar</button>
       </div>
     </div>
 

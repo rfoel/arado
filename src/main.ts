@@ -10,6 +10,7 @@ import { Conta } from './conta';
 import { Cartas } from './cartas';
 import { Painel } from './painel';
 import { Tarefas } from './tarefas';
+import { Objetivos } from './objetivos';
 import { ENTRIES, NEXT } from './changelog';
 import { VERSION } from './version';
 
@@ -42,8 +43,20 @@ const MOEDA_SVG =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#f2b632" stroke="#3a2a20" stroke-width="2.5"/><circle cx="12" cy="12" r="6" fill="none" stroke="#c98a12" stroke-width="2.5"/></svg>';
 
 let moedasNaTela = save.moedas;
+let nivelNaTela = R.nivelDe(save.xp).nivel;
+/** nível novo esperando a festa (a janela abre quando a pessoa solta a roça; ver festaDoNivel) */
+let subiuPara = 0;
+/** quando foi a última ação num canteiro */
+let ultimaAcao = 0;
 function hud() {
   const n = R.nivelDe(save.xp);
+  // o xp vem de todo lado (colheita, pedido, prato, ovos, tarefa): o nível novo é notado aqui
+  if (n.nivel > nivelNaTela) {
+    subiuPara = n.nivel;
+    track('nivel_subiu', { nivel: n.nivel });
+    setTimeout(() => som.nivel(), 250);
+  }
+  nivelNaTela = n.nivel;
   $('nivel').textContent = String(n.nivel);
   $('xpbar').style.width = `${(n.atual / n.precisa) * 100}%`;
   $('xptxt').textContent = `${n.atual} / ${n.precisa} xp`;
@@ -56,6 +69,62 @@ function hud() {
   }
   $('moedas').textContent = save.moedas.toLocaleString('pt-BR');
   bandeja();
+  objetivos?.desenhar();
+}
+
+/** A janela do nível novo: o que liberou e o que vem no próximo. Espera a pessoa soltar a roça e fechar as janelas. */
+function festaDoNivel() {
+  // nem no meio de uma leva de toques nos canteiros: a janela engoliria os próximos
+  if (!subiuPara || arrasto || serie.n || Date.now() - ultimaAcao < 1400 || document.querySelector('.overlay:not([hidden])')) return;
+  const nivel = subiuPara;
+  subiuPara = 0;
+  const novas = R.novidadesDoNivel(nivel);
+  const prox = R.proximaNovidade(nivel);
+  $('subiu-selo').textContent = String(nivel);
+  $('subiu-titulo').textContent = `Nível ${nivel}!`;
+  $('subiu-lista').innerHTML = novas.map((x) => `<li>${x}</li>`).join('');
+  $('subiu-lista').hidden = !novas.length;
+  // só o começo da lista: é para dar vontade, não para ler tudo
+  const vem = prox ? prox.lista.slice(0, 2).map((x) => x.replace(/^./, (c) => c.toLowerCase())).join(' e ') + (prox.lista.length > 2 ? ' e mais' : '') : '';
+  $('subiu-prox').textContent = prox ? `No nível ${prox.nivel}: ${vem}.` : 'Você já liberou tudo o que o sítio tem. Por enquanto.';
+  $('subiu').hidden = false;
+}
+
+// ---------- colheita em série ----------
+
+const serie = { n: 0, timer: 0, some: 0 };
+/** Mais uma colheita seguida: o som sobe e, a partir da terceira, o contador aparece. */
+function contarSerie() {
+  som.colher(serie.n);
+  serie.n++;
+  clearTimeout(serie.timer);
+  clearTimeout(serie.some);
+  serie.timer = window.setTimeout(fimDaSerie, 1500);
+  if (serie.n < 3) return;
+  const el = $('serie');
+  el.classList.remove('fim');
+  el.innerHTML = `<b>${serie.n}</b> em série`;
+  el.hidden = false;
+  el.style.animation = 'none';
+  void el.offsetWidth;
+  el.style.animation = '';
+}
+function fimDaSerie() {
+  const n = serie.n;
+  serie.n = 0;
+  const el = $('serie');
+  const r = R.premiarSerie(save, n);
+  if (!r.ok) {
+    el.hidden = true;
+    return;
+  }
+  el.classList.add('fim');
+  el.innerHTML = `Série de <b>${n}</b> <span>+${r.xp} xp</span>`;
+  el.hidden = false;
+  track('serie', { n });
+  salvar();
+  hud();
+  serie.some = window.setTimeout(() => (el.hidden = true), 1800);
 }
 
 // ---------- sementes ----------
@@ -175,7 +244,7 @@ function agir(i: number, acao: R.Acao): boolean {
       const escolhaAntes = save.escolha;
       r = R.colher(save, i, now);
       if (r.ok && p.k === 'plantado') {
-        som.colher();
+        contarSerie();
         fazenda.poeira(i, [0xf2b632, 0xffe27a, 0x8fd457], 16, 1.2);
         if (r.info) colheitaEspecial(i, p.crop, r.info);
         if (!escolhaAntes && save.escolha) setTimeout(() => painel.abrirEscolha(), 900);
@@ -205,6 +274,7 @@ function agir(i: number, acao: R.Acao): boolean {
     aviso(r.motivo);
     return false;
   }
+  ultimaAcao = now;
   fazenda.sync(save, now, i);
   if (r.moedas > 0) flutua(i, `+${r.moedas}`, 'ouro');
   if (r.moedas < 0 && acao !== 'limpar') flutua(i, `${r.moedas}`, '');
@@ -212,10 +282,7 @@ function agir(i: number, acao: R.Acao): boolean {
   esconderDica();
   const depois = R.nivelDe(save.xp).nivel;
   if (depois > antes) {
-    const novas = R.liberaNoNivel(depois).map((c) => c.nome.toLowerCase());
-    setTimeout(() => som.nivel(), 250);
-    track('nivel_subiu', { nivel: depois });
-    aviso(novas.length ? `Nível ${depois}! Agora dá para plantar ${novas.join(' e ')}.` : `Nível ${depois}!`, true);
+    // a janela do nível abre pelo hud (festaDoNivel); aqui, os confetes no canteiro
     for (let k = 0; k < 4; k++) setTimeout(() => fazenda.poeira(i, [0xf2b632, 0xf28ab0, 0x7cc3e8, 0x8fd457], 14, 1.6), k * 120);
   }
   salvar();
@@ -488,6 +555,8 @@ function trocarSitio(novo: R.Save) {
   salvar();
   fazenda.sync(save, Date.now());
   moedasNaTela = save.moedas;
+  nivelNaTela = R.nivelDe(save.xp).nivel;
+  subiuPara = 0;
   hud();
   segSom();
   passo();
@@ -542,6 +611,17 @@ const tarefas = new Tarefas({
   },
   aviso,
   icones,
+});
+
+let objetivos: Objetivos | null = null;
+objetivos = new Objetivos({
+  save: () => save,
+  mudou() {
+    salvar();
+    hud();
+    cartas.desenhar();
+  },
+  aviso,
 });
 
 /** Põe o sítio em dia com o relógio (eventos, pedidos, estação) e conta o que aconteceu. */
@@ -614,12 +694,13 @@ addEventListener('keydown', (e) => {
 
 {
   const now = Date.now();
-  const prontas = save.plots.filter((p) => R.pronta(p, now, save.chuvas)).length;
+  const frases = R.resumoDaVolta(R.prontos(save, now));
   const novo = save.colheitas === 0 && !save.plots.some((p) => p.k !== 'grama' && p.k !== 'mato');
   if (!novo) {
     $('btn-jogar').textContent = 'Continuar';
-    if (prontas && now - save.visto > 60_000) {
-      $('resumo').textContent = prontas === 1 ? 'Enquanto você estava fora, 1 canteiro ficou pronto.' : `Enquanto você estava fora, ${prontas} canteiros ficaram prontos.`;
+    if (frases.length && now - save.visto > 60_000) {
+      const lista = frases.length > 1 ? `${frases.slice(0, -1).join(', ')} e ${frases[frases.length - 1]}` : frases[0];
+      $('resumo').textContent = `Esperando você: ${lista}.`;
       $('resumo').hidden = false;
     }
   }
@@ -677,8 +758,15 @@ tirarSplash();
 
 // o tempo corre: estágios novos, dica com o tempo que falta, passo a passo
 let diaVisto = R.chaveDoDia(Date.now());
+const TITULO = document.title;
 setInterval(() => {
   emDia();
+  objetivos?.desenhar();
+  festaDoNivel();
+  // com a aba escondida, o título conta o que está pronto esperando
+  const esperando = document.hidden ? R.totalProntos(R.prontos(save, Date.now())) : 0;
+  const titulo = esperando ? `(${esperando}) arado · tem coisa pronta` : TITULO;
+  if (document.title !== titulo) document.title = titulo;
   fazenda.sync(save, Date.now());
   desenharDica();
   passo();

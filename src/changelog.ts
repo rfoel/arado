@@ -22,6 +22,19 @@ export const NEXT = 'next';
 /** Todas as entradas, a mais nova primeiro (incluindo a NEXT, para os scripts). */
 export const ENTRIES: Release[] = [
   {
+    version: NEXT,
+    date: '',
+    title: 'Objetivos, tarefas do dia e colheita em série',
+    changes: [
+      'Objetivo na tela: uma etiqueta no canto mostra sempre o próximo passo (recolher os ovos, vender no celeiro, usar uma carta, servir um prato, entregar um pedido) e o prêmio. Cumpriu, toque nela para receber. Tocar antes mostra a dica de como se faz.',
+      'Tarefas do dia: depois dos 13 objetivos do começo, vêm três tarefas novas todo dia, à meia-noite, cada uma com moedas e xp. Quem recebe as três abre o baú, com moedas e uma carta. Quem já estava no nível 4 ou mais começa direto nas tarefas.',
+      'Colheita em série: colher uma atrás da outra sem parar faz o som subir e um contador aparecer. Com 5 ou mais seguidas, a série rende xp de bônus no fim (2 a cada 5). Vale a pena plantar para amadurecer junto e arrastar o dedo pela roça.',
+      'Nível novo com festa: uma janela mostra o que o nível liberou (sementes, receitas, obras, cartas) e o que vem no próximo. Agora ela aparece também quando o nível sobe por pedido, prato ou ovos, que antes passavam em silêncio.',
+      'Ao voltar, a abertura conta tudo o que está esperando você: canteiros prontos, ovos no ninho, laranjeiras carregadas, pratos, leite, mel e pedidos que já dá para entregar.',
+      'Com o jogo aberto em outra aba, o título da aba mostra quantas coisas ficaram prontas.',
+    ],
+  },
+  {
     version: '0.12.0',
     date: '2026-12-14',
     title: 'Obras: melhorias, curral e apiário',
