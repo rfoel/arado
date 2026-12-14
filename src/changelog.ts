@@ -22,6 +22,20 @@ export const NEXT = 'next';
 /** Todas as entradas, a mais nova primeiro (incluindo a NEXT, para os scripts). */
 export const ENTRIES: Release[] = [
   {
+    version: NEXT,
+    date: '',
+    title: 'Obras: melhorias, curral e apiário',
+    changes: [
+      'Botão novo de obras (o martelo, a partir do nível 2): tudo o que dá para construir e melhorar no sítio fica ali.',
+      'Melhorias com 5 níveis cada, cada nível mais caro e mais forte: Regador (as plantas crescem mais rápido), Adubo (chance de colher uma a mais), Trato dos bichos (galinhas, vacas e abelhas produzem mais rápido), Panelas de ferro (pratos mais rápidos e mais caros) e Banca na feira (tudo o que você vende do celeiro paga mais).',
+      'Curral (nível 4): vacas pastando num cercado ao lado do terreiro dão leite. Dá para ter até 5.',
+      'Apiário (nível 6): colmeias perto do poço, com abelhas voando em volta, dão mel. Também até 5.',
+      'Leite e mel vão para o celeiro, entram no mercado da hora e em receitas novas: pudim de leite, mingau de milho, queijo da roça, chá de laranja com mel e bolo de mel.',
+      'O celeiro agora amplia até 180 lugares.',
+      'O galinheiro mudou do celeiro para as obras. Antes de construir o curral e o apiário, uma placa marca o lugar de cada um.',
+    ],
+  },
+  {
     version: '0.11.0',
     date: '2026-12-14',
     title: 'Celeiro com estoque, mercado da hora e galinheiro',

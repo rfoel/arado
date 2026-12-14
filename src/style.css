@@ -168,6 +168,7 @@ button { font-family: inherit; color: inherit; font-weight: inherit; }
 #btn-caderno { transform: rotate(-1deg); }
 #btn-celeiro { transform: rotate(2deg); }
 #btn-cozinha { transform: rotate(-1.5deg); }
+#btn-obras { transform: rotate(1deg); }
 #btn-ajustes { transform: rotate(1.5deg); }
 .icone svg { width: 26px; height: 26px; }
 .icone:hover { transform: translateY(-2px) rotate(-3deg); }
@@ -563,6 +564,24 @@ button.carta:not(:disabled):hover { transform: translateY(-5px) rotate(-1deg); }
 .estoque .item.alta .preco, .estoque .item.sobe .preco { color: var(--folha-escura); font-weight: 600; }
 .estoque .item.baixa .preco, .estoque .item.desce .preco { color: var(--tomate); }
 
+/* ---------- obras: criações e melhorias ---------- */
+.secao { font-family: var(--titulo); font-weight: 900; font-size: 21px; margin: 6px 0 8px; text-align: left; }
+.obras-lista { display: grid; gap: 8px; margin: 0 0 14px; }
+.obra { --cx: var(--cx-branca); border: 0 solid transparent; border-image: var(--cx) 32 fill / 16px / 0 3px 3px 0 stretch; padding: 9px 12px 12px 11px; display: flex; align-items: center; gap: 11px; text-align: left; }
+.obra.trancada { --cx: var(--cx-creme-fundo); }
+.obra.trancada > svg { opacity: 0.55; }
+.obra.maxima { --cx: var(--cx-sel); }
+.obra > svg { width: 42px; height: 42px; flex: none; }
+.obra > div { flex: 1; min-width: 0; }
+.obra h4 { font-family: var(--titulo); font-weight: 900; font-size: 18px; margin: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
+.obra p { margin: 2px 0 0; font-size: 13px; line-height: 1.25; }
+.obra .prox { color: var(--folha-escura); }
+.obra .botao { width: auto; flex: none; margin: 0; max-width: 46%; font-size: 17px; white-space: normal; line-height: 1.1; }
+.obra .carimbo { margin: 0; font-size: 14px; flex: none; }
+.pips { display: inline-flex; gap: 3px; }
+.pips i { width: 10px; height: 10px; border-radius: 50% 45% 55% 48%; border: 2px solid var(--tinta); background: var(--branco); }
+.pips i.on { background: var(--folha); }
+
 /* ---------- cozinha ---------- */
 .lugares { display: flex; align-items: center; gap: 8px; margin: 0 auto 10px; max-width: 320px; font-size: 13.5px; }
 .lugares .barra { flex: 1; width: auto; }
@@ -575,13 +594,6 @@ button.carta:not(:disabled):hover { transform: translateY(-5px) rotate(-1deg); }
 .estoque .link { margin: 2px 0 0; font-size: 12.5px; white-space: nowrap; }
 .celeiro-acoes { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin: 0 0 14px; }
 .celeiro-acoes .botao { flex: 1 1 200px; width: auto; margin: 0; }
-.galinheiro { --cx: var(--cx-creme-fundo); border: 0 solid transparent; border-image: var(--cx) 32 fill / 16px / 0 3px 3px 0 stretch; padding: 10px 14px 12px; margin: 0 0 14px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: center; text-align: left; }
-.galinheiro:empty { display: none; }
-.galinheiro svg { width: 44px; height: 44px; flex: none; }
-.galinheiro div { flex: 1 1 180px; }
-.galinheiro h3 { font-family: var(--titulo); font-weight: 900; font-size: 19px; margin: 0; }
-.galinheiro p { margin: 2px 0 0; font-size: 13.5px; }
-.galinheiro .botao { margin: 0; }
 .fogoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 10px; }
 .fogao { --cx: var(--cx-branca); border: 0 solid transparent; border-image: var(--cx) 32 fill / 16px / 0 3px 3px 0 stretch; padding: 10px 14px 13px 11px; display: flex; flex-direction: column; gap: 6px; align-items: center; }
 .fogao.livre { --cx: var(--cx-creme-fundo); }
@@ -718,6 +730,10 @@ button.carta:not(:disabled):hover { transform: translateY(-5px) rotate(-1deg); }
   .receitas, .caderno, .novidades-lista { max-height: none; overflow: visible; }
   .bolha { height: 42px; min-width: 42px; }
   .bolha svg, .bolha img { width: 26px; height: 26px; }
+  .obra { flex-wrap: wrap; }
+  .obra > div { flex: 1 1 calc(100% - 60px); }
+  .obra .botao { flex: 1 1 100%; max-width: none; margin-left: 53px; }
+  .obra .carimbo { margin-left: 53px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

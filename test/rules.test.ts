@@ -560,3 +560,104 @@ test('mercado: o preço muda a cada hora, uma coisa paga o dobro e outra a metad
     assert.ok(['alface', 'cenoura'].includes(mm.alta));
   }
 });
+
+test('melhorias: cada nível custa mais e deixa o sítio mais forte', () => {
+  const s = sitio();
+  s.moedas = 1_000_000;
+  // regador: só nas plantas plantadas depois
+  planta(s, 0, 'milho', VERAO);
+  const m0 = s.moedas;
+  assert.ok(R.melhorar(s, 'regador', VERAO).ok);
+  assert.equal(s.moedas, m0 - R.MELHORIA.regador.precos[0]);
+  planta(s, 1, 'milho', VERAO);
+  const t = R.CROP.milho.tempo * 1000;
+  assert.equal(R.pronta(s.plots[1], VERAO + t / 1.1 + 10), true);
+  assert.equal(R.pronta(s.plots[0], VERAO + t / 1.1 + 10), false);
+  assert.equal(R.falta(s.plots[1], VERAO), Math.ceil(t / 1.1 / 1000));
+  // até o máximo, e não passa
+  for (let k = 1; k < R.MELHORIA.regador.precos.length; k++) assert.ok(R.melhorar(s, 'regador', VERAO).ok);
+  assert.equal(R.melhorar(s, 'regador', VERAO).ok, false);
+  assert.equal(R.precoMelhoria(s, 'regador'), null);
+  // adubo no máximo: sempre uma a mais
+  for (const _ of R.MELHORIA.adubo.precos) assert.ok(R.melhorar(s, 'adubo', VERAO).ok);
+  s.estoque = {};
+  planta(s, 2, 'alface', VERAO);
+  assert.ok(R.colher(s, 2, VERAO + 60_000, () => 0.5).ok);
+  assert.equal(R.temNo(s, 'alface'), 2);
+  // banca: vende mais caro
+  const antes = R.precoAgora(s, 'alface', VERAO);
+  assert.ok(R.melhorar(s, 'banca', VERAO).ok);
+  assert.ok(R.precoAgora(s, 'alface', VERAO) >= antes);
+  assert.equal(R.precoAgora(s, 'melancia', VERAO), Math.round(R.precoDe('melancia') * (R.mercado(s, R.horaDoMercado(VERAO)).fator.melancia ?? 1) * 1.05));
+  // panelas de ferro: o prato que entra no fogo depois sai mais rápido e mais caro
+  assert.ok(R.melhorar(s, 'panela', VERAO).ok);
+  s.estoque = { ovo: 3 };
+  assert.ok(R.cozinhar(s, 0, 'mexidos', VERAO).ok);
+  const r = R.RECEITA.mexidos;
+  assert.equal(R.estadoPanela(s.fogao[0]!, VERAO + r.tempo * 900), 'pronta');
+  const sv = R.servir(s, 0, VERAO + r.tempo * 900);
+  assert.ok(sv.ok && sv.moedas === Math.round(r.venda * 1.1));
+  // nível baixo não deixa
+  const novo = R.novoSitio(VERAO);
+  novo.moedas = 100_000;
+  assert.equal(R.melhorar(novo, 'banca', VERAO).ok, false);
+});
+
+test('trato: galinhas botam mais rápido; o que já estava vindo não muda', () => {
+  const s = sitio();
+  s.colheitas = 10;
+  const dia = Math.ceil(VERAO / R.DIA_DO_JOGO) * R.DIA_DO_JOGO;
+  const manha = dia + (R.ACORDA - 0.3 + 1) * R.DIA_DO_JOGO;
+  s.ninho = manha;
+  s.ovosP = 0;
+  const um = R.OVO_GALINHA / R.GALINHAS_INICIAIS;
+  assert.ok(R.melhorar(s, 'trato', manha + um * 0.5).ok); // meio ovo vindo
+  assert.equal(R.ovosNoNinho(s, manha + um * 0.5 + (um * 0.5) / 1.15 + 5), 1);
+});
+
+test('curral e apiário: constrói, produz com o tempo até encher, recolhe para o celeiro, compra mais bichos', () => {
+  const s = sitio();
+  s.moedas = 100_000;
+  const c = R.CRIACAO.vaca;
+  assert.equal(R.recolherCriacao(s, 'vaca', VERAO).ok, false);
+  assert.equal(R.comprarBicho(s, 'vaca', VERAO).ok, false);
+  assert.ok(R.construirCriacao(s, 'vaca', VERAO).ok);
+  assert.equal(s.moedas, 100_000 - c.preco);
+  assert.equal(R.construirCriacao(s, 'vaca', VERAO).ok, false);
+  assert.equal(R.prontosNaCriacao(s, 'vaca', VERAO + c.tempo - 1), 0);
+  assert.equal(R.proximoDaCriacao(s, 'vaca', VERAO), c.tempo);
+  assert.equal(R.prontosNaCriacao(s, 'vaca', VERAO + c.tempo * 2.5), 2);
+  // comprar outra vaca não perde o meio litro que estava vindo
+  const m = s.moedas;
+  assert.ok(R.comprarBicho(s, 'vaca', VERAO + c.tempo * 2.5).ok);
+  assert.equal(s.moedas, m - c.mais(1));
+  assert.equal(R.prontosNaCriacao(s, 'vaca', VERAO + c.tempo * 2.75), 3);
+  assert.ok(R.recolherCriacao(s, 'vaca', VERAO + c.tempo * 2.75).ok);
+  assert.equal(R.temNo(s, 'leite'), 3);
+  // enche e para
+  assert.equal(R.prontosNaCriacao(s, 'vaca', VERAO + c.tempo * 100), c.cabe * 2);
+  assert.equal(R.proximoDaCriacao(s, 'vaca', VERAO + c.tempo * 100), 0);
+  // até o máximo
+  while (R.precoBicho(s, 'vaca') !== null) assert.ok(R.comprarBicho(s, 'vaca', VERAO).ok);
+  assert.equal(R.bichos(s, 'vaca'), c.max);
+  // o leite entra no mercado e nas receitas
+  assert.ok([...Array(48)].some((_, k) => R.mercado(s, R.horaDoMercado(VERAO) + k).alta === 'leite'));
+  s.estoque = { leite: 6 };
+  assert.ok(R.cozinhar(s, 0, 'queijo', VERAO).ok);
+  // apiário: nível 6
+  const novo = R.novoSitio(VERAO);
+  novo.moedas = 100_000;
+  assert.equal(R.construirCriacao(novo, 'abelha', VERAO).ok, false);
+});
+
+test('save de antes das melhorias e criações abre sem nada disso; lixo é descartado', () => {
+  const s = sitio() as unknown as Record<string, unknown>;
+  delete s.melhorias;
+  delete s.criacao;
+  const v = R.validar(JSON.parse(JSON.stringify(s)))!;
+  assert.deepEqual(v.melhorias, {});
+  assert.deepEqual(v.criacao, {});
+  const w = R.validar(JSON.parse(JSON.stringify({ ...s, melhorias: { regador: 99, foo: 2 }, criacao: { vaca: { n: 9, t: 5, p: 1 }, gato: { n: 1 } } })))!;
+  assert.deepEqual(w.melhorias, { regador: R.MELHORIA.regador.precos.length });
+  assert.deepEqual(w.criacao, { vaca: { n: R.CRIACAO.vaca.max, t: 5, p: 1 } });
+});

@@ -37,6 +37,12 @@ cores da paleta `COR` em `src/models.ts`, risquinhos com `risco()`.
   (`acordadas`, `dormindo`: dormem de `DORME` a `ACORDA` no dia do jogo); `ovosP` guarda o que já estava no ninho. Na cena,
   `GALINHEIRO` no `scene.ts` e o modelo `galinheiro()` (porta e rampa em `GALINHEIRO_PORTA`/`GALINHEIRO_RAMPA`). Na tela: `src/tarefas.ts` (bolinhas que seguem a câmera em cima do ninho, das laranjeiras, do celeiro e da casa;
   posições em `NINHO`, `LARANJEIRAS`, `CELEIRO`, `CASA` no `scene.ts`).
+- Obras (2026-12-14, o Rafael juntou 25 mil moedas num dia e não tinha mais o que comprar): `MELHORIAS` (5 níveis cada,
+  `melhorias` no save, `melhorar`; o regador grava a velocidade na planta, `Plot.v`; as panelas de ferro gravam tempo e
+  valor na panela, `Panela.d`/`Panela.v`) e `CRIACOES` (curral com vacas → leite, apiário com colmeias → mel; `criacao`
+  no save, `{ n, t, p }` como o ninho). Janela `#obras` em `src/tarefas.ts` (o galinheiro também está lá); na cena,
+  `CURRAL`, `APIARIO` e `placaObra()` marcando o lugar antes de construir. Os preços são o ralo das moedas do meio do
+  jogo: subir preço é melhor do que deixar sobrar moeda sem destino.
 - Sol: dia do jogo de 12 min (`horaDoJogo`), só enfeite; céu, luz e chuva em `src/ceu.ts`, interface das cartas em
   `src/cartas.ts`.
 - Não mude o `id` de uma cultura ou de uma carta nem o formato do save sem migrar (`validar` em `rules.ts`, chave `arado:v1`

@@ -135,6 +135,9 @@
       <button id="btn-cozinha" class="icone" aria-label="Cozinha da casa">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 6.5V3.5h3v5.5" fill="#dcb078" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /><path d="M4.5 11v9.5h15V11" fill="#fbf1d8" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /><path d="M2.5 12 12 4l9.5 8" fill="none" stroke="#cb4a31" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" /><path d="M2.5 12 12 4l9.5 8" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" opacity=".5" /><path d="M7.5 14.5h9v2.6a2.4 2.4 0 0 1-2.4 2.4H9.9a2.4 2.4 0 0 1-2.4-2.4z" fill="#cb4a31" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" /><path d="M6.5 14.5h11" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" /><path d="M10.5 12.8c0-.7.6-1 .6-1.7M13.3 12.8c0-.7.6-1 .6-1.7" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /></svg>
       </button>
+<button id="btn-obras" class="icone" aria-label="Obras e melhorias" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12.5 10.5 8 8.5a1.8 1.8 0 0 1-2.6 2.5l-8-8.5" fill="#cd9a5e" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /><path d="M4 8.5 9.5 3c2 .2 3.6 1.2 4.6 2.6l-1.4 1.4 2 2-3.5 3.5-2-2-1.4 1.4C6.2 11 4.8 10.2 4 8.5z" fill="#979082" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /></svg>
+      </button>
       <button id="btn-caderno" class="icone" aria-label="Caderno do sítio">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3.5h12.5a1.5 1.5 0 0 1 1.5 1.5v15a1.5 1.5 0 0 1-1.5 1.5H5z" fill="#3f8f3a" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /><path d="M8 3.5v18" stroke="currentColor" stroke-width="2" /><path d="M11 8h5v3.5h-5z" fill="#fbf1d8" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" /><path d="M3.5 7h3M3.5 12h3M3.5 17h3" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
       </button>
@@ -246,7 +249,6 @@
         <div id="lugares" class="lugares"></div>
         <div id="estoque" class="estoque"></div>
         <div id="celeiro-acoes" class="celeiro-acoes"></div>
-        <div id="galinheiro" class="galinheiro"></div>
         <button class="botao" data-fechar>Voltar para a roça</button>
       </div>
     </div>
@@ -257,6 +259,18 @@
         <p id="cozinha-sub" class="sub">Na casa, ovos, laranjas e colheitas do celeiro viram pratos que valem bem mais.</p>
         <div id="fogoes" class="fogoes"></div>
         <div id="receitas" class="receitas" hidden></div>
+        <button class="botao" data-fechar>Voltar para a roça</button>
+      </div>
+    </div>
+
+    <div id="obras" class="overlay" hidden>
+      <div class="cartao largo">
+        <h2>Obras</h2>
+        <p class="sub">Construa, compre bichos e melhore o sítio. Cada nível custa mais e rende mais.</p>
+        <h3 class="secao">Criações</h3>
+        <div id="criacoes" class="obras-lista"></div>
+        <h3 class="secao">Melhorias</h3>
+        <div id="melhorias" class="obras-lista"></div>
         <button class="botao" data-fechar>Voltar para a roça</button>
       </div>
     </div>

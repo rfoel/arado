@@ -1203,3 +1203,122 @@ export function moldura(): THREE.Object3D {
   g.add(new THREE.Mesh(geo, m));
   return g;
 }
+
+// ---------- curral e apiário ----------
+
+export interface Vaca3D {
+  o: THREE.Group;
+  cabeca: THREE.Object3D;
+  /** frente esquerda, frente direita, trás esquerda, trás direita (pivô no quadril) */
+  pernas: THREE.Object3D[];
+  rabo: THREE.Object3D;
+}
+const QUADRIL_VACA = 0.62;
+
+/** Vaca malhada de frente para +z, em partes com o pivô na junta (quadril, pescoço, base do rabo). */
+export function vaca(malhada = true): Vaca3D {
+  const o = new THREE.Group();
+  const parte = (pai: THREE.Object3D, x: number, y: number, z: number, monta: (g: THREE.Group) => void) => {
+    const g = new THREE.Group();
+    monta(g);
+    const b = bake(g, CONTORNO);
+    b.position.set(x, y, z);
+    pai.add(b);
+    return b;
+  };
+  const pele = malhada ? COR.branco : 0xb98a5e;
+  const mancha = malhada ? 0x3a2a20 : 0x8a5c3a;
+  const rosa = 0xf2b8c2;
+  // corpo
+  parte(o, 0, 0, 0, (g) => {
+    p(g, GEO.sph, pele, [0, 0.92, 0], [0.42, 0.36, 0.68]);
+    p(g, GEO.sph, pele, [0, 0.98, 0.34], [0.38, 0.33, 0.34]);
+    // malhas grudadas no couro
+    for (const [x, y, z, r] of [[0.3, 1.05, 0.1, 0.17], [-0.28, 0.9, -0.25, 0.2], [0.18, 1.18, -0.35, 0.15], [-0.2, 1.15, 0.38, 0.13]] as [number, number, number, number][])
+      p(g, GEO.sph, mancha, [x, y, z], [r * (Math.abs(x) > 0.2 ? 0.45 : 1), r * 0.8, r]).userData.noOutline = true;
+    p(g, GEO.sph, rosa, [0, 0.6, -0.22], [0.15, 0.1, 0.13]);
+  });
+  const pernas = [[-1, 1], [1, 1], [-1, -1], [1, -1]].map(([lx, lz]) => {
+    const pivo = new THREE.Group();
+    pivo.position.set(lx * 0.22, QUADRIL_VACA + 0.1, lz * 0.42);
+    o.add(pivo);
+    parte(pivo, 0, 0, 0, (g) => {
+      p(g, GEO.cyl, pele, [0, -0.33, 0], [0.085, 0.6, 0.085]);
+      p(g, GEO.cyl, 0x4a3a30, [0, -0.68, 0], [0.095, 0.1, 0.095]);
+    });
+    return pivo;
+  });
+  const cabeca = parte(o, 0, 1.05, 0.62, (g) => {
+    p(g, GEO.box, pele, [0, 0.02, 0.12], [0.36, 0.36, 0.4]);
+    p(g, GEO.box, rosa, [0, -0.1, 0.36], [0.38, 0.2, 0.2]);
+    for (const l of [-1, 1]) {
+      p(g, GEO.sph, TINTA, [l * 0.07, -0.08, 0.465], [0.025, 0.035, 0.02]).userData.noOutline = true;
+      p(g, GEO.sph, TINTA, [l * 0.12, 0.1, 0.33], [0.03, 0.035, 0.02]).userData.noOutline = true;
+      p(g, GEO.cone, COR.creme, [l * 0.15, 0.26, 0.06], [0.045, 0.16, 0.045], [0, 0, -l * 0.5]);
+      p(g, GEO.sph, pele, [l * 0.25, 0.12, 0.02], [0.12, 0.05, 0.07], [0, 0, l * 0.3]);
+    }
+    if (malhada) p(g, GEO.sph, mancha, [0.08, 0.12, 0.3], [0.1, 0.09, 0.03]).userData.noOutline = true;
+  });
+  const rabo = parte(o, 0, 1.08, -0.66, (g) => {
+    p(g, GEO.cyl, pele, [0, -0.25, -0.02], [0.025, 0.5, 0.025], [0.1, 0, 0]);
+    p(g, GEO.sph, mancha, [0, -0.52, -0.04], [0.05, 0.09, 0.05]);
+  });
+  return { o, cabeca, pernas, rabo };
+}
+
+/** Curral: cerca de madeira com a porteira para +z, cocho com capim e um montinho de feno. */
+export function curral(meiaL: number, meiaP: number): THREE.Object3D {
+  const g = new THREE.Group();
+  g.add(cerca(meiaL, meiaP, 1.3));
+  const r = new THREE.Group();
+  // cocho no fundo
+  p(r, GEO.box, COR.madeiraEscura, [0, 0.22, -meiaP + 0.5], [1.4, 0.32, 0.42]);
+  p(r, GEO.box, COR.madeira, [0, 0.36, -meiaP + 0.5], [1.3, 0.08, 0.32]);
+  for (let k = 0; k < 6; k++) risco(r, COR.palhaEscura, [-0.5 + k * 0.2, 0.42, -meiaP + 0.5], [0.2, 0.02, 0.02], [0, k, 0.2]);
+  // feno no canto
+  p(r, GEO.cupula, COR.palha, [meiaL - 0.6, 0, -meiaP + 0.6], [0.45, 0.35, 0.4]);
+  for (let k = 0; k < 5; k++) risco(r, COR.palhaEscura, [meiaL - 0.6 + Math.cos(k) * 0.3, 0.12 + k * 0.03, -meiaP + 0.6 + Math.sin(k) * 0.25], [0.18, 0.018, 0.018], [0, k * 1.3, 0.4]);
+  g.add(bake(r, CONTORNO));
+  return g;
+}
+
+/** Colmeia de caixa: dois andares sobre um pé, tampa de duas águas e a fresta das abelhas para +z. */
+export function colmeia(): THREE.Object3D {
+  return proto('colmeia', 1, () => {
+    const g = new THREE.Group();
+    for (const x of [-0.2, 0.2]) for (const z of [-0.15, 0.15]) p(g, GEO.box, COR.madeiraEscura, [x, 0.12, z], [0.08, 0.24, 0.08]);
+    p(g, GEO.box, COR.madeira, [0, 0.27, 0], [0.62, 0.07, 0.5]);
+    p(g, GEO.box, COR.branco, [0, 0.47, 0], [0.56, 0.32, 0.46]);
+    p(g, GEO.box, COR.palha, [0, 0.79, 0], [0.56, 0.3, 0.46]);
+    risco(g, COR.palhaEscura, [0, 0.79, 0.235], [0.4, 0.02, 0.01]);
+    risco(g, 0xcdb88e, [0, 0.47, 0.235], [0.4, 0.02, 0.01]);
+    p(g, GEO.box, 0x4a3a30, [0, 0.35, 0.235], [0.2, 0.05, 0.03]);
+    aguas(g, 0.36, 0.94, 0, 1.12, 0.04, 0.6, COR.vermelho, COR.vermelhoEscuro, 1);
+    return bake(g, CONTORNO);
+  });
+}
+
+/** Abelhinha (corpo listrado e asas), para voar em volta das colmeias. */
+export function abelha(): THREE.Object3D {
+  return proto('abelha', 1, () => {
+    const g = new THREE.Group();
+    p(g, GEO.sph, 0xf2b632, [0, 0, 0], [0.06, 0.05, 0.08]);
+    risco(g, 0x3a2a20, [0, 0, -0.01], [0.125, 0.1, 0.02]);
+    for (const l of [-1, 1]) p(g, GEO.sph, 0xfdf8ea, [l * 0.05, 0.05, 0], [0.05, 0.015, 0.035], [0, 0, l * 0.4]).userData.noOutline = true;
+    return bake(g, CONTORNO_FINO);
+  });
+}
+
+/** Placa de madeira fincada no chão: marca o lugar de uma obra que ainda não foi feita. */
+export function placaObra(): THREE.Object3D {
+  return proto('placaObra', 1, () => {
+    const g = new THREE.Group();
+    p(g, GEO.box, COR.madeiraEscura, [0, 0.45, 0], [0.1, 0.9, 0.1], [0, 0, 0.04]);
+    p(g, GEO.box, COR.madeiraClara, [0, 0.85, 0.06], [0.8, 0.45, 0.06], [0, 0, -0.05]);
+    for (const [y, w] of [[0.95, 0.55], [0.85, 0.42], [0.75, 0.5]]) risco(g, COR.madeiraEscura, [0, y, 0.095], [w, 0.03, 0.01], [0, 0, -0.05]);
+    // estacas com fita marcando o terreno
+    for (const [x, z] of [[-0.9, 0.6], [0.9, 0.6]]) p(g, GEO.box, COR.madeira, [x, 0.25, z], [0.06, 0.5, 0.06]);
+    p(g, GEO.box, COR.vermelho, [0, 0.42, 0.6], [1.8, 0.04, 0.02]);
+    return bake(g, CONTORNO);
+  });
+}

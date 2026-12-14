@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { col } from './toon';
-import { arvorePronta, COLS, dormindo, estagio, horaDoJogo, ACORDA, DORME, ovosNoNinho, ROWS, type CropId, type Save } from './rules';
+import { arvorePronta, bichos, COLS, type CriacaoId, dormindo, estagio, horaDoJogo, ACORDA, DORME, ovosNoNinho, ROWS, type CropId, type Save } from './rules';
 import { Ceu } from './ceu';
 import * as M from './models';
 
@@ -105,6 +105,23 @@ export const NINHO: [number, number] = [7.1, 1.7];
 export const LARANJEIRAS: [number, number][] = [[-3.6, -8.6], [0.2, -9.3], [3.9, -8.7]];
 export const CELEIRO: [number, number] = [9.3, -6.8];
 export const CASA: [number, number] = [-9.5, -6];
+/** curral (centro do cercado) e apiário (a colmeia do meio); aparecem quando são construídos */
+export const CURRAL: [number, number] = [9.2, 6.3];
+export const APIARIO: [number, number] = [-8.3, 0.8];
+/** tamanho da vaca no curral */
+const VACA = 0.62;
+const CURRAL_L = 2.0;
+const CURRAL_P = 1.45;
+/** onde fica cada colmeia, a partir do centro do apiário */
+const COLMEIAS: [number, number][] = [[0, 0], [-1.05, 0.55], [0.65, -0.8], [-1.25, -0.75], [-0.25, 1.35]];
+
+interface Vaca {
+  m: M.Vaca3D;
+  alvo: THREE.Vector3;
+  espera: number;
+  passo: number;
+  fase: number;
+}
 
 export class Fazenda {
   private ninhoG!: THREE.Group;
@@ -121,6 +138,13 @@ export class Fazenda {
   private nuvens: THREE.Object3D[] = [];
   private galinhas: Galinha[] = [];
   private galinheiroG!: THREE.Object3D;
+  private curralG!: THREE.Object3D;
+  private placas = {} as Record<CriacaoId, THREE.Object3D>;
+  private vacas: Vaca[] = [];
+  private colmeias: THREE.Object3D[] = [];
+  private abelhas: { o: THREE.Object3D; c: THREE.Vector3; fase: number; r: number; w: number }[] = [];
+  /** já desenhou as criações uma vez (as que aparecem depois dão um pulinho) */
+  private criacoesVistas = false;
   private temGalinheiro = false;
   private cercado = { x0: 0, x1: 0, z0: 0, z1: 0 };
   /** porta e base da rampa do galinheiro, no mundo */
@@ -243,10 +267,10 @@ export class Fazenda {
       this.laranjeiras.push({ g, cheia: null });
     }
     const arvores: [number, number][] = [
-      [-14, -11], [-6, -12.5], [-2, -13.5], [3, -13], [14.5, -11.5], [16.5, -3], [15, 4], [12, 9], [-15, -2], [-16, 9], [-7, 11], [7, 12], [-4, 15], [5, 17], [-19, -9], [19, -8],
+      [-14, -11], [-6, -12.5], [-2, -13.5], [3, -13], [14.5, -11.5], [16.5, -3], [15, 4], [13.6, 9.6], [-15, -2], [-16, 9], [-7, 11], [7, 12], [-4, 15], [5, 17], [-19, -9], [19, -8],
     ];
     for (const [x, z] of arvores) por(M.arvore(), x, z, Math.random() * 6);
-    for (const [x, z] of [[-6.5, -5], [6.2, -3.6], [-7, 7.5], [7.5, 6], [-12.6, -4.2], [12.5, 0], [3, 10], [-3, 10.5], [13, -3.6]]) por(M.arbusto(), x, z, Math.random() * 6);
+    for (const [x, z] of [[-6.5, -5], [6.2, -3.6], [-7, 7.5], [-12.6, -4.2], [12.5, 0], [3, 10], [-3, 10.5], [13, -3.6]]) por(M.arbusto(), x, z, Math.random() * 6);
 
     // morros ao longe, para o horizonte não ser uma linha reta
     for (const [x, z, sx, sy, sz] of [[-30, -40, 22, 6, 12], [5, -48, 26, 8, 12], [36, -36, 20, 5, 12], [-48, -5, 12, 5, 20], [48, 4, 12, 4, 20]]) por(M.morro(sx, sy, sz), x, z);
@@ -316,6 +340,102 @@ export class Fazenda {
     this.porta.set(...M.GALINHEIRO_PORTA).applyMatrix4(this.galinheiroG.matrixWorld);
     this.rampa.set(...M.GALINHEIRO_RAMPA).applyMatrix4(this.galinheiroG.matrixWorld);
     for (let k = 0; k < 4; k++) this.novaGalinha();
+
+    // curral e apiário: antes de construir, uma placa marca o lugar
+    this.curralG = por(M.curral(CURRAL_L, CURRAL_P), CURRAL[0], CURRAL[1]);
+    this.curralG.visible = false;
+    this.placas.vaca = por(M.placaObra(), CURRAL[0], CURRAL[1] + 0.3, -0.2);
+    this.placas.abelha = por(M.placaObra(), APIARIO[0], APIARIO[1], 0.35);
+  }
+
+  private syncCriacoes(s: Save) {
+    const nv = bichos(s, 'vaca');
+    if (nv && !this.curralG.visible) {
+      this.curralG.visible = true;
+      if (this.criacoesVistas) this.pulo(this.curralG, 0.45);
+    }
+    this.placas.vaca.visible = !nv;
+    while (this.vacas.length < nv) this.novaVaca();
+    const na = bichos(s, 'abelha');
+    this.placas.abelha.visible = !na;
+    while (this.colmeias.length < na) {
+      const k = this.colmeias.length;
+      const [dx, dz] = COLMEIAS[k % COLMEIAS.length];
+      const o = M.colmeia().clone();
+      o.position.set(APIARIO[0] + dx, 0, APIARIO[1] + dz);
+      o.rotation.y = 0.5 + dx * 0.1;
+      this.scene.add(o);
+      this.colmeias.push(o);
+      if (this.criacoesVistas) this.pulo(o, 0.4);
+      for (let j = 0; j < 3; j++) {
+        const b = M.abelha().clone();
+        // parada perto da colmeia (sem movimento, fica assim)
+        b.position.set(o.position.x + (j - 1) * 0.35, 1.25 + j * 0.1, o.position.z + 0.3);
+        this.scene.add(b);
+        this.abelhas.push({ o: b, c: new THREE.Vector3(o.position.x, 0, o.position.z), fase: Math.random() * 6, r: 0.45 + Math.random() * 0.4, w: (Math.random() < 0.5 ? -1 : 1) * (1.6 + Math.random()) });
+      }
+    }
+    this.criacoesVistas = true;
+  }
+
+  private pontoNoCurral(v: THREE.Vector3) {
+    return v.set(CURRAL[0] + (Math.random() * 2 - 1) * (CURRAL_L - 0.7), 0, CURRAL[1] - CURRAL_P + 1.15 + Math.random() * (2 * CURRAL_P - 1.7));
+  }
+
+  private novaVaca() {
+    const k = this.vacas.length;
+    const m = M.vaca(k % 3 !== 2);
+    this.pontoNoCurral(m.o.position);
+    m.o.rotation.y = Math.random() * 6;
+    m.o.scale.setScalar(VACA);
+    this.scene.add(m.o);
+    const v: Vaca = { m, alvo: this.pontoNoCurral(new THREE.Vector3()), espera: Math.random() * 3, passo: 0, fase: Math.random() * 6 };
+    this.vacas.push(v);
+    if (this.criacoesVistas) this.pulo(m.o, 0.4);
+  }
+
+  /** Vacas andando devagar e pastando no curral; abelhas voando em volta das colmeias (de noite, recolhidas). */
+  private animarCriacoes(dt: number, t: number) {
+    for (const v of this.vacas) {
+      const o = v.m.o;
+      v.m.rabo.rotation.z = Math.sin(t * 1.7 + v.fase) * 0.25;
+      if (v.espera > 0 || this.noite) {
+        v.espera -= dt;
+        // pastando: cabeça para o chão, mastigando
+        const baixa = this.noite ? 0.25 : 0.65;
+        v.m.cabeca.rotation.x += (baixa + Math.sin(t * 5 + v.fase) * 0.05 - v.m.cabeca.rotation.x) * Math.min(1, dt * 3);
+        for (const p of v.m.pernas) p.rotation.x *= 1 - Math.min(1, dt * 6);
+        if (v.espera <= 0 && !this.noite) this.pontoNoCurral(v.alvo);
+        continue;
+      }
+      const dx = v.alvo.x - o.position.x;
+      const dz = v.alvo.z - o.position.z;
+      const d = Math.hypot(dx, dz);
+      v.m.cabeca.rotation.x += (0 - v.m.cabeca.rotation.x) * Math.min(1, dt * 3);
+      if (d < 0.08) {
+        v.espera = 2 + Math.random() * 6;
+        continue;
+      }
+      const quer = Math.atan2(dx, dz);
+      let dr = quer - o.rotation.y;
+      dr = Math.atan2(Math.sin(dr), Math.cos(dr));
+      o.rotation.y += dr * Math.min(1, dt * 2.5);
+      // só anda quando está mais ou menos virada para o alvo
+      const vel = 0.25 * Math.max(0, Math.cos(dr));
+      const passo = Math.min(d, vel * dt);
+      o.position.x += Math.sin(o.rotation.y) * passo;
+      o.position.z += Math.cos(o.rotation.y) * passo;
+      v.passo += passo * 9;
+      v.m.pernas.forEach((p, k) => (p.rotation.x = Math.sin(v.passo + (k === 0 || k === 3 ? 0 : Math.PI)) * 0.35));
+      o.position.y = Math.abs(Math.sin(v.passo)) * 0.015;
+    }
+    for (const b of this.abelhas) {
+      b.o.visible = !this.noite;
+      if (this.noite) continue;
+      const a = t * b.w + b.fase;
+      b.o.position.set(b.c.x + Math.cos(a) * b.r, 0.85 + Math.sin(t * 3.1 + b.fase) * 0.25, b.c.z + Math.sin(a) * b.r);
+      b.o.rotation.y = -a + (b.w > 0 ? 0 : Math.PI);
+    }
   }
 
   /** Mais uma galinha no terreiro; `chegou` = acabou de ser comprada (sai pela porta do galinheiro). */
@@ -635,6 +755,7 @@ export class Fazenda {
    */
   sync(s: Save, now: number, anim = -1) {
     this.syncGalinhas(s);
+    this.syncCriacoes(s);
     // ninho e laranjeiras
     const ovos = Math.min(6, ovosNoNinho(s, now));
     if (ovos !== this.ninhoN) {
@@ -762,8 +883,9 @@ export class Fazenda {
 
   private pulo(o: THREE.Object3D, dur: number) {
     if (this.reduzido) return;
+    const base = o.scale.x;
     o.scale.setScalar(0.01);
-    this.tweens.push({ t: 0, dur, step: (k) => o.scale.setScalar(Math.max(0.01, easeOutBack(k))) });
+    this.tweens.push({ t: 0, dur, step: (k) => o.scale.setScalar(Math.max(0.01, easeOutBack(k)) * base) });
   }
 
   /** A colheita sobe e encolhe. */
@@ -856,6 +978,7 @@ export class Fazenda {
         }
       }
       this.ciscar(dt, t);
+      this.animarCriacoes(dt, t);
       for (const n of this.nuvens) {
         n.position.x += dt * 0.6;
         if (n.position.x > 60) n.position.x = -60;
