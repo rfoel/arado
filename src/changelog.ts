@@ -22,8 +22,8 @@ export const NEXT = 'next';
 /** Todas as entradas, a mais nova primeiro (incluindo a NEXT, para os scripts). */
 export const ENTRIES: Release[] = [
   {
-    version: NEXT,
-    date: '',
+    version: '0.13.0',
+    date: '2026-12-14',
     title: 'Objetivos, tarefas do dia e colheita em série',
     changes: [
       'Objetivo na tela: uma etiqueta no canto mostra sempre o próximo passo (recolher os ovos, vender no celeiro, usar uma carta, servir um prato, entregar um pedido) e o prêmio. Cumpriu, toque nela para receber. Tocar antes mostra a dica de como se faz.',
