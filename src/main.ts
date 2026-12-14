@@ -343,7 +343,7 @@ function desenharDica() {
       if (p.k === 'plantado') {
         const pv = R.previaColheita(save, dicaDe, now);
         const cheio = R.ocupado(save) >= R.capacidade(save);
-        html = `Colher ${R.CROP[p.crop].nome.toLowerCase()} <span class="apagado">· ${cheio ? `celeiro cheio, vende por ${pv.venda}` : 'vai para o celeiro'}</span>${linhaBonus(pv.bonus, 'na hora')}`;
+        html = `Colher ${R.CROP[p.crop].nome.toLowerCase()} <span class="apagado">· ${cheio ? `celeiro cheio, vende por ${R.precoAgora(save, p.crop, now) + pv.venda - R.CROP[p.crop].venda}` : 'vai para o celeiro'}</span>${linhaBonus(pv.bonus, 'na hora')}`;
       }
       break;
     case 'tratar':

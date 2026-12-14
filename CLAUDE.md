@@ -25,14 +25,18 @@ cores da paleta `COR` em `src/models.ts`, risquinhos com `risco()`.
   almanaque (`col`, `vistos`). Interface disso em `src/painel.ts`. Notificação push ainda não existe.
 - Ritmo rápido (pedido do Rafael em 2026-12-14: "sempre ter coisa acontecendo", joga, sai e volta): culturas de 15 s a
   2 h, eventos por hora, e tarefas fora da horta, cada uma com seu relógio: ninho (`ninho`, ovos), laranjeiras
-  (`arvores`) e cozinha (`fogao`, `RECEITAS`; só começa com os ingredientes no celeiro).
+  (`arvores`) e cozinha da casa (`fogao`, `RECEITAS`; só começa com os ingredientes no celeiro).
   Estoque (2026-12-14, pedido do Rafael: "ao invés de vender direto"): a colheita vai para `estoque` (colheitas, ovos,
   laranjas; `guardar`, capacidade `capacidade`/`s.celeiro`, cheio vende o resto), o bônus paga na hora; pedidos se
-  entregam do estoque (`entregarPedido`). Janela do celeiro em `src/tarefas.ts` (`#cozinha`).
+  entregam do estoque (`entregarPedido`). Mercado (2026-12-14, pedido do Rafael: preço dinâmico, "voltar em horários
+  específicos"): o preço de venda muda a cada hora cheia (`mercado`, `precoAgora`, `HORA_MERCADO`; uma coisa em `ALTA`,
+  outra em `BAIXA`, sorteado pela `sorte`); `precoDe` é o de tabela. Pedidos e pratos não mudam com o mercado.
+  Janelas em `src/tarefas.ts`: `#celeiro` (mercado, estoque, galinheiro) e `#cozinha` (fogões; a cozinha fica na casa,
+  `CASA` no `scene.ts`, porque o Rafael perguntou "por que a cozinha fica no celeiro e não na casa?").
   Galinheiro (2026-12-14): `galinheiro`, `galinhas` (4 a 10), ovos contados só com as galinhas acordadas
   (`acordadas`, `dormindo`: dormem de `DORME` a `ACORDA` no dia do jogo); `ovosP` guarda o que já estava no ninho. Na cena,
-  `GALINHEIRO` no `scene.ts` e o modelo `galinheiro()` (porta e rampa em `GALINHEIRO_PORTA`/`GALINHEIRO_RAMPA`). Na tela: `src/tarefas.ts` (bolinhas que seguem a câmera em cima do ninho, das laranjeiras e do celeiro;
-  posições em `NINHO`, `LARANJEIRAS`, `CELEIRO` no `scene.ts`).
+  `GALINHEIRO` no `scene.ts` e o modelo `galinheiro()` (porta e rampa em `GALINHEIRO_PORTA`/`GALINHEIRO_RAMPA`). Na tela: `src/tarefas.ts` (bolinhas que seguem a câmera em cima do ninho, das laranjeiras, do celeiro e da casa;
+  posições em `NINHO`, `LARANJEIRAS`, `CELEIRO`, `CASA` no `scene.ts`).
 - Sol: dia do jogo de 12 min (`horaDoJogo`), só enfeite; céu, luz e chuva em `src/ceu.ts`, interface das cartas em
   `src/cartas.ts`.
 - Não mude o `id` de uma cultura ou de uma carta nem o formato do save sem migrar (`validar` em `rules.ts`, chave `arado:v1`

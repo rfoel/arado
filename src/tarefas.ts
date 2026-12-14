@@ -1,10 +1,11 @@
-// As tarefas fora da horta, na tela: as bolinhas de recolher em cima do ninho, das laranjeiras e do celeiro (seguem a
-// câmera a cada quadro) e a janela do celeiro (o estoque, vender, ampliar, e a cozinha com os fogões). Regras em src/rules.ts.
+// As tarefas fora da horta, na tela: as bolinhas em cima do ninho, das laranjeiras, do celeiro e da casa (seguem a
+// câmera a cada quadro), a janela do celeiro (#celeiro: mercado da hora, estoque, vender, ampliar, galinheiro) e a da
+// cozinha da casa (#cozinha: os fogões e as receitas). Regras em src/rules.ts.
 import { track } from './analytics';
 import { som } from './audio';
 import { MOEDA } from './painel';
 import * as R from './rules';
-import { CELEIRO, type Fazenda, LARANJEIRAS, NINHO } from './scene';
+import { CASA, CELEIRO, type Fazenda, LARANJEIRAS, NINHO } from './scene';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const T = 'stroke="#3a2a20" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"';
@@ -14,6 +15,7 @@ export const ITEM_SVG: Record<R.ItemId, string> = {
   laranja: `<svg viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="7.5" fill="#f2902a" ${T}/><path d="M12 6c0-1.6.8-2.8 2-3.2" fill="none" ${T}/><path d="M12.5 5.8c1.6-1.8 4-2 5.2-1.2-1 1.6-3.4 2-5.2 1.2z" fill="#6cbb4f" ${T} stroke-width="1.6"/><circle cx="9.5" cy="11" r=".7" fill="#3a2a20"/><circle cx="14.5" cy="15.5" r=".7" fill="#3a2a20"/></svg>`,
 };
 export const GALINHEIRO_SVG = `<svg viewBox="0 0 24 24"><path d="M6 19v3M18 19v3" ${T}/><path d="M4 11.5 12 5l8 6.5" fill="none" ${T}/><path d="M5 11h14v8H5z" fill="#dcb078" ${T}/><path d="M3 12 12 4.5 21 12" fill="none" stroke="#cb4a31" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 19v-4h4v4" fill="#4a3a30" ${T}/><path d="M14 19l5 3" ${T}/></svg>`;
+export const CELEIRO_SVG = `<svg viewBox="0 0 24 24"><path d="M3.5 10.5 12 3.5l8.5 7v10h-17z" fill="#cb4a31" ${T}/><path d="M8.5 20.5v-7h7v7z" fill="#fbf1d8" ${T}/><path d="m8.5 13.5 7 7M15.5 13.5l-7 7" ${T} stroke-width="1.5"/></svg>`;
 export const PANELA_SVG = `<svg viewBox="0 0 24 24"><path d="M8 5.5c0-1 .8-1.5 1.5-2.5M12 5c0-1 .8-1.5 1.5-2.5M16 5.5c0-1 .8-1.5 1.5-2.5" fill="none" stroke="#857058" stroke-width="1.6" stroke-linecap="round"/><path d="M4 10h16v6.5a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z" fill="#cb4a31" ${T}/><path d="M3 10h18M1.5 12h2.5M20 12h2.5" ${T}/><path d="M10 8h4" ${T} stroke-width="2.4"/></svg>`;
 
 export interface Jogo {
@@ -31,6 +33,7 @@ export class Tarefas {
   private ninho: Bolha;
   private arvores: Bolha[];
   private celeiro: Bolha;
+  private casa: Bolha;
   /** fogão escolhendo receita (-1: nenhum) */
   private escolhendo = -1;
 
@@ -52,7 +55,9 @@ export class Tarefas {
       b.el.setAttribute('aria-label', 'Colher as laranjas');
       return b;
     });
-    this.celeiro = bolha([CELEIRO[0] - 0.4, 2.3, CELEIRO[1] + 1.8], 'b-celeiro', () => this.tocarCeleiro());
+    this.celeiro = bolha([CELEIRO[0] - 0.4, 2.3, CELEIRO[1] + 1.8], 'b-celeiro', () => this.abrirCeleiro());
+    this.casa = bolha([CASA[0], 2.9, CASA[1] + 1.2], 'b-casa', () => this.tocarCasa());
+    $('btn-celeiro').onclick = () => this.abrirCeleiro();
     $('btn-cozinha').onclick = () => this.abrirCozinha();
     const quadro = () => {
       this.posicionar();
@@ -99,8 +104,8 @@ export class Tarefas {
     this.jogo.mudou();
   }
 
-  /** A bolinha do celeiro: serve o que estiver pronto; senão abre a cozinha. */
-  private tocarCeleiro() {
+  /** A bolinha da casa: serve o que estiver pronto; senão abre a cozinha. */
+  private tocarCasa() {
     const s = this.jogo.save();
     const now = Date.now();
     let total = 0;
@@ -114,7 +119,7 @@ export class Tarefas {
     });
     if (!total) return this.abrirCozinha();
     som.comprar();
-    this.flutua(this.celeiro, `+${total}`, 'ouro');
+    this.flutua(this.casa, `+${total}`, 'ouro');
     this.jogo.mudou();
   }
 
@@ -129,7 +134,7 @@ export class Tarefas {
     this.ninho.el.classList.toggle('cheio', ovos >= R.ninhoMax(s));
     this.arvores.forEach((b, k) => (b.ativa = R.arvorePronta(s, k, now)));
 
-    // celeiro: pronto para servir, ou o relógio do que está no fogo
+    // casa: pronto para servir, ou o relógio do que está no fogo
     const panelas = s.fogao.filter((p): p is R.Panela => !!p);
     const prontas = panelas.filter((p) => R.estadoPanela(p, now) === 'pronta').length;
     const fogo = panelas.filter((p) => R.estadoPanela(p, now) === 'cozinhando').map((p) => p.ini + R.RECEITA[p.r].tempo * 1000 - now);
@@ -139,16 +144,34 @@ export class Tarefas {
       const seg = Math.ceil(Math.min(...fogo) / 1000);
       html = `${PANELA_SVG}<b>${Math.floor(seg / 60)}:${String(seg % 60).padStart(2, '0')}</b>`;
     }
-    this.celeiro.ativa = !!html;
-    this.celeiro.el.classList.toggle('pronto', prontas > 0);
-    if (html) this.html(this.celeiro, html);
+    this.casa.ativa = !!html;
+    this.casa.el.classList.toggle('pronto', prontas > 0);
+    if (html) this.html(this.casa, html);
+
+    // celeiro: o que paga o dobro nesta hora e está guardado, ou cheio
+    const m = R.mercado(s, R.horaDoMercado(now));
+    const cheio = R.ocupado(s) >= R.capacidade(s);
+    const alta = R.temNo(s, m.alta) > 0;
+    let cel = '';
+    if (alta) cel = `${this.icone(m.alta)}<b>${R.ALTA}x</b>`;
+    else if (cheio) cel = `${CELEIRO_SVG}<b>cheio</b>`;
+    this.celeiro.ativa = !!cel;
+    this.celeiro.el.classList.toggle('pronto', alta);
+    this.celeiro.el.setAttribute('aria-label', alta ? `${R.nomeDe(m.alta, 2).replace(/^\d+ /, '')} pagando o dobro: abrir o celeiro` : 'Celeiro cheio: abrir o celeiro');
+    if (cel) this.html(this.celeiro, cel);
 
     const livre = s.fogao.some((p) => !p);
     const daPraCozinhar = R.cozinhaAberta(s) && livre && R.RECEITAS.some((r) => r.nivel <= R.nivelDe(s.xp).nivel && !R.faltaPara(s, r).length);
-    const cheio = R.ocupado(s) >= R.capacidade(s);
-    $('btn-cozinha').classList.toggle('novidade', prontas > 0 || daPraCozinhar || cheio);
+    $('btn-cozinha').hidden = !R.cozinhaAberta(s);
+    $('btn-cozinha').classList.toggle('novidade', prontas > 0 || daPraCozinhar);
+    $('btn-celeiro').classList.toggle('novidade', cheio || alta);
+    if (!$('celeiro').hidden) this.desenharCeleiro();
     if (!$('cozinha').hidden) this.desenharCozinha();
     this.apresentar();
+  }
+
+  private icone(id: R.Guardado) {
+    return R.ehItem(id) ? ITEM_SVG[id] : `<img src="${this.jogo.icones[id]}" alt="">`;
   }
 
   /** Troca o conteúdo da bolinha só quando muda (o innerHTML lido volta normalizado; recriar no meio do toque perde o clique). */
@@ -172,14 +195,14 @@ export class Tarefas {
     };
     vez('ninho', R.ovosNoNinho(s, now) > 0, 'As galinhas botaram! Toque no ovo em cima do ninho para recolher.') ||
       vez('arvores', R.arvoresAbertas(s), 'As laranjeiras do fundo deram fruta. Toque na laranja para colher.') ||
-      vez('celeiro', R.ocupado(s) > 0, 'A colheita foi para o celeiro. Toque no celeiro aqui do lado para vender ou entregar nos pedidos.') ||
-      vez('cozinha', R.cozinhaAberta(s), 'A cozinha do celeiro abriu: ovos, laranjas e colheitas viram pratos que valem mais.') ||
+      vez('celeiro', R.ocupado(s) > 0, 'A colheita foi para o celeiro. O preço muda a cada hora: venda quando estiver em alta.') ||
+      vez('cozinha', R.cozinhaAberta(s), 'A cozinha da casa abriu: ovos, laranjas e colheitas viram pratos que valem mais.') ||
       vez('galinheiro', R.galinheiroAberto(s) && R.ninhoAberto(s) && !s.galinheiro, 'Já dá para construir um galinheiro (no celeiro): mais galinhas, mais ovos.');
   }
 
   /** As bolinhas seguem a câmera a cada quadro. */
   private posicionar() {
-    for (const b of [this.ninho, ...this.arvores, this.celeiro]) {
+    for (const b of [this.ninho, ...this.arvores, this.celeiro, this.casa]) {
       if (!b.ativa) {
         if (!b.el.hidden) b.el.hidden = true;
         continue;
@@ -214,6 +237,13 @@ export class Tarefas {
     });
   }
 
+  abrirCeleiro() {
+    som.clique();
+    this.desenharCeleiro(true);
+    $('celeiro').hidden = false;
+    track('celeiro_aberto');
+  }
+
   abrirCozinha() {
     som.clique();
     this.escolhendo = -1;
@@ -222,38 +252,63 @@ export class Tarefas {
     track('cozinha_aberta');
   }
 
-  private ultimo = '';
-  private desenharCozinha(forcar = false) {
+  /** O relógio do mercado, no lugar. */
+  private relogioMercado() {
+    const el = document.querySelector<HTMLElement>('#celeiro [data-mercado-falta]');
+    if (el) el.textContent = R.fmtTempo(Math.max(0, Math.ceil((R.fimDoMercado(Date.now()) - Date.now()) / 1000)));
+  }
+
+  private ultimoCeleiro = '';
+  private desenharCeleiro(forcar = false) {
     const s = this.jogo.save();
     const now = Date.now();
-    const nivel = R.nivelDe(s.xp).nivel;
-    // só redesenha quando algo muda (o relógio das panelas muda a cada segundo)
-    const chave = JSON.stringify([s.estoque, s.fogao, s.celeiro, s.galinhas, s.galinheiro, R.dormindo(now), s.moedas >= R.PRECO_GALINHEIRO, s.moedas >= R.precoGalinha(s), this.escolhendo, nivel, s.fogao.map((p) => p && R.estadoPanela(p, now)), s.moedas >= (R.precoFogao(s) ?? Infinity), s.moedas >= (R.precoCeleiro(s) ?? Infinity)]);
-    if (!forcar && chave === this.ultimo) return this.relogios();
-    this.ultimo = chave;
+    const h = R.horaDoMercado(now);
+    const chave = JSON.stringify([s.estoque, s.celeiro, s.galinhas, s.galinheiro, R.dormindo(now), h, R.nivelDe(s.xp).nivel, s.moedas >= R.PRECO_GALINHEIRO, s.moedas >= R.precoGalinha(s), s.moedas >= (R.precoCeleiro(s) ?? Infinity)]);
+    if (!forcar && chave === this.ultimoCeleiro) return this.relogioMercado();
+    this.ultimoCeleiro = chave;
+    const icone = (id: R.Guardado) => this.icone(id);
+    const nome = (id: R.Guardado) => R.nomeDe(id, 2).replace(/^\d+ /, '');
+    const hora = (t: number) => new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
-    // celeiro: lugares, o que está guardado, vender e ampliar
+    // mercado desta hora e o da próxima
+    const m = R.mercado(s, h);
+    const prox = R.mercado(s, h + 1);
+    const fim = R.fimDoMercado(now);
+    $('mercado').innerHTML = `<div class="topo"><h3>Mercado</h3><span>muda às ${hora(fim)} · falta <b data-mercado-falta></b></span></div>
+      <div class="linhas">
+        <p class="sobe">${icone(m.alta)}<span><b>${nome(m.alta)}</b> pagam o dobro: ${MOEDA}${R.precoAgora(s, m.alta, now)} cada</span></p>
+        ${m.baixa !== m.alta ? `<p class="desce">${icone(m.baixa)}<span><b>${nome(m.baixa)}</b> pela metade: segure para depois</span></p>` : ''}
+        <p class="depois">${icone(prox.alta)}<span>Às ${hora(fim)}: <b>${nome(prox.alta)}</b> pagam o dobro</span></p>
+      </div>`;
+
+    // lugares, o que está guardado, vender e ampliar
     const cap = R.capacidade(s);
     const ocup = R.ocupado(s);
     $('lugares').className = `lugares${ocup >= cap ? ' cheio' : ''}`;
     $('lugares').innerHTML = `<div class="barra"><i style="width:${Math.min(1, ocup / cap) * 100}%"></i></div><span><b>${ocup}</b> de ${cap} lugares</span>`;
-    const icone = (id: R.Guardado) => (R.ehItem(id) ? ITEM_SVG[id] : `<img src="${this.jogo.icones[id]}" alt="">`);
     const ordem: R.Guardado[] = ['ovo', 'laranja', ...R.CROPS.map((c) => c.id)];
     const guardados = ordem.filter((id) => R.temNo(s, id) > 0);
     $('estoque').innerHTML = guardados.length
       ? guardados
           .map((id) => {
             const n = R.temNo(s, id);
-            const nome = R.nomeDe(id, n).replace(/^\d+ /, '');
-            return `<div class="item">${icone(id)}<b>${n}</b><span>${nome}</span><button class="link" data-vender="${id}">vender ${n * R.precoDe(id)}</button></div>`;
+            // a seta compara com o preço de tabela (o que se vê no pacotinho)
+            const f = m.fator[id] ?? 1;
+            const agora = R.precoAgora(s, id, now);
+            const tab = R.precoDe(id);
+            const tom = f >= R.ALTA ? 'alta' : agora > tab ? 'sobe' : f <= R.BAIXA ? 'baixa' : agora < tab ? 'desce' : '';
+            const seta = agora > tab ? '<i class="seta"></i>' : agora < tab ? '<i class="seta baixo"></i>' : '';
+            return `<div class="item ${tom}">${icone(id)}<b>${n}</b><span>${R.nomeDe(id, n).replace(/^\d+ /, '')}</span>
+              <small class="preco">${seta}${R.precoAgora(s, id, now)} cada</small>
+              <button class="link" data-vender="${id}">vender ${n * R.precoAgora(s, id, now)}</button></div>`;
           })
           .join('')
       : '<p class="vazio">Vazio. O que você colhe vem para cá.</p>';
-    const total = guardados.reduce((a, id) => a + R.temNo(s, id) * R.precoDe(id), 0);
+    const total = guardados.reduce((a, id) => a + R.temNo(s, id) * R.precoAgora(s, id, now), 0);
     const pc = R.precoCeleiro(s);
     $('celeiro-acoes').innerHTML =
       (total ? `<button class="botao pequeno" data-vender-tudo>Vender tudo · ${MOEDA}${total}</button>` : '') +
-      (pc === null ? '' : `<button class="botao pequeno" data-ampliar ${s.moedas < pc ? 'disabled' : ''}>Ampliar +${R.CELEIRO_MAIS} · ${MOEDA}${pc}</button>`);
+      (pc === null ? '' : `<button class="botao pequeno claro" data-ampliar ${s.moedas < pc ? 'disabled' : ''}>Ampliar +${R.CELEIRO_MAIS} · ${MOEDA}${pc}</button>`);
 
     // galinheiro
     const dorme = R.dormindo(now) ? ' Agora estão dormindo: de noite não botam.' : ' De noite elas dormem e não botam.';
@@ -272,8 +327,76 @@ export class Tarefas {
     }
     $('galinheiro').innerHTML = gal;
 
+    this.relogioMercado();
+
+    for (const b of document.querySelectorAll<HTMLButtonElement>('#celeiro [data-vender]'))
+      b.onclick = () => {
+        const id = b.dataset.vender as R.Guardado;
+        const r = R.venderItem(s, id, Date.now());
+        if (this.falhou(r)) return;
+        som.comprar();
+        track('item_vendido', { item: id, alta: id === m.alta ? 1 : 0 });
+        this.jogo.mudou();
+        this.desenharCeleiro(true);
+      };
+    const tudo = document.querySelector<HTMLButtonElement>('#celeiro [data-vender-tudo]');
+    if (tudo)
+      tudo.onclick = () => {
+        const r = R.venderTudo(s, Date.now());
+        if (this.falhou(r)) return;
+        som.comprar();
+        track('celeiro_vendido', { moedas: r.moedas });
+        this.jogo.aviso(`Vendeu tudo: +${r.moedas} moedas.`, true);
+        this.jogo.mudou();
+        this.desenharCeleiro(true);
+      };
+    const ampliar = document.querySelector<HTMLButtonElement>('#celeiro [data-ampliar]');
+    if (ampliar)
+      ampliar.onclick = () => {
+        if (this.falhou(R.ampliarCeleiro(s))) return;
+        som.comprar();
+        track('celeiro_ampliado', { lugares: R.capacidade(s) });
+        this.jogo.aviso(`Celeiro maior: ${R.capacidade(s)} lugares.`, true);
+        this.jogo.mudou();
+        this.desenharCeleiro(true);
+      };
+    const construir = document.querySelector<HTMLButtonElement>('#celeiro [data-galinheiro]');
+    if (construir)
+      construir.onclick = () => {
+        if (this.falhou(R.construirGalinheiro(s))) return;
+        som.comprar();
+        track('galinheiro_construido');
+        this.jogo.aviso('Galinheiro de pé! Agora dá para comprar mais galinhas.', true);
+        this.jogo.mudou();
+        this.desenharCeleiro(true);
+      };
+    const galinha = document.querySelector<HTMLButtonElement>('#celeiro [data-galinha]');
+    if (galinha)
+      galinha.onclick = () => {
+        if (this.falhou(R.comprarGalinha(s, Date.now()))) return;
+        som.comprar();
+        track('galinha_comprada', { galinhas: s.galinhas });
+        this.jogo.aviso(`Galinha nova no terreiro: agora são ${s.galinhas}.`, true);
+        this.jogo.mudou();
+        this.desenharCeleiro(true);
+      };
+  }
+
+  private ultimo = '';
+  private desenharCozinha(forcar = false) {
+    const s = this.jogo.save();
+    const now = Date.now();
+    const nivel = R.nivelDe(s.xp).nivel;
+    // só redesenha quando algo muda (o relógio das panelas muda a cada segundo)
+    const chave = JSON.stringify([s.estoque, s.fogao, this.escolhendo, nivel, s.fogao.map((p) => p && R.estadoPanela(p, now)), s.moedas >= (R.precoFogao(s) ?? Infinity)]);
+    if (!forcar && chave === this.ultimo) return this.relogios();
+    this.ultimo = chave;
+    const icone = (id: R.Guardado) => this.icone(id);
+
     const aberta = R.cozinhaAberta(s);
-    $('cozinha-sub').textContent = aberta ? 'Pratos valem bem mais do que os ingredientes.' : `A cozinha abre no nível ${R.NIVEL_COZINHA}.`;
+    $('cozinha-sub').textContent = aberta
+      ? 'Na casa, ovos, laranjas e colheitas do celeiro viram pratos que valem bem mais.'
+      : `A cozinha abre no nível ${R.NIVEL_COZINHA}.`;
     $('fogoes').hidden = !aberta;
 
     const ingredientes = (r: R.Receita, conferir = false) =>
@@ -304,7 +427,7 @@ export class Tarefas {
       preco === null
         ? ''
         : `<article class="fogao livre comprar"><h3>Mais um fogão</h3><p class="sub">${s.fogao.length === 1 ? 'Dois pratos' : 'Três pratos'} ao mesmo tempo, cada um no seu fogo.</p>
-          <button class="botao pequeno" data-comprar-fogao ${s.moedas < preco ? 'disabled' : ''}>${s.moedas < preco ? `Faltam ${preco - s.moedas}` : `Comprar · ${MOEDA}${preco}`}</button></article>`;
+          <button class="botao pequeno" data-comprar-fogao ${s.moedas < preco ? 'disabled' : ''}>${s.moedas < preco ? `Faltam ${preco - s.moedas}` : `Comprar <span class="nw">${MOEDA}${preco}</span>`}</button></article>`;
     $('fogoes').innerHTML = fogoes + loja;
 
     const lista = $('receitas');
@@ -321,57 +444,6 @@ export class Tarefas {
 
     this.relogios();
 
-    for (const b of document.querySelectorAll<HTMLButtonElement>('#cozinha [data-vender]'))
-      b.onclick = () => {
-        const id = b.dataset.vender as R.Guardado;
-        const r = R.venderItem(s, id);
-        if (this.falhou(r)) return;
-        som.comprar();
-        track('item_vendido', { item: id });
-        this.jogo.mudou();
-        this.desenharCozinha(true);
-      };
-    const tudo = document.querySelector<HTMLButtonElement>('#cozinha [data-vender-tudo]');
-    if (tudo)
-      tudo.onclick = () => {
-        const r = R.venderTudo(s);
-        if (this.falhou(r)) return;
-        som.comprar();
-        track('celeiro_vendido', { moedas: r.moedas });
-        this.jogo.aviso(`Vendeu tudo: +${r.moedas} moedas.`, true);
-        this.jogo.mudou();
-        this.desenharCozinha(true);
-      };
-    const ampliar = document.querySelector<HTMLButtonElement>('#cozinha [data-ampliar]');
-    if (ampliar)
-      ampliar.onclick = () => {
-        if (this.falhou(R.ampliarCeleiro(s))) return;
-        som.comprar();
-        track('celeiro_ampliado', { lugares: R.capacidade(s) });
-        this.jogo.aviso(`Celeiro maior: ${R.capacidade(s)} lugares.`, true);
-        this.jogo.mudou();
-        this.desenharCozinha(true);
-      };
-    const construir = document.querySelector<HTMLButtonElement>('#cozinha [data-galinheiro]');
-    if (construir)
-      construir.onclick = () => {
-        if (this.falhou(R.construirGalinheiro(s))) return;
-        som.comprar();
-        track('galinheiro_construido');
-        this.jogo.aviso('Galinheiro de pé! Agora dá para comprar mais galinhas.', true);
-        this.jogo.mudou();
-        this.desenharCozinha(true);
-      };
-    const galinha = document.querySelector<HTMLButtonElement>('#cozinha [data-galinha]');
-    if (galinha)
-      galinha.onclick = () => {
-        if (this.falhou(R.comprarGalinha(s, Date.now()))) return;
-        som.comprar();
-        track('galinha_comprada', { galinhas: s.galinhas });
-        this.jogo.aviso(`Galinha nova no terreiro: agora são ${s.galinhas}.`, true);
-        this.jogo.mudou();
-        this.desenharCozinha(true);
-      };
     const comprar = document.querySelector<HTMLButtonElement>('#cozinha [data-comprar-fogao]');
     if (comprar)
       comprar.onclick = () => {

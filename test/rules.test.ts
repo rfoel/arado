@@ -20,8 +20,9 @@ test('ciclo completo: arar, plantar, esperar, colher', () => {
   // colhida na hora: a alface vai para o celeiro e o bônus de fresquinha (+10%) vira moeda
   assert.equal(s.moedas, R.MOEDAS_INICIAIS - 10 + Math.round(16 * 1.1) - 16);
   assert.equal(R.temNo(s, 'alface'), 1);
-  assert.ok(R.venderItem(s, 'alface').ok);
-  assert.equal(s.moedas, R.MOEDAS_INICIAIS - 10 + Math.round(16 * 1.1));
+  const antes = s.moedas;
+  assert.ok(R.venderItem(s, 'alface', t0 + 15_000).ok);
+  assert.equal(s.moedas, antes + R.precoAgora(s, 'alface', t0 + 15_000));
   assert.equal(s.plots[i].k, 'grama');
   assert.equal(s.xp, 2);
 });
@@ -260,10 +261,10 @@ test('celeiro: guarda até a capacidade, vende o resto, amplia', () => {
   assert.equal(R.capacidade(s), R.CELEIRO_BASE + R.CELEIRO_MAIS);
   assert.equal(s.moedas, 10_000 - R.PRECO_CELEIRO[0]);
   const m = s.moedas;
-  assert.ok(R.venderTudo(s).ok);
-  assert.equal(s.moedas, m + (R.CELEIRO_BASE - 1) * R.ITEM.ovo.venda + R.CROP.milho.venda);
+  assert.ok(R.venderTudo(s, VERAO).ok);
+  assert.equal(s.moedas, m + (R.CELEIRO_BASE - 1) * R.precoAgora(s, 'ovo', VERAO) + R.precoAgora(s, 'milho', VERAO));
   assert.equal(R.ocupado(s), 0);
-  assert.equal(R.venderTudo(s).ok, false);
+  assert.equal(R.venderTudo(s, VERAO).ok, false);
 });
 
 test('pedidos: entregar com o que está no celeiro e receber o prêmio', () => {
@@ -496,7 +497,7 @@ test('laranjeiras dão fruta de tempos em tempos', () => {
   assert.equal(s.estoque.laranja, R.FRUTAS_POR_ARVORE);
   assert.equal(R.colherArvore(s, 0, VERAO + 1000).ok, false);
   assert.ok(R.colherArvore(s, 0, VERAO + R.FRUTA_TEMPO).ok);
-  assert.ok(R.venderItem(s, 'laranja').ok);
+  assert.ok(R.venderItem(s, 'laranja', VERAO).ok);
   assert.equal(R.temNo(s, 'laranja'), 0);
 });
 
@@ -532,4 +533,30 @@ test('cozinha: só começa com tudo no celeiro, cozinha e serve', () => {
   assert.equal(R.validar(velho)!.fogao.length, 2);
   delete velho.fogao;
   assert.equal(R.validar(velho)!.fogao.length, 1);
+});
+
+test('mercado: o preço muda a cada hora, uma coisa paga o dobro e outra a metade', () => {
+  const s = sitio();
+  const h = R.horaDoMercado(VERAO);
+  const m = R.mercado(s, h);
+  assert.notEqual(m.alta, m.baixa);
+  assert.deepEqual(R.mercado(s, h), m); // o mesmo na mesma hora
+  assert.equal(R.precoAgora(s, m.alta, VERAO), R.precoDe(m.alta) * R.ALTA);
+  assert.equal(R.precoAgora(s, m.baixa, VERAO), Math.max(1, Math.round(R.precoDe(m.baixa) * R.BAIXA)));
+  for (const f of Object.values(m.fator)) assert.ok(f! >= R.BAIXA && f! <= R.ALTA);
+  // ao longo do dia a alta passa por várias coisas
+  const altas = new Set(Array.from({ length: 24 }, (_, k) => R.mercado(s, h + k).alta));
+  assert.ok(altas.size >= 4);
+  assert.equal(R.fimDoMercado(VERAO), (h + 1) * R.HORA_MERCADO);
+  // vender na alta paga o dobro
+  s.estoque = { [m.alta]: 3 };
+  const antes = s.moedas;
+  assert.ok(R.venderItem(s, m.alta, VERAO).ok);
+  assert.equal(s.moedas - antes, 3 * R.precoDe(m.alta) * R.ALTA);
+  // no começo só entra no sorteio o que já dá para ter
+  const novo = R.novoSitio(VERAO);
+  for (let k = 0; k < 30; k++) {
+    const mm = R.mercado(novo, h + k);
+    assert.ok(['alface', 'cenoura'].includes(mm.alta));
+  }
 });

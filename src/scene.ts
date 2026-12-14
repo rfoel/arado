@@ -100,10 +100,11 @@ export function posCanteiro(i: number): THREE.Vector3 {
   return new THREE.Vector3((c - (COLS - 1) / 2) * M.PITCH, 0, ((ROWS - 1) / 2 - r) * M.PITCH);
 }
 
-/** Onde ficam (x, z) o ninho, as laranjeiras e o celeiro: as bolinhas de recolher aparecem em cima deles. */
+/** Onde ficam (x, z) o ninho, as laranjeiras, o celeiro e a casa (a cozinha): as bolinhas de recolher aparecem em cima deles. */
 export const NINHO: [number, number] = [7.1, 1.7];
 export const LARANJEIRAS: [number, number][] = [[-3.6, -8.6], [0.2, -9.3], [3.9, -8.7]];
 export const CELEIRO: [number, number] = [9.3, -6.8];
+export const CASA: [number, number] = [-9.5, -6];
 
 export class Fazenda {
   private ninhoG!: THREE.Group;
@@ -230,7 +231,7 @@ export class Fazenda {
     const naGrama = (x: number, z: number) => gramados.some(([gx, gz, rx, rz]) => ((x - gx) / rx) ** 2 + ((z - gz) / rz) ** 2 < 0.8);
     for (const [x, z, rx, rz] of gramados) por(M.gramado(rx, rz), x, z, 0, 0.03);
 
-    por(M.casa(), -9.5, -6, 0.55);
+    por(M.casa(), CASA[0], CASA[1], 0.55);
     por(M.celeiro(), 9.3, -6.8, -0.5);
     por(M.lago(), -10, 5, 0, 0.09);
     por(M.poco(), -6.3, -2.2, 0.4);
@@ -787,12 +788,15 @@ export class Fazenda {
    * Com a câmera longe (lá no alto), as nuvens ficam entre ela e a roça: a nuvem que estiver no caminho do olhar
    * encolhe até sumir e volta quando sai dele.
    */
+  private nuvensAbertas = false;
   private abrirNuvens(dt: number) {
     const olho = this.camera.position;
     const alvo = this.controls.target;
     const linha = new THREE.Line3(olho, alvo);
     const perto = new THREE.Vector3();
-    const k = 1 - Math.exp(-dt * (this.reduzido ? 40 : 5));
+    // no primeiro quadro já abre de uma vez (senão a nuvem some devagar na frente da roça ao entrar)
+    const k = this.nuvensAbertas ? 1 - Math.exp(-dt * (this.reduzido ? 40 : 5)) : 1;
+    this.nuvensAbertas = true;
     for (const n of this.nuvens) {
       linha.closestPointToPoint(n.position, true, perto);
       // um cone do olho até a roça (casa e celeiro inclusos, uns 16 de raio lá embaixo), mais o tamanho da nuvem

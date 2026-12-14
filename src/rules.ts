@@ -573,7 +573,7 @@ export function colher(s: Save, i: number, now: number, rnd: () => number = Math
 
   // a colheita vai para o celeiro (gigante vale 3, dourada 5); o bônus (vizinhança, fresquinha, estação, carta) vira
   // moeda na hora, e o que não cabe no celeiro é vendido
-  const g = guardar(s, p.crop, mult);
+  const g = guardar(s, p.crop, mult, now);
   let venda = (pv.venda - c.venda) * mult + g.moedas;
   s.moedas += venda;
   s.xp += xp;
@@ -1239,7 +1239,49 @@ export type Guardado = CropId | ItemId;
 export type Estoque = Partial<Record<Guardado, number>>;
 export const ehItem = (id: Guardado): id is ItemId => id in ITEM;
 export const nomeDe = (id: Guardado, n: number) => (ehItem(id) ? quantosItens(id, n) : quantas(id, n));
+/** preço de tabela (o mercado mexe nele: precoAgora) */
 export const precoDe = (id: Guardado) => (ehItem(id) ? ITEM[id].venda : CROP[id].venda);
+
+// Mercado: o preço de venda muda a cada hora cheia do relógio. Em cada hora uma coisa paga o dobro (ALTA), outra
+// paga a metade (BAIXA) e o resto varia um pouco; a hora seguinte já se sabe, para dar vontade de voltar na hora
+// certa. Sorteado pela `sorte` do sítio, então cada um tem o seu mercado. Pedidos e pratos não mudam com ele.
+export const HORA_MERCADO = 3_600_000;
+export const ALTA = 2;
+export const BAIXA = 0.5;
+export const horaDoMercado = (now: number) => Math.floor(now / HORA_MERCADO);
+/** quando o preço desta hora acaba */
+export const fimDoMercado = (now: number) => (horaDoMercado(now) + 1) * HORA_MERCADO;
+export interface Mercado {
+  alta: Guardado;
+  baixa: Guardado;
+  fator: Partial<Record<Guardado, number>>;
+}
+/** O que entra no sorteio da alta e da baixa: o que já dá para ter. */
+function noMercado(s: Save): Guardado[] {
+  const nivel = nivelDe(s.xp).nivel;
+  const out: Guardado[] = CROPS.filter((c) => c.nivel <= nivel).map((c) => c.id);
+  if (ninhoAberto(s)) out.push('ovo');
+  if (arvoresAbertas(s)) out.push('laranja');
+  return out;
+}
+/** O mercado da hora `h` (use horaDoMercado(now); h + 1 é a próxima). */
+export function mercado(s: Save, h: number): Mercado {
+  const rnd = sorteador(s.sorte ^ hashTexto(`mercado#${h}`));
+  const ids: Guardado[] = [...CROPS.map((c) => c.id), 'ovo', 'laranja'];
+  const fator: Partial<Record<Guardado, number>> = {};
+  // o resto: de 80% a 125%, de 5 em 5
+  for (const id of ids) fator[id] = 0.8 + Math.floor(rnd() * 10) * 0.05;
+  const pool = noMercado(s);
+  const alta = pool[Math.floor(rnd() * pool.length)];
+  const outros = pool.filter((id) => id !== alta);
+  const baixa = outros.length ? outros[Math.floor(rnd() * outros.length)] : alta;
+  if (baixa !== alta) fator[baixa] = BAIXA;
+  fator[alta] = ALTA;
+  return { alta, baixa, fator };
+}
+/** Quanto paga cada um agora, no mercado desta hora. */
+export const precoAgora = (s: Save, id: Guardado, now: number) =>
+  Math.max(1, Math.round(precoDe(id) * (mercado(s, horaDoMercado(now)).fator[id] ?? 1)));
 
 /** Celeiro: começa com CELEIRO_BASE lugares e cada ampliação (preços em PRECO_CELEIRO) dá mais CELEIRO_MAIS. */
 export const CELEIRO_BASE = 40;
@@ -1256,10 +1298,10 @@ function guardarSemLimite(s: Save, id: Guardado, n: number) {
 }
 
 /** Guarda no celeiro o que couber; o resto é vendido na hora. */
-export function guardar(s: Save, id: Guardado, n: number): { guardou: number; moedas: number } {
+export function guardar(s: Save, id: Guardado, n: number, now: number): { guardou: number; moedas: number } {
   const guardou = Math.max(0, Math.min(n, capacidade(s) - ocupado(s)));
   guardarSemLimite(s, id, guardou);
-  const moedas = (n - guardou) * precoDe(id);
+  const moedas = (n - guardou) * precoAgora(s, id, now);
   s.moedas += moedas;
   avancarMeta(s, 'vender', moedas);
   return { guardou, moedas };
@@ -1271,18 +1313,18 @@ function tirar(s: Save, id: Guardado, n: number) {
   else delete s.estoque[id];
 }
 
-export function venderItem(s: Save, id: Guardado, n = temNo(s, id)): Resultado {
+export function venderItem(s: Save, id: Guardado, now: number, n = temNo(s, id)): Resultado {
   if (n <= 0 || temNo(s, id) < n) return nao('Não tem isso no celeiro para vender.');
+  const v = n * precoAgora(s, id, now);
   tirar(s, id, n);
-  const v = n * precoDe(id);
   s.moedas += v;
   avancarMeta(s, 'vender', v);
   return ok(v, 0);
 }
 
 /** Vende tudo o que está no celeiro. */
-export function venderTudo(s: Save): Resultado {
-  const v = Object.entries(s.estoque).reduce((a, [id, n]) => a + (n ?? 0) * precoDe(id as Guardado), 0);
+export function venderTudo(s: Save, now: number): Resultado {
+  const v = Object.entries(s.estoque).reduce((a, [id, n]) => a + (n ?? 0) * precoAgora(s, id as Guardado, now), 0);
   if (!v) return nao('O celeiro está vazio.');
   s.estoque = {};
   s.moedas += v;
@@ -1319,12 +1361,15 @@ export const dormindo = (now: number) => {
 };
 /** Quanto tempo (ms) as galinhas ficam acordadas entre a e b. */
 export function acordadas(a: number, b: number): number {
-  const F = (t: number) => {
-    const u = t / DIA_DO_JOGO + 0.3;
-    const dias = Math.floor(u);
-    return (dias * (DORME - ACORDA) + Math.min(DORME - ACORDA, Math.max(0, u - dias - ACORDA))) * DIA_DO_JOGO;
-  };
-  return Math.max(0, F(b) - F(a));
+  if (b <= a) return 0;
+  // dias inteiros contados à parte e frações pequenas, arredondado ao ms: em timestamps grandes a conta
+  // direta deixa sobra de ponto flutuante (dava 0,0001 ms numa noite inteira)
+  const ua = a / DIA_DO_JOGO + 0.3;
+  const ub = b / DIA_DO_JOGO + 0.3;
+  const da = Math.floor(ua);
+  const db = Math.floor(ub);
+  const g = (f: number) => Math.min(DORME - ACORDA, Math.max(0, f - ACORDA));
+  return Math.max(0, Math.round(((db - da) * (DORME - ACORDA) + g(ub - db) - g(ua - da)) * DIA_DO_JOGO));
 }
 
 /** o ninho abre depois das primeiras colheitas (o começo fica só na horta) */
@@ -1363,7 +1408,7 @@ export function recolherOvos(s: Save, now: number): Resultado {
   // o ovo que está vindo continua vindo (ninho cheio parou de contar)
   contarOvos(s, now);
   s.ovosP = s.ovosP >= ninhoMax(s) ? 0 : s.ovosP - n;
-  const g = guardar(s, 'ovo', n);
+  const g = guardar(s, 'ovo', n, now);
   s.xp += 1;
   return ok(g.moedas, 1);
 }
@@ -1398,7 +1443,7 @@ export function colherArvore(s: Save, k: number, now: number): Resultado {
   if (!arvoresAbertas(s)) return nao(`As laranjeiras dão fruta a partir do nível ${NIVEL_ARVORES}.`);
   if (!arvorePronta(s, k, now)) return nao('As laranjas ainda estão verdes.');
   s.arvores[k] = now;
-  const g = guardar(s, 'laranja', FRUTAS_POR_ARVORE);
+  const g = guardar(s, 'laranja', FRUTAS_POR_ARVORE, now);
   s.xp += 1;
   return ok(g.moedas, 1);
 }

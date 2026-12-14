@@ -166,7 +166,8 @@ button { font-family: inherit; color: inherit; font-weight: inherit; }
 #btn-feira { transform: rotate(-2deg); }
 #btn-pedidos { transform: rotate(1.5deg); }
 #btn-caderno { transform: rotate(-1deg); }
-#btn-cozinha { transform: rotate(2deg); }
+#btn-celeiro { transform: rotate(2deg); }
+#btn-cozinha { transform: rotate(-1.5deg); }
 #btn-ajustes { transform: rotate(1.5deg); }
 .icone svg { width: 26px; height: 26px; }
 .icone:hover { transform: translateY(-2px) rotate(-3deg); }
@@ -543,6 +544,25 @@ button.carta:not(:disabled):hover { transform: translateY(-5px) rotate(-1deg); }
 .bolha:active { scale: 0.92; }
 @keyframes balanca { 50% { translate: 0 -5px; } }
 
+/* ---------- celeiro: mercado da hora ---------- */
+.mercado { --cx: var(--cx-branca); border: 0 solid transparent; border-image: var(--cx) 32 fill / 16px / 0 3px 3px 0 stretch; padding: 9px 14px 12px 12px; margin: 0 0 12px; text-align: left; }
+.mercado .topo { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.mercado h3 { font-family: var(--titulo); font-weight: 900; font-size: 20px; margin: 0; }
+.mercado .topo span { font-size: 12.5px; color: var(--apagado); }
+.mercado .topo b { font-variant-numeric: tabular-nums; color: var(--tinta); }
+.mercado .linhas p { display: flex; align-items: center; gap: 8px; margin: 6px 0 0; font-size: 14px; line-height: 1.2; }
+.mercado .linhas p > svg, .mercado .linhas p > img { width: 26px; height: 26px; flex: none; }
+.mercado .moeda { width: 16px; height: 16px; vertical-align: -3px; }
+.mercado .sobe b { color: var(--folha-escura); }
+.mercado .desce b { color: var(--tomate); }
+.mercado .depois { color: var(--apagado); border-top: 2px dashed rgba(58, 42, 32, 0.25); padding-top: 6px; }
+.estoque .preco { display: flex; align-items: center; gap: 3px; font-size: 11.5px; color: var(--apagado); }
+.estoque .seta { width: 0; height: 0; border: 5px solid transparent; border-bottom: 7px solid var(--folha); border-top-width: 0; }
+.estoque .seta.baixo { border-bottom-width: 0; border-top: 7px solid var(--tomate); border-top-width: 7px; }
+.estoque .item.alta { --cx: var(--cx-sel); }
+.estoque .item.alta .preco, .estoque .item.sobe .preco { color: var(--folha-escura); font-weight: 600; }
+.estoque .item.baixa .preco, .estoque .item.desce .preco { color: var(--tomate); }
+
 /* ---------- cozinha ---------- */
 .lugares { display: flex; align-items: center; gap: 8px; margin: 0 auto 10px; max-width: 320px; font-size: 13.5px; }
 .lugares .barra { flex: 1; width: auto; }
@@ -562,7 +582,6 @@ button.carta:not(:disabled):hover { transform: translateY(-5px) rotate(-1deg); }
 .galinheiro h3 { font-family: var(--titulo); font-weight: 900; font-size: 19px; margin: 0; }
 .galinheiro p { margin: 2px 0 0; font-size: 13.5px; }
 .galinheiro .botao { margin: 0; }
-.titulo-cozinha { font-family: var(--titulo); font-weight: 900; font-size: 22px; margin: 4px 0 0; text-align: center; }
 .fogoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 10px; }
 .fogao { --cx: var(--cx-branca); border: 0 solid transparent; border-image: var(--cx) 32 fill / 16px / 0 3px 3px 0 stretch; padding: 10px 14px 13px 11px; display: flex; flex-direction: column; gap: 6px; align-items: center; }
 .fogao.livre { --cx: var(--cx-creme-fundo); }
@@ -572,6 +591,8 @@ button.carta:not(:disabled):hover { transform: translateY(-5px) rotate(-1deg); }
 .fogao h3 { font-family: var(--titulo); font-weight: 900; font-size: 19px; margin: 0; }
 .fogao .sub { margin: 0; }
 .fogao .link { margin: 0; font-size: 13px; }
+.botao .nw { white-space: nowrap; }
+.fogao .botao.pequeno { width: 100%; font-size: 18px; white-space: normal; line-height: 1.1; padding: 7px 6px 10px; }
 .ings { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; font-size: 14px; }
 .ing { display: inline-flex; align-items: center; gap: 2px; font-family: var(--titulo); font-weight: 900; font-size: 16px; }
 .ing svg, .ing img { width: 24px; height: 24px; }
@@ -615,9 +636,6 @@ button.carta:not(:disabled):hover { transform: translateY(-5px) rotate(-1deg); }
 .dica .bonus { display: block; font-size: 12px; font-weight: 500; color: var(--folha-escura); margin-top: 2px; }
 
 /* ---------- novidades ---------- */
-.link.novidades { position: relative; display: inline-flex; align-items: center; gap: 6px; margin: 0 auto 4px; }
-.link.novidades span { font-size: 12px; text-decoration: none; opacity: 0.8; }
-.link.novidades.novo::after { content: ''; width: 11px; height: 11px; border-radius: 50%; background: var(--tomate); border: 2px solid var(--tinta); }
 .novidades-lista { max-height: min(58vh, 520px); overflow-y: auto; text-align: left; margin: 0 -6px 14px; padding: 2px 8px 4px 6px; user-select: text; -webkit-user-select: text; }
 .novidades-lista article { --cx: var(--cx-branca); padding: 13px 18px 16px 15px; margin-bottom: 12px; }
 .novidades-lista .meta { margin: 0; font-size: 12px; color: var(--apagado); text-transform: uppercase; letter-spacing: 0.5px; }
@@ -625,15 +643,30 @@ button.carta:not(:disabled):hover { transform: translateY(-5px) rotate(-1deg); }
 .novidades-lista ul { margin: 0; padding-left: 18px; font-size: 14px; font-weight: 500; }
 .novidades-lista li { margin: 4px 0; }
 
-/* feedback: o widget do Pegada marca o botão quando chega resposta */
-.link.feedback { position: relative; display: inline-flex; align-items: center; gap: 6px; margin: 2px auto 4px; }
-.link.feedback[data-pegada-unread]::after { content: ''; width: 11px; height: 11px; border-radius: 50%; background: var(--tomate); border: 2px solid var(--tinta); }
-
-/* ---------- conta ---------- */
-.conta { border-top: 2.5px dashed rgba(58, 42, 32, 0.4); margin: 4px 0 10px; padding-top: 12px; }
-.conta p { font-size: 14px; margin: 4px 0 10px; }
-.conta b { word-break: break-all; }
-.conta .link { margin-top: 0; }
+/* ---------- ajustes: som, conta, e a lista (novidades, feedback) ---------- */
+.ajustes { width: min(400px, 100%); }
+.ajustes .campo.som { --cx: var(--cx-branca); border: 0 solid transparent; border-image: var(--cx) 32 fill / 16px / 0 3px 3px 0 stretch; padding: 8px 12px 10px 12px; margin: 6px 0 12px; justify-content: flex-start; }
+.ajustes .campo.som > span { flex: 1; text-align: left; font-weight: 600; font-size: 17px; }
+.ajustes svg { width: 28px; height: 28px; flex: none; }
+.conta { --cx: var(--cx-creme-fundo); border: 0 solid transparent; border-image: var(--cx) 32 fill / 16px / 0 3px 3px 0 stretch; display: flex; align-items: center; gap: 12px; padding: 10px 14px 12px 12px; margin: 0 0 12px; text-align: left; }
+.conta svg { width: 36px; height: 36px; }
+.conta > div { flex: 1; min-width: 0; }
+.conta p { font-size: 14px; margin: 0 0 6px; }
+.conta p small { display: block; font-size: 12.5px; color: var(--apagado); }
+.conta b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
+.conta .link { margin: 0; font-size: 14px; }
+.conta .botao { margin: 0; font-size: 18px; }
+.menu-lista { display: flex; flex-direction: column; gap: 8px; margin: 0 0 16px; }
+.linha { --cx: var(--cx-branca); position: relative; display: flex; align-items: center; gap: 10px; width: 100%; border: 0 solid transparent; border-image: var(--cx) 32 fill / 16px / 0 3px 3px 0 stretch; background: none; padding: 9px 14px 12px 12px; font: inherit; font-weight: 600; font-size: 17px; color: var(--tinta); cursor: pointer; text-align: left; transition: transform 0.08s; }
+.linha:hover { --cx: var(--cx-creme); }
+.linha:active { transform: translate(2px, 3px); --cx: var(--cx-creme-fundo); }
+.linha .txt { flex: 1; }
+.linha .versao { font-size: 12.5px; font-weight: 500; color: var(--apagado); }
+/* a seta desenhada no fim da linha */
+.linha::after { content: ''; width: 8px; height: 8px; border-right: 2.5px solid var(--tinta); border-top: 2.5px solid var(--tinta); transform: rotate(45deg); margin: 0 4px 0 2px; flex: none; }
+.linha .ponto { display: none; width: 12px; height: 12px; border-radius: 50% 45% 55% 48%; background: var(--tomate); border: 2.5px solid var(--tinta); flex: none; }
+.linha.novidades.novo .ponto, .linha.feedback[data-pegada-unread] .ponto { display: block; }
+.ajustes .link.perigo { margin: 14px auto 2px; font-size: 14px; }
 .botao.claro { --cx: var(--cx-branca); color: var(--tinta); -webkit-text-stroke: 0; font-size: 22px; padding: 9px 14px 12px; }
 .botao.claro:hover { --cx: var(--cx-creme); }
 .botao.claro:active { --cx: var(--cx-creme-fundo); }
