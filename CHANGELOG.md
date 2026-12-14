@@ -2,6 +2,13 @@
 
 _Gerado de `src/changelog.ts`: não edite à mão._
 
+## 0.8.0 — 2026-12-14
+
+**Feedback e pedidos mais bem escritos**
+
+- Dá para mandar feedback de dentro do jogo: Ajustes → Mandar feedback. Quando a gente responder, aparece uma bolinha no botão.
+- Os pedidos agora falam no plural ("8 alfaces", "3 girassóis") e cada um do quadro é de uma pessoa diferente.
+
 ## 0.7.0 — 2026-12-14
 
 **Vizinhança, pedidos, estações e surpresas na roça**
