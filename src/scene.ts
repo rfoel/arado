@@ -34,20 +34,34 @@ interface Particula {
   total: number;
 }
 
+/** o que a galinha faz parada: bica, cisca (chuta a terra para trás), sacode as penas, bate as asas */
+type Acao = '' | 'bica' | 'cisca' | 'sacode' | 'bate';
+const DURA: Record<Exclude<Acao, ''>, number> = { bica: 1, cisca: 1.3, sacode: 0.8, bate: 1.2 };
+
 interface Galinha {
   o: THREE.Object3D;
   m: M.Galinha3D;
   /** quanto está andando agora (0 parada, 1 no passo): suaviza a troca entre andar e ciscar */
   passo: number;
-  /** ciclo das pernas */
+  /** quanto está correndo (0 a 1) */
+  pressa: number;
+  corre: boolean;
+  /** ciclo das pernas: anda com o chão percorrido, para o pé não escorregar */
   ciclo: number;
-  /** tempo que falta da sacudida de penas */
-  sacode: number;
+  acao: Acao;
+  /** há quanto tempo está na ação */
+  ta: number;
+  /** para onde a cabeça olha (ave olha aos trancos, não deslizando) e quando troca */
+  olha: THREE.Vector3;
+  troca: number;
+  /** pose suavizada do tronco (x, z) e da cabeça (x, y, z) */
+  tx: number;
+  tz: number;
+  cab: THREE.Vector3;
   /** há quanto tempo está encostada em outra galinha */
   toque: number;
   alvo: THREE.Vector3;
   espera: number;
-  bica: number;
   fase: number;
   /** há quanto tempo anda atrás do alvo (desiste se ficar presa) */
   anda: number;
@@ -56,6 +70,13 @@ interface Galinha {
 
 /** raio do corpo da galinha no chão */
 const GALINHA = 0.45;
+/** tamanho da perna e abertura do passo (andando e correndo) */
+const PERNA = M.COXA + M.CANELA;
+const ABRE = 0.45;
+const ABRE_CORRE = 0.7;
+/** golpe seco: desce rápido e volta mais devagar (bicada, chute para trás) */
+const golpe = (x: number) => (x <= 0 || x >= 1 ? 0 : x < 0.3 ? Math.sin((x / 0.3) * (Math.PI / 2)) : Math.cos(((x - 0.3) / 0.7) * (Math.PI / 2)) ** 2);
+const suave = (x: number) => x * x * (3 - 2 * x);
 
 const easeOutBack = (k: number) => 1 + 2.4 * Math.pow(k - 1, 3) + 1.4 * Math.pow(k - 1, 2);
 
@@ -183,7 +204,7 @@ export class Fazenda {
     por(M.celeiro(), 9.3, -6.8, -0.5);
     por(M.lago(), -10, 5, 0, 0.09);
     por(M.poco(), -6.3, -2.2, 0.4);
-    por(M.espantalho(), -meiaL - 1.6, 1.2, 0.9);
+    por(M.espantalho(), -meiaL - 2.2, meiaP - 0.4, 1.1);
 
     const arvores: [number, number][] = [
       [-14, -11], [-6, -12], [-2, -13], [3, -12.5], [14.5, -11.5], [16.5, -3], [15, 4], [12, 9], [-15, -2], [-16, 9], [-7, 11], [7, 12], [-4, 15], [5, 17], [-19, -9], [19, -8],
@@ -249,7 +270,7 @@ export class Fazenda {
     for (const cor of [0xfdf8ea, 0xfdf8ea, 0xc98a52, 0x4a4038]) {
       const m = M.galinha(cor);
       const o = por(m.o, 0, 0, Math.random() * 6);
-      const g: Galinha = { o, m, passo: 0, ciclo: Math.random() * 6, sacode: 0, toque: 0, alvo: new THREE.Vector3(), espera: Math.random() * 3, bica: 0, fase: Math.random() * 10, anda: 0, cercado };
+      const g: Galinha = { o, m, passo: 0, pressa: 0, corre: false, ciclo: Math.random() * 6, acao: '', ta: 0, olha: new THREE.Vector3(), troca: 0, tx: 0, tz: 0, cab: new THREE.Vector3(), toque: 0, alvo: new THREE.Vector3(), espera: Math.random() * 3, fase: Math.random() * 10, anda: 0, cercado };
       // nasce num lugar livre, longe das outras
       for (let k = 0; k < 30; k++) {
         this.sortear(g);
@@ -270,7 +291,10 @@ export class Fazenda {
     g.anda = 0;
   }
 
-  /** As galinhas andam até um ponto, param, bicam o chão e escolhem outro, sem atravessar o feno nem umas às outras. */
+  /**
+   * As galinhas andam até um ponto (às vezes correm), param, bicam, ciscam, sacodem as penas e escolhem outro,
+   * sem atravessar o feno nem umas às outras.
+   */
   private ciscar(dt: number, t: number) {
     for (const g of this.galinhas) {
       const o = g.o;
@@ -278,62 +302,120 @@ export class Fazenda {
       const dz = g.alvo.z - o.position.z;
       const dist = Math.hypot(dx, dz);
       const andando = dist > 0.08;
+      let dif = 0;
       if (andando) {
+        g.acao = '';
         const ang = Math.atan2(dx, dz);
-        let dif = ang - o.rotation.y;
+        dif = ang - o.rotation.y;
         dif = Math.atan2(Math.sin(dif), Math.cos(dif));
         o.rotation.y += dif * Math.min(1, dt * 5);
         // anda para onde está olhando (vira antes de sair), devagar se ainda está de lado
-        const vel = 0.85 * Math.max(0.25, Math.cos(dif));
+        const vel = (g.corre ? 2.2 : 0.75) * Math.max(0.25, Math.cos(dif));
         const passo = Math.min(dist, dt * vel);
         o.position.x += Math.sin(o.rotation.y) * passo;
         o.position.z += Math.cos(o.rotation.y) * passo;
-        g.ciclo += dt * vel * 13;
+        // meio ciclo por passo: o pé de apoio fica parado no chão
+        g.ciclo += (passo / (2 * PERNA * Math.sin(ABRE + (ABRE_CORRE - ABRE) * g.pressa))) * Math.PI;
         // presa atrás de alguma coisa: desiste e fica por ali
         g.anda += dt;
         if (g.anda > 7) g.alvo.copy(o.position).setY(0);
       } else {
         g.espera -= dt;
-        // bicada: abaixa a cabeça de vez em quando enquanto espera
-        g.bica = Math.max(0, g.bica - dt);
-        if (g.bica === 0 && g.sacode === 0 && Math.random() < dt * 0.9) g.bica = 0.55;
-        // e às vezes sacode as penas
-        if (g.sacode === 0 && g.bica === 0 && Math.random() < dt * 0.25) g.sacode = 0.7;
-        if (g.espera <= 0) {
+        if (g.acao) {
+          g.ta += dt;
+          if (g.ta >= DURA[g.acao]) {
+            // depois de ciscar, bica o que achou
+            g.acao = g.acao === 'cisca' ? 'bica' : '';
+            g.ta = 0;
+          }
+        } else if (g.passo < 0.1) {
+          const r = Math.random() / dt;
+          g.ta = 0;
+          if (r < 0.6) g.acao = 'bica';
+          else if (r < 0.9) g.acao = 'cisca';
+          else if (r < 1.02) g.acao = 'sacode';
+          else if (r < 1.1) g.acao = 'bate';
+        }
+        if (g.espera <= 0 && !g.acao) {
           g.espera = 1.5 + Math.random() * 4;
+          g.corre = Math.random() < 0.18;
           this.sortear(g);
         }
       }
-      g.sacode = Math.max(0, g.sacode - dt);
       g.passo += ((andando ? 1 : 0) - g.passo) * Math.min(1, dt * 8);
+      g.pressa += ((andando && g.corre ? 1 : 0) - g.pressa) * Math.min(1, dt * 6);
+      // olhar: escolhe um ponto, segura, pula para outro
+      g.troca -= dt;
+      if (g.troca <= 0) {
+        g.troca = 0.3 + Math.random() * 1.5;
+        g.olha.set((Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * (andando ? 0.4 : 1.6), Math.random() < 0.35 ? (Math.random() - 0.5) * 0.8 : 0);
+      }
 
-      // pose: passo de verdade (uma perna de cada vez), o corpo gingando e a cabeça indo e voltando
       const k = g.passo;
+      const kr = g.pressa;
       const c = g.ciclo;
       const m = g.m;
-      const bica = Math.sin((1 - g.bica / 0.55) * Math.PI) * (g.bica > 0 ? 1 : 0);
-      const treme = g.sacode > 0 ? Math.sin(g.sacode * 45) * Math.sin((g.sacode / 0.7) * Math.PI) : 0;
+      const u = g.acao ? g.ta / DURA[g.acao] : 0;
+      const env = Math.sin(u * Math.PI);
+      const bica = g.acao === 'bica' ? golpe(u * 2) + golpe(u * 2 - 1) : 0;
+      const cisca = g.acao === 'cisca' ? env : 0;
+      const sacode = g.acao === 'sacode' ? env : 0;
+      const bate = g.acao === 'bate' ? Math.min(1, env * 2) : 0;
+      const treme = sacode * Math.sin(g.ta * 48);
       const respira = Math.sin(t * 2.2 + g.fase);
-      m.pernas[0].rotation.x = Math.sin(c) * 0.75 * k;
-      m.pernas[1].rotation.x = -Math.sin(c) * 0.75 * k;
-      // a perna que vai para a frente sobe um pouco
-      m.pernas[0].position.y = 0.2 + Math.max(0, -Math.cos(c)) * 0.04 * k;
-      m.pernas[1].position.y = 0.2 + Math.max(0, Math.cos(c)) * 0.04 * k;
-      o.position.y = 0;
+      const abre = ABRE + (ABRE_CORRE - ABRE) * kr;
+
+      // pernas: meio ciclo de apoio (o pé vai da frente para trás, no chão) e meio no ar (dobra a junta e volta)
+      for (const l of [0, 1]) {
+        const s = (c + l * Math.PI) % (Math.PI * 2);
+        let ang: number;
+        let sobe = 0;
+        if (s < Math.PI) ang = abre * (1 - (2 * s) / Math.PI);
+        else {
+          const v = (s - Math.PI) / Math.PI;
+          ang = abre * (2 * suave(v) - 1);
+          sobe = Math.sin(v * Math.PI);
+        }
+        // ciscando: esquerda, direita, esquerda, chutando a terra para trás
+        const chute = cisca ? (l ? golpe(u * 3 - 1) : golpe(u * 3) + golpe(u * 3 - 2)) : 0;
+        const perna = m.pernas[l];
+        perna.coxa.rotation.x = -0.2 * (1 - k) - (ang + sobe * 0.55) * k + chute * 0.85;
+        perna.canela.rotation.x = 0.3 * (1 - k) + sobe * (1.05 + 0.3 * kr) * k + chute * 0.35;
+      }
+      // o quadril desce quando as pernas estão abertas e sobe quando uma passa pela outra
+      const apoio = abre * (1 - (2 * (c % Math.PI)) / Math.PI);
+      o.position.y = -PERNA * (1 - Math.cos(apoio)) * k + Math.abs(Math.sin(c)) * 0.035 * kr;
       o.rotation.x = 0;
-      m.corpo.rotation.z = Math.sin(c) * 0.05 * k + treme * 0.05;
-      m.corpo.rotation.x = bica * 0.3;
-      m.corpo.position.y = Math.abs(Math.cos(c)) * 0.012 * k + respira * 0.004;
-      m.cabeca.position.set(0, 0.5 - bica * 0.2 + m.corpo.position.y, 0.16 + Math.sin(c * 2) * 0.04 * k + bica * 0.12);
-      m.cabeca.rotation.x = bica * 1.15 + Math.sin(c * 2 + 0.8) * 0.06 * k;
-      m.cabeca.rotation.y = (1 - k) * (1 - bica) * Math.sin(t * 0.9 + g.fase * 3) * 0.35;
-      m.rabo.rotation.x = -bica * 0.35 + Math.sin(c * 2 + 1.2) * 0.1 * k + respira * 0.04;
-      m.rabo.rotation.z = Math.sin(c) * 0.12 * k + treme * 0.3;
-      m.rabo.position.y = 0.46 + bica * 0.07;
+
+      // tronco: tomba para bicar, inclina na corrida e na curva, ginga com o passo
+      const inclina = 0.08 * k + 0.2 * kr + cisca * 0.22 - bate * 0.32;
+      const r = Math.min(1, dt * 18);
+      g.tx += (inclina + bica * 0.9 - g.tx) * r;
+      g.tz += (Math.sin(c) * 0.06 * k - THREE.MathUtils.clamp(dif, -1, 1) * 0.18 * k - g.tz) * r;
+      m.tronco.rotation.set(g.tx, Math.sin(c) * 0.06 * k, g.tz + treme * 0.1);
+      m.tronco.position.y = M.QUADRIL + respira * 0.004 + bate * 0.02;
+      m.tronco.scale.setScalar(1 + sacode * 0.07);
+
+      // cabeça: fica parada no ar enquanto o corpo avança e dá o tranco para a frente a cada passo
+      const uh = (c / Math.PI) % 1;
+      const vai = uh < 0.7 ? 1 - (2 * uh) / 0.7 : 2 * suave((uh - 0.7) / 0.3) - 1;
+      m.cabeca.position.set(0, 0.5 - M.QUADRIL, 0.16 + vai * 0.055 * k + bica * 0.05);
+      const rc = Math.min(1, dt * 22);
+      const solta = (1 - Math.min(1, bica)) * (1 - sacode);
+      g.cab.x += (bica * 0.8 - inclina + g.olha.x * solta - g.cab.x) * rc;
+      g.cab.y += (g.olha.y * solta + THREE.MathUtils.clamp(dif, -0.6, 0.6) * k - g.cab.y) * rc;
+      g.cab.z += (g.olha.z * solta * (1 - k) - g.cab.z) * rc;
+      m.cabeca.rotation.set(g.cab.x, g.cab.y, g.cab.z + treme * 0.25);
+
+      // rabo e asas: seguem o passo, abrem na corrida, tremem na sacudida, batem quando ela se estica
+      m.rabo.rotation.x = -g.tx * 0.4 + Math.sin(c * 2 + 1.2) * 0.1 * k + respira * 0.04 + bate * 0.2;
+      m.rabo.rotation.z = Math.sin(c + 0.6) * 0.14 * k + treme * 0.35;
+      const bater = bate * (0.25 + 0.95 * (0.5 + 0.5 * Math.sin(g.ta * 26)));
+      const correndo = kr * (0.35 + 0.3 * (0.5 + 0.5 * Math.sin(c * 2)));
       for (const l of [0, 1]) {
         const lado = l ? 1 : -1;
-        m.asas[l].rotation.z = lado * (0.04 + (Math.sin(c * 2) * 0.5 + 0.5) * 0.1 * k + Math.abs(treme) * 0.7 + respira * 0.015);
-        m.asas[l].rotation.x = Math.sin(c + l * Math.PI) * 0.12 * k + bica * 0.2;
+        m.asas[l].rotation.z = lado * (0.04 + (Math.sin(c * 2) * 0.5 + 0.5) * 0.06 * k + sacode * 0.25 + Math.abs(treme) * 0.5 + correndo + bater + respira * 0.015);
+        m.asas[l].rotation.x = Math.sin(c + l * Math.PI) * 0.1 * k + Math.min(1, bica) * 0.15 - bate * 0.3;
       }
     }
     // colisão: empurra para fora dos obstáculos (a galinha contorna deslizando) e separa as que se encostam

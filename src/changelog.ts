@@ -22,6 +22,16 @@ export const NEXT = 'next';
 /** Todas as entradas, a mais nova primeiro (incluindo a NEXT, para os scripts). */
 export const ENTRIES: Release[] = [
   {
+    version: NEXT,
+    date: '',
+    title: 'Galinhas com vida própria',
+    changes: [
+      'As galinhas ganharam perna que dobra: o pé fica firme no chão a cada passo e a cabeça dá aquele tranquinho de galinha andando.',
+      'Paradas, elas bicam o chão de verdade, ciscam a terra para trás, sacodem as penas e se esticam batendo as asas. De vez em quando saem numa corridinha.',
+      'O espantalho foi para o canto da frente da roça, bem longe do poço.',
+    ],
+  },
+  {
     version: '0.5.0',
     date: '2026-12-14',
     title: 'Galinha que anda como galinha',
