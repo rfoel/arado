@@ -22,8 +22,8 @@ export const NEXT = 'next';
 /** Todas as entradas, a mais nova primeiro (incluindo a NEXT, para os scripts). */
 export const ENTRIES: Release[] = [
   {
-    version: NEXT,
-    date: '',
+    version: '0.2.0',
+    date: '2026-12-14',
     title: 'O sítio virou desenho',
     changes: [
       'Visual novo, de ilustração feita à mão: contorno de tinta, sombras riscadas, céu amarelo de papel e chão de palha.',

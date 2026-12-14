@@ -2,6 +2,15 @@
 
 _Gerado de `src/changelog.ts`: não edite à mão._
 
+## 0.2.0 — 2026-12-14
+
+**O sítio virou desenho**
+
+- Visual novo, de ilustração feita à mão: contorno de tinta, sombras riscadas, céu amarelo de papel e chão de palha.
+- Todas as plantas foram redesenhadas: milho com pendão e espigas, tomate na estaca, morango que dá flor antes da fruta, girassol de pétalas dobradas.
+- Casa com varanda, chaminé e floreiras; celeiro com silo e bandeirinha; lago com vitória-régia e taboas.
+- Novos moradores: galinhas ciscando perto do celeiro, um espantalho, fardos de feno e um poço.
+
 ## 0.1.0 — 2026-12-14
 
 **O Arado abre a porteira**
