@@ -22,8 +22,8 @@ export const NEXT = 'next';
 /** Todas as entradas, a mais nova primeiro (incluindo a NEXT, para os scripts). */
 export const ENTRIES: Release[] = [
   {
-    version: NEXT,
-    date: '',
+    version: '0.3.0',
+    date: '2026-12-14',
     title: 'Placas e etiquetas novas',
     changes: [
       'A interface foi redesenhada no mesmo traço da roça: etiquetas de papel com contorno à mão, pacotinhos de semente novos e o nível numa roseta de prêmio de feira.',

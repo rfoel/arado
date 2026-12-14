@@ -2,6 +2,13 @@
 
 _Gerado de `src/changelog.ts`: não edite à mão._
 
+## 0.3.0 — 2026-12-14
+
+**Placas e etiquetas novas**
+
+- A interface foi redesenhada no mesmo traço da roça: etiquetas de papel com contorno à mão, pacotinhos de semente novos e o nível numa roseta de prêmio de feira.
+- Sombras mais limpas: no chão viram uma mancha só, e o riscado fica apenas no lado escuro das casas, árvores e plantas.
+
 ## 0.2.0 — 2026-12-14
 
 **O sítio virou desenho**
