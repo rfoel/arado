@@ -23,6 +23,11 @@ cores da paleta `COR` em `src/models.ts`, risquinhos com `risco()`.
   eventos por janela de 3 h sorteados pela `sorte` (`atualizar`: praga em `plot.praga`, geada é uma chuva de mult 0,
   viajante em `visita`), estação semanal com meta e relíquias (`est`, `escolha`, `rel`), dias seguidos (`seq`) e
   almanaque (`col`, `vistos`). Interface disso em `src/painel.ts`. Notificação push ainda não existe.
+- Ritmo rápido (pedido do Rafael em 2026-12-14: "sempre ter coisa acontecendo", joga, sai e volta): culturas de 15 s a
+  2 h, eventos por hora, e tarefas fora da horta, cada uma com seu relógio: ninho (`ninho`, ovos), laranjeiras
+  (`arvores`) e cozinha com 2 fogões (`fogao`, `RECEITAS`; a panela junta colheitas como um pedido), estoque em
+  `estoque`. Na tela: `src/tarefas.ts` (bolinhas que seguem a câmera em cima do ninho, das laranjeiras e do celeiro;
+  posições em `NINHO`, `LARANJEIRAS`, `CELEIRO` no `scene.ts`).
 - Sol: dia do jogo de 12 min (`horaDoJogo`), só enfeite; céu, luz e chuva em `src/ceu.ts`, interface das cartas em
   `src/cartas.ts`.
 - Não mude o `id` de uma cultura ou de uma carta nem o formato do save sem migrar (`validar` em `rules.ts`, chave `arado:v1`

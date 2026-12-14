@@ -129,6 +129,9 @@
       <button id="btn-pedidos" class="icone" aria-label="Pedidos">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h14v16.5H5z" fill="#dcb078" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /><path d="M7.5 7.5h9v11h-9z" fill="#fffaf0" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" transform="rotate(-3 12 13)" /><path d="M9.5 11h5M9.5 13.8h5M9.5 16.4h3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /><circle cx="12" cy="7.3" r="1.4" fill="#cb4a31" stroke="currentColor" stroke-width="1.4" /></svg>
       </button>
+      <button id="btn-cozinha" class="icone" aria-label="Cozinha" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5c0-1 .8-1.5 1.5-2.5M12 5c0-1 .8-1.5 1.5-2.5M16 5.5c0-1 .8-1.5 1.5-2.5" fill="none" stroke="#857058" stroke-width="1.6" stroke-linecap="round" /><path d="M4 10h16v6.5a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z" fill="#cb4a31" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /><path d="M3 10h18M1.5 12h2.5M20 12h2.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+      </button>
       <button id="btn-caderno" class="icone" aria-label="Caderno do sítio">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3.5h12.5a1.5 1.5 0 0 1 1.5 1.5v15a1.5 1.5 0 0 1-1.5 1.5H5z" fill="#3f8f3a" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /><path d="M8 3.5v18" stroke="currentColor" stroke-width="2" /><path d="M11 8h5v3.5h-5z" fill="#fbf1d8" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" /><path d="M3.5 7h3M3.5 12h3M3.5 17h3" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
       </button>
@@ -143,6 +146,7 @@
     <p id="passo" class="passo" hidden></p>
     <nav id="sementes" class="sementes" aria-label="Sementes"></nav>
 
+    <div id="bolhas" class="bolhas"></div>
     <div id="dica" class="dica" hidden></div>
     <div id="aviso" class="aviso" hidden></div>
     <div id="fx"></div>
@@ -214,6 +218,17 @@
         <p class="sub">Aceite um pedido e as colheitas certas vão direto para ele. Fechou, paga bem mais.</p>
         <div id="pedidos-lista" class="pedidos-lista"></div>
         <p id="pedidos-rodada" class="sub"></p>
+        <button class="botao" data-fechar>Voltar para a roça</button>
+      </div>
+    </div>
+
+    <div id="cozinha" class="overlay" hidden>
+      <div class="cartao largo">
+        <h2>Cozinha</h2>
+        <p class="sub">Ovos e laranjas do celeiro, mais as próximas colheitas, viram pratos que valem bem mais.</p>
+        <div id="estoque" class="estoque"></div>
+        <div id="fogoes" class="fogoes"></div>
+        <div id="receitas" class="receitas" hidden></div>
         <button class="botao" data-fechar>Voltar para a roça</button>
       </div>
     </div>

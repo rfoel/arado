@@ -9,6 +9,7 @@ import { emailNoFeedback, iniciarAnalytics, track } from './analytics';
 import { Conta } from './conta';
 import { Cartas } from './cartas';
 import { Painel } from './painel';
+import { Tarefas } from './tarefas';
 import { ENTRIES, NEXT } from './changelog';
 import { VERSION } from './version';
 
@@ -203,7 +204,7 @@ function agir(i: number, acao: R.Acao): boolean {
     return false;
   }
   fazenda.sync(save, now, i);
-  if (r.moedas > 0 || (acao === 'colher' && r.info?.pedido)) flutua(i, `+${r.moedas}`, 'ouro');
+  if (r.moedas > 0 || (acao === 'colher' && (r.info?.pedido || r.info?.panela))) flutua(i, `+${r.moedas}`, 'ouro');
   if (r.moedas < 0 && acao !== 'limpar') flutua(i, `${r.moedas}`, '');
   if (r.xp > 0) flutua(i, `+${r.xp} xp`, 'xp', r.moedas > 0 ? 180 : 0, r.moedas ? 30 : 0);
   esconderDica();
@@ -231,6 +232,13 @@ function colheitaEspecial(i: number, crop: R.CropId, info: R.InfoColheita) {
     track('colheita_sorte', { sorte: info.sorte, cultura: crop });
   }
   if (info.replantou) flutua(i, 'semente extra!', 'xp', 380, -80);
+  if (info.panela) {
+    const pan = save.fogao[info.panela.k];
+    if (info.panela.completo && pan) {
+      aviso(`${R.RECEITA[pan.r].nome} foi para o fogo!`, true);
+      tarefas.desenhar();
+    } else if (pan) flutua(i, `cozinha: falta ${R.faltaNaPanela(pan).join(', ')}`, 'pedido', 260, 56);
+  }
   if (info.pedido) {
     const ped = save.pedidos!.lista[info.pedido.k];
     if (info.pedido.completo) {
@@ -344,7 +352,8 @@ function desenharDica() {
       if (p.k === 'plantado') {
         const pv = R.previaColheita(save, dicaDe, now);
         const ped = R.pedidoPara(save, p.crop, now) >= 0;
-        html = `Colher ${R.CROP[p.crop].nome.toLowerCase()} <span class="apagado">· ${ped ? 'vai para o pedido' : `+${pv.venda}`}</span>${linhaBonus(pv.bonus, 'na venda')}`;
+        const pan = !ped && R.panelaPara(save, p.crop) >= 0;
+        html = `Colher ${R.CROP[p.crop].nome.toLowerCase()} <span class="apagado">· ${ped ? 'vai para o pedido' : pan ? 'vai para a cozinha' : `+${pv.venda}`}</span>${linhaBonus(pv.bonus, 'na venda')}`;
       }
       break;
     case 'tratar':
@@ -494,6 +503,7 @@ function trocarSitio(novo: R.Save) {
   passo();
   cartas.desenhar();
   painel.desenhar();
+  tarefas.desenhar();
 }
 
 // ---------- feira e cartas ----------
@@ -526,6 +536,19 @@ const painel = new Painel({
     passo();
     cartas.desenhar();
     painel.desenhar();
+  },
+  aviso,
+  icones,
+});
+
+const tarefas = new Tarefas({
+  save: () => save,
+  fazenda,
+  mudou() {
+    salvar();
+    fazenda.sync(save, Date.now());
+    hud();
+    tarefas.desenhar();
   },
   aviso,
   icones,
@@ -588,7 +611,8 @@ function clima() {
   som.chuva(forca);
 }
 for (const el of document.querySelectorAll<HTMLElement>('.overlay')) {
-  el.addEventListener('pointerdown', (e) => {
+  // click, não pointerdown: arrastar o dedo para rolar a janela não pode fechá-la
+  el.addEventListener('click', (e) => {
     if (e.target === el && el.id !== 'abertura') el.hidden = true;
   });
   for (const b of el.querySelectorAll<HTMLElement>('[data-fechar]')) b.onclick = () => (el.hidden = true);
@@ -660,6 +684,7 @@ hud();
 segSom();
 cartas.desenhar();
 painel.desenhar();
+tarefas.desenhar();
 clima();
 tirarSplash();
 
@@ -672,6 +697,7 @@ setInterval(() => {
   passo();
   cartas.desenhar();
   painel.desenhar();
+  tarefas.desenhar();
   clima();
   // virou o dia com o jogo aberto
   const dia = R.chaveDoDia(Date.now());

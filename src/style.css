@@ -166,6 +166,7 @@ button { font-family: inherit; color: inherit; font-weight: inherit; }
 #btn-feira { transform: rotate(-2deg); }
 #btn-pedidos { transform: rotate(1.5deg); }
 #btn-caderno { transform: rotate(-1deg); }
+#btn-cozinha { transform: rotate(2deg); }
 #btn-ajustes { transform: rotate(1.5deg); }
 .icone svg { width: 26px; height: 26px; }
 .icone:hover { transform: translateY(-2px) rotate(-3deg); }
@@ -297,15 +298,20 @@ button { font-family: inherit; color: inherit; font-weight: inherit; }
 }
 
 /* ---------- janelas ---------- */
+/* a janela rola quando não cabe (celular): margin auto centraliza quando sobra espaço e encosta no topo quando falta */
 .overlay {
   position: fixed;
   inset: 0;
-  display: grid;
-  place-items: center;
+  display: flex;
   background: rgba(58, 42, 32, 0.45);
   z-index: 10;
-  padding: 16px;
+  padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
 }
+.overlay > * { margin: auto; flex: none; }
 .cartao {
   --cx: var(--cx-creme);
   position: relative;
@@ -499,9 +505,71 @@ button.carta:not(:disabled):hover { transform: translateY(-5px) rotate(-1deg); }
 .premio-carta svg { width: 22px; height: 22px; }
 .pedido .prazo { font-size: 12px; color: var(--apagado); margin: 0 0 8px; }
 .pedido .link { margin: 0; font-size: 13px; }
-.botao.pequeno { font-size: 20px; padding: 7px 10px 10px; -webkit-text-stroke-width: 3.5px; }
+.botao.pequeno { font-size: 20px; padding: 7px 10px 10px; -webkit-text-stroke-width: 3.5px; white-space: nowrap; }
+.botao .moeda { width: 20px; height: 20px; vertical-align: -3px; }
 .carimbo { align-self: center; margin: 6px 0 0; padding: 2px 10px; border: 2.5px solid var(--folha-escura); border-radius: 6px 4px 7px 5px; color: var(--folha-escura); font-family: var(--titulo); font-weight: 900; font-size: 17px; text-transform: uppercase; transform: rotate(-6deg); }
 .carimbo.perdido { border-color: var(--tomate); color: var(--tomate); }
+
+/* ---------- bolinhas de recolher (ninho, laranjeiras, celeiro) ---------- */
+.bolhas { position: fixed; inset: 0; pointer-events: none; z-index: 3; }
+.bolha {
+  --cx: var(--cx-branca);
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: translate(-50%, -100%);
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 46px;
+  height: 46px;
+  padding: 0 9px 3px 6px;
+  border: 0 solid transparent;
+  border-image: var(--cx) 32 fill / 14px / 0 3px 3px 0 stretch;
+  background: none;
+  cursor: pointer;
+  font-family: var(--titulo);
+  font-weight: 900;
+  font-size: 19px;
+  animation: balanca 1.6s ease-in-out infinite;
+}
+/* o biquinho apontando para baixo */
+.bolha::after { content: ''; position: absolute; left: 50%; bottom: -9px; width: 12px; height: 12px; margin-left: -7px; background: var(--branco); border-right: 2.5px solid var(--tinta); border-bottom: 2.5px solid var(--tinta); transform: rotate(45deg); }
+.bolha svg { width: 30px; height: 30px; flex: none; }
+.bolha.cheio, .bolha.pronto { --cx: var(--cx-verde); color: #fff; -webkit-text-stroke: 3px var(--tinta); paint-order: stroke fill; }
+.bolha.cheio::after, .bolha.pronto::after { background: var(--folha); }
+.bolha:active { scale: 0.92; }
+@keyframes balanca { 50% { translate: 0 -5px; } }
+
+/* ---------- cozinha ---------- */
+.estoque { display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; margin: 0 0 12px; }
+.estoque .item { display: flex; align-items: center; gap: 4px; font-size: 14px; }
+.estoque .item svg { width: 30px; height: 30px; }
+.estoque .item b { font-family: var(--titulo); font-weight: 900; font-size: 22px; }
+.estoque .link { margin: 0 0 0 4px; font-size: 13px; }
+.estoque .link:disabled { opacity: 0.4; cursor: default; }
+.fogoes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+.fogao { --cx: var(--cx-branca); border: 0 solid transparent; border-image: var(--cx) 32 fill / 16px / 0 3px 3px 0 stretch; padding: 10px 14px 13px 11px; display: flex; flex-direction: column; gap: 6px; align-items: center; }
+.fogao.livre { --cx: var(--cx-creme-fundo); }
+.fogao.pronta { --cx: var(--cx-sel); }
+.fogao h3 { font-family: var(--titulo); font-weight: 900; font-size: 19px; margin: 0; }
+.fogao .sub { margin: 0; }
+.fogao .link { margin: 0; font-size: 13px; }
+.ings { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; font-size: 14px; }
+.ing { display: inline-flex; align-items: center; gap: 2px; font-family: var(--titulo); font-weight: 900; font-size: 16px; }
+.ing svg, .ing img { width: 24px; height: 24px; }
+.ing.ok { color: var(--folha-escura); text-decoration: line-through; }
+.receitas { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; max-height: 38vh; overflow-y: auto; margin: 0 -4px 12px; padding: 2px 4px; }
+.receita { --cx: var(--cx-branca); border: 0 solid transparent; border-image: var(--cx) 32 fill / 12px / 0 3px 3px 0 stretch; background: none; padding: 7px 12px 10px 9px; cursor: pointer; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; text-align: left; }
+.receita b { font-family: var(--titulo); font-weight: 900; font-size: 17px; }
+.receita .ings { justify-content: flex-start; }
+.receita .paga { display: flex; align-items: center; gap: 3px; font-size: 12.5px; color: var(--apagado); }
+.receita .paga .moeda { width: 15px; height: 15px; }
+.receita.falta .ings { opacity: 0.55; }
+.receita.trancada { --cx: var(--cx-apagada); cursor: default; }
+.receita.trancada .ings { color: var(--apagado); font-size: 13px; }
+.receita:not(.trancada):hover { translate: 0 -2px; }
 
 /* ---------- caderno ---------- */
 .caderno { max-height: min(60vh, 560px); overflow-y: auto; text-align: left; margin: 0 -6px 14px; padding: 4px 8px 4px 6px; }
@@ -596,6 +664,11 @@ button.carta:not(:disabled):hover { transform: translateY(-5px) rotate(-1deg); }
   .pedido, .pedido:nth-child(n) { transform: none; }
   .lista-caderno { grid-template-columns: 1fr; }
   .lado { right: 12px; }
+  .receitas { grid-template-columns: 1fr; }
+  /* no celular rola a janela inteira, não uma caixinha dentro dela */
+  .receitas, .caderno, .novidades-lista { max-height: none; overflow: visible; }
+  .bolha { height: 42px; min-width: 42px; }
+  .bolha svg { width: 26px; height: 26px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -13,9 +13,9 @@ test('ciclo completo: arar, plantar, esperar, colher', () => {
   assert.equal(s.moedas, R.MOEDAS_INICIAIS - 10);
   assert.equal(R.acaoPara(s, i, t0 + 10_000), 'esperar');
   assert.equal(R.colher(s, i, t0 + 10_000).ok, false);
-  assert.equal(R.estagio(s.plots[i], t0 + 29_000), 2);
-  assert.equal(R.acaoPara(s, i, t0 + 30_000), 'colher');
-  const r = R.colher(s, i, t0 + 30_000, () => 0.99);
+  assert.equal(R.estagio(s.plots[i], t0 + 14_000), 2);
+  assert.equal(R.acaoPara(s, i, t0 + 15_000), 'colher');
+  const r = R.colher(s, i, t0 + 15_000, () => 0.99);
   assert.ok(r.ok);
   // colhida na hora: fresquinha, +10%
   assert.equal(s.moedas, R.MOEDAS_INICIAIS - 10 + Math.round(16 * 1.1));
@@ -83,7 +83,7 @@ function comAlface(t0 = 0) {
 
 test('chuva faz crescer mais rápido só enquanto chove', () => {
   const s = R.novoSitio(0);
-  s.plots[0] = { k: 'plantado', crop: 'tomate', t: 0 }; // 15 min
+  s.plots[0] = { k: 'plantado', crop: 'abobora', t: 0 }; // 15 min
   s.chuvas.push({ ini: 0, fim: 3 * MIN, mult: 2 });
   assert.equal(R.crescido(s.plots[0], 3 * MIN, s.chuvas), 6 * MIN);
   assert.equal(R.crescido(s.plots[0], 5 * MIN, s.chuvas), 8 * MIN);
@@ -94,7 +94,7 @@ test('chuva faz crescer mais rápido só enquanto chove', () => {
   assert.equal(R.pronta(s.plots[0], 12 * MIN, s.chuvas), true);
   assert.equal(R.pronta(s.plots[0], 12 * MIN - 1000), false);
   // planta pequena termina dentro da chuva
-  s.plots[1] = { k: 'plantado', crop: 'cenoura', t: 0 }; // 2 min
+  s.plots[1] = { k: 'plantado', crop: 'milho', t: 0 }; // 2 min
   assert.equal(R.falta(s.plots[1], 0, s.chuvas), 60);
 });
 
@@ -125,11 +125,11 @@ test('cartas da mão', () => {
   assert.equal(r.xp, 4);
 
   // adubo precisa de um canteiro plantado e não pronto
-  s.plots[0] = { k: 'plantado', crop: 'abobora', t: 20 * MIN }; // 60 min
+  s.plots[0] = { k: 'plantado', crop: 'melancia', t: 20 * MIN }; // 2 h
   s.mao = ['adubo'];
   assert.equal(R.usarCarta(s, 0, 20 * MIN, R.INICIAIS[2]).ok, false);
   assert.ok(R.usarCarta(s, 0, 20 * MIN, 0).ok);
-  assert.equal(R.falta(s.plots[0], 20 * MIN), 30 * 60);
+  assert.equal(R.falta(s.plots[0], 20 * MIN), (120 - R.ADUBO_MIN) * 60);
 });
 
 test('feira: mesma feira no mesmo dia, troca e compra', () => {
@@ -218,7 +218,7 @@ test('cenoura do lado e primavera adiantam o plantio', () => {
   const prim = VERAO + 3 * 7 * 86_400_000;
   const s = sitio(prim);
   planta(s, 0, 'cenoura', prim);
-  planta(s, 1, 'tomate', prim); // 15 min; +10% cenoura +10% primavera = 3 min de adianto
+  planta(s, 1, 'abobora', prim); // 15 min; +10% cenoura +10% primavera = 3 min de adianto
   assert.equal(R.falta(s.plots[1], prim), 12 * 60);
 });
 
@@ -282,7 +282,7 @@ test('pedido vencido devolve o valor do que foi entregue', () => {
 
 test('praga: para de crescer, tratar devolve o crescimento, milho protege, espalha', () => {
   const s = sitio();
-  planta(s, 12, 'girassol', VERAO); // 4 h
+  planta(s, 12, 'melancia', VERAO); // 2 h
   const p = s.plots[12] as Extract<R.Plot, { k: 'plantado' }>;
   p.praga = VERAO + HORA;
   assert.equal(R.crescido(p, VERAO + 2 * HORA), HORA);
@@ -290,7 +290,7 @@ test('praga: para de crescer, tratar devolve o crescimento, milho protege, espal
   assert.equal(R.falta(p, VERAO + 2 * HORA), Infinity);
   assert.ok(R.tratar(s, 12, VERAO + 2 * HORA).ok);
   assert.equal(R.crescido(p, VERAO + 2 * HORA), HORA);
-  assert.equal(R.falta(p, VERAO + 2 * HORA), 3 * 3600);
+  assert.equal(R.falta(p, VERAO + 2 * HORA), 3600);
 
   // espalha para a vizinha sem milho do lado
   planta(s, 0, 'girassol', VERAO);
@@ -306,15 +306,15 @@ test('praga: para de crescer, tratar devolve o crescimento, milho protege, espal
 
 test('geada para o crescimento, cobrir evita', () => {
   const s = sitio();
-  planta(s, 0, 'girassol', VERAO);
+  planta(s, 0, 'melancia', VERAO); // 2 h
   s.chuvas.push({ ini: VERAO + HORA, fim: VERAO + 2 * HORA, mult: 0, geada: 1 });
   assert.equal(R.crescido(s.plots[0], VERAO + 2 * HORA, s.chuvas), HORA);
-  assert.equal(R.falta(s.plots[0], VERAO, s.chuvas), 5 * 3600);
+  assert.equal(R.falta(s.plots[0], VERAO, s.chuvas), 3 * 3600);
   assert.equal(R.chovendo(s, VERAO + 1.5 * HORA), null);
   assert.ok(R.geada(s, VERAO));
   assert.ok(R.cobrir(s, VERAO).ok);
   assert.equal(R.geada(s, VERAO), null);
-  assert.equal(R.falta(s.plots[0], VERAO, s.chuvas), 4 * 3600);
+  assert.equal(R.falta(s.plots[0], VERAO, s.chuvas), 2 * 3600);
 });
 
 test('eventos sorteados: mesma sorte, mesmos eventos; nada antes do nível 3', () => {
@@ -393,4 +393,60 @@ test('nomes no plural e pedidos de gente diferente', () => {
     const q = R.quadroDeAgora(s, VERAO);
     assert.equal(new Set(q.lista.map((p) => p.quem)).size, 3);
   }
+});
+
+test('ninho: ovos a cada OVO_TEMPO, até encher; recolher guarda no celeiro', () => {
+  const s = sitio();
+  s.colheitas = 10;
+  s.ninho = VERAO;
+  assert.equal(R.ovosNoNinho(s, VERAO + R.OVO_TEMPO * 2.5), 2);
+  assert.ok(R.recolherOvos(s, VERAO + R.OVO_TEMPO * 2.5).ok);
+  assert.equal(s.estoque.ovo, 2);
+  // o meio ovo que estava vindo continua vindo
+  assert.equal(R.ovosNoNinho(s, VERAO + R.OVO_TEMPO * 3), 1);
+  assert.equal(R.ovosNoNinho(s, VERAO + R.OVO_TEMPO * 100), R.NINHO_MAX);
+  assert.ok(R.recolherOvos(s, VERAO + R.OVO_TEMPO * 100).ok);
+  assert.equal(R.ovosNoNinho(s, VERAO + R.OVO_TEMPO * 100), 0);
+  assert.equal(R.recolherOvos(s, VERAO + R.OVO_TEMPO * 100).ok, false);
+  // sitio novo: o ninho só abre depois das primeiras colheitas
+  const novo = R.novoSitio(0);
+  assert.equal(R.ovosNoNinho(novo, R.OVO_TEMPO * 10), 0);
+});
+
+test('laranjeiras dão fruta de tempos em tempos', () => {
+  const s = sitio();
+  assert.ok(R.arvorePronta(s, 0, VERAO));
+  assert.ok(R.colherArvore(s, 0, VERAO).ok);
+  assert.equal(s.estoque.laranja, R.FRUTAS_POR_ARVORE);
+  assert.equal(R.colherArvore(s, 0, VERAO + 1000).ok, false);
+  assert.ok(R.colherArvore(s, 0, VERAO + R.FRUTA_TEMPO).ok);
+  assert.ok(R.venderItem(s, 'laranja').ok);
+  assert.equal(s.estoque.laranja, 0);
+});
+
+test('cozinha: junta as colheitas, cozinha e serve', () => {
+  const s = sitio();
+  s.estoque = { ovo: 2, laranja: 0 };
+  assert.equal(R.cozinhar(s, 0, 'mexidos', VERAO).ok, false); // falta ovo
+  assert.ok(R.cozinhar(s, 0, 'bolo', VERAO).ok);
+  assert.equal(s.estoque.ovo, 0);
+  assert.equal(R.estadoPanela(s.fogao[0]!, VERAO), 'juntando');
+  assert.deepEqual(R.faltaNaPanela(s.fogao[0]!), ['3 cenouras']);
+  for (const i of [0, 2, 4]) planta(s, i, 'cenoura', VERAO);
+  let r: R.Resultado | null = null;
+  for (const i of [0, 2, 4]) r = R.colher(s, i, VERAO + 60_000, SEM_SORTE);
+  assert.ok(r?.ok && r.info?.panela?.completo);
+  const p = s.fogao[0]!;
+  assert.equal(R.estadoPanela(p, VERAO + 60_000), 'cozinhando');
+  assert.equal(R.servir(s, 0, VERAO + 61_000).ok, false);
+  const m = s.moedas;
+  assert.ok(R.servir(s, 0, VERAO + 60_000 + R.RECEITA.bolo.tempo * 1000).ok);
+  assert.equal(s.moedas, m + R.RECEITA.bolo.venda);
+  assert.equal(s.fogao[0], null);
+  // desistir devolve ovos e vende o que juntou
+  s.estoque.ovo = 2;
+  R.cozinhar(s, 1, 'bolo', VERAO);
+  s.fogao[1]!.feito = [1];
+  assert.ok(R.desistirPanela(s, 1).ok);
+  assert.equal(s.estoque.ovo, 2);
 });

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { col } from './toon';
-import { COLS, ROWS, estagio, type CropId, type Save } from './rules';
+import { arvorePronta, COLS, estagio, ovosNoNinho, ROWS, type CropId, type Save } from './rules';
 import { Ceu } from './ceu';
 import * as M from './models';
 
@@ -87,7 +87,15 @@ export function posCanteiro(i: number): THREE.Vector3 {
   return new THREE.Vector3((c - (COLS - 1) / 2) * M.PITCH, 0, ((ROWS - 1) / 2 - r) * M.PITCH);
 }
 
+/** Onde ficam (x, z) o ninho, as laranjeiras e o celeiro: as bolinhas de recolher aparecem em cima deles. */
+export const NINHO: [number, number] = [7.1, 1.7];
+export const LARANJEIRAS: [number, number][] = [[-3.6, -8.6], [0.2, -9.3], [3.9, -8.7]];
+export const CELEIRO: [number, number] = [9.3, -6.8];
+
 export class Fazenda {
+  private ninhoG!: THREE.Group;
+  private ninhoN = -1;
+  private laranjeiras: { g: THREE.Group; cheia: boolean | null }[] = [];
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(38, 1, 0.5, 200);
@@ -207,8 +215,13 @@ export class Fazenda {
     por(M.poco(), -6.3, -2.2, 0.4);
     por(M.espantalho(), -meiaL - 2.2, meiaP - 0.4, 1.1);
 
+    // as três do fundo, no meio, são as laranjeiras (dão fruta; rules.ts)
+    for (const [x, z] of LARANJEIRAS) {
+      const g = por(new THREE.Group(), x, z, 0) as THREE.Group;
+      this.laranjeiras.push({ g, cheia: null });
+    }
     const arvores: [number, number][] = [
-      [-14, -11], [-6, -12], [-2, -13], [3, -12.5], [14.5, -11.5], [16.5, -3], [15, 4], [12, 9], [-15, -2], [-16, 9], [-7, 11], [7, 12], [-4, 15], [5, 17], [-19, -9], [19, -8],
+      [-14, -11], [-6, -12.5], [-2, -13.5], [3, -13], [14.5, -11.5], [16.5, -3], [15, 4], [12, 9], [-15, -2], [-16, 9], [-7, 11], [7, 12], [-4, 15], [5, 17], [-19, -9], [19, -8],
     ];
     for (const [x, z] of arvores) por(M.arvore(), x, z, Math.random() * 6);
     for (const [x, z] of [[-6.5, -5], [6.2, -3.6], [-7, 7.5], [7.5, 6], [-12.6, -4.2], [12.5, 0], [3, 10], [-3, 10.5], [13, -3.6]]) por(M.arbusto(), x, z, Math.random() * 6);
@@ -267,6 +280,9 @@ export class Fazenda {
     for (const [lx, lz, r] of [[0, 0, 0.7], [1.15, 0.2, 0.7], [0.55, 0.1, 0.6], [-1.05, 0.5, 0.7]])
       this.obstaculos.push({ x: fx + lx * Math.cos(fr) + lz * Math.sin(fr), z: fz - lx * Math.sin(fr) + lz * Math.cos(fr), r });
     this.obstaculos.push({ x: 6.2, z: -3.6, r: 0.8 });
+    // o ninho, no canto do terreiro
+    this.ninhoG = por(new THREE.Group(), NINHO[0], NINHO[1], -0.4) as THREE.Group;
+    this.obstaculos.push({ x: NINHO[0], z: NINHO[1], r: 0.7 });
     const cercado = { x0: meiaL + 1.4, x1: meiaL + 6.5, z0: -3.6, z1: 3.2 };
     for (const cor of [0xfdf8ea, 0xfdf8ea, 0xc98a52, 0x4a4038]) {
       const m = M.galinha(cor);
@@ -471,6 +487,26 @@ export class Fazenda {
    * as trocas de estágio pelo tempo também animam, menos na primeira montagem.
    */
   sync(s: Save, now: number, anim = -1) {
+    // ninho e laranjeiras
+    const ovos = ovosNoNinho(s, now);
+    if (ovos !== this.ninhoN) {
+      const antes = this.ninhoN;
+      this.ninhoN = ovos;
+      this.ninhoG.clear();
+      const n = M.ninho(ovos);
+      this.ninhoG.add(n);
+      if (antes >= 0 && ovos > antes) this.pulo(n, 0.35);
+    }
+    this.laranjeiras.forEach((l, k) => {
+      const cheia = arvorePronta(s, k, now);
+      if (cheia === l.cheia) return;
+      const antes = l.cheia;
+      l.cheia = cheia;
+      l.g.clear();
+      const o = M.laranjeira(cheia);
+      l.g.add(o);
+      if (antes !== null) this.pulo(o, 0.4);
+    });
     for (let i = 0; i < this.vistas.length; i++) {
       const v = this.vistas[i];
       const p = s.plots[i];
@@ -545,6 +581,13 @@ export class Fazenda {
     const v = posCanteiro(i).setY(altura).project(this.camera);
     const rect = this.renderer.domElement.getBoundingClientRect();
     return { x: rect.left + ((v.x + 1) / 2) * rect.width, y: rect.top + ((1 - v.y) / 2) * rect.height };
+  }
+
+  /** Posição na tela (px) de um ponto do mundo; `atras` = está fora da câmera. */
+  naTelaPonto(x: number, y: number, z: number): { x: number; y: number; atras: boolean } {
+    const v = new THREE.Vector3(x, y, z).project(this.camera);
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    return { x: rect.left + ((v.x + 1) / 2) * rect.width, y: rect.top + ((1 - v.y) / 2) * rect.height, atras: v.z > 1 };
   }
 
   marcar(i: number) {

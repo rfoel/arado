@@ -1063,6 +1063,59 @@ export function brilho(): THREE.Object3D {
 }
 const CONTORNO_ESTRELA = outlineMat(TINTA, 0.2);
 
+/** Ninho de palha das galinhas, com `ovos` ovos dentro (0 a 6). */
+export function ninho(ovos: number): THREE.Object3D {
+  return proto(`ninho${ovos}`, 1, () => ninhoNovo(ovos));
+}
+function ninhoNovo(ovos: number): THREE.Object3D {
+  const g = new THREE.Group();
+  // caixote baixo de madeira com palha
+  p(g, GEO.box, COR.madeira, [0, 0.16, 0], [1.05, 0.32, 0.8]);
+  risco(g, COR.madeiraEscura, [0, 0.2, 0.405], [0.9, 0.025, 0.01]);
+  p(g, GEO.cupula, COR.palha, [0, 0.3, 0], [0.48, 0.14, 0.36]);
+  for (let j = 0; j < 7; j++) {
+    const a = j * 0.9;
+    risco(g, COR.palhaEscura, [Math.cos(a) * 0.42, 0.36, Math.sin(a) * 0.3], [0.2, 0.018, 0.018], [0, a + 0.6, 0.3]);
+  }
+  const lugares: V3[] = [[-0.2, 0, 0.05], [0.05, 0, -0.08], [0.25, 0, 0.06], [-0.05, 0, 0.16], [0.16, 0, -0.16], [-0.24, 0, -0.14]];
+  for (let k = 0; k < Math.min(ovos, lugares.length); k++) {
+    const [x, , z] = lugares[k];
+    p(g, GEO.sph, k % 3 === 2 ? 0xe9c9a0 : COR.branco, [x, 0.42, z], [0.1, 0.13, 0.1], [0.3 * (k % 2 ? 1 : -1), k, 0]);
+  }
+  return bake(g, CONTORNO);
+}
+
+/** Laranjeira do sítio: copa redonda; com `frutas`, carregada de laranjas. */
+export function laranjeira(frutas: boolean): THREE.Object3D {
+  return proto(frutas ? 'laranjeira-cheia' : 'laranjeira', 1, () => {
+    const g = new THREE.Group();
+    const h = 1.2;
+    p(g, GEO.tronco, COR.tronco, [0, 0, 0], [0.26, h + 0.5, 0.26]);
+    for (let j = 0; j < 3; j++) risco(g, 0x6f4a2e, [Math.sin(j * 2.1) * 0.22, h * (0.3 + j * 0.15), Math.cos(j * 2.1) * 0.22], [0.014, 0.2, 0.014]);
+    for (let j = 0; j < 5; j++) {
+      const a = j * 1.26;
+      p(g, GEO.ico, j % 2 ? COR.copaEscura : COR.copa, [Math.cos(a) * 0.62, h + 0.6 + (j % 2) * 0.15, Math.sin(a) * 0.62], [0.78, 0.66, 0.78]);
+    }
+    p(g, GEO.ico, COR.copa, [0, h + 1.15, 0], [0.85, 0.7, 0.85]);
+    p(g, GEO.ico, COR.copaClara, [0.2, h + 1.55, 0.18], [0.5, 0.38, 0.5]);
+    if (frutas) {
+      for (let j = 0; j < 14; j++) {
+        const a = j * 2.4;
+        const y = h + 0.35 + (j % 4) * 0.33;
+        const r = 1.12 - Math.abs(y - h - 0.9) * 0.35;
+        p(g, GEO.sph, 0xf2902a, [Math.cos(a) * r, y, Math.sin(a) * r], [0.15, 0.15, 0.15]);
+      }
+    } else {
+      // umas verdinhas
+      for (let j = 0; j < 5; j++) {
+        const a = j * 2.6 + 0.4;
+        p(g, GEO.sph, 0x8fbf3f, [Math.cos(a) * 1.05, h + 0.6 + (j % 3) * 0.3, Math.sin(a) * 1.05], [0.09, 0.09, 0.09]);
+      }
+    }
+    return bake(g, CONTORNO);
+  });
+}
+
 /** Lagartas verdes em cima da planta com praga (e uma nuvenzinha de mosquitos). */
 export function bichos(): THREE.Object3D {
   const g = new THREE.Group();
