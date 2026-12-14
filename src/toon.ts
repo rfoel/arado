@@ -1,55 +1,31 @@
-// Estilo de ilustração a nanquim (nasceu do cel shading do Gatobu): luz em duas cores chapadas com corte nítido,
-// hachura na sombra e contorno grosso de pena por casco invertido.
+// Estilo de gibi (nasceu do cel shading do Gatobu): luz em duas cores chapadas com corte seco, sombra projetada
+// também chapada, e contorno grosso de pena por casco invertido.
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 /** Tinta do desenho (contornos, traços). */
 export const TINTA = 0x3a2a20;
-const PX = typeof devicePixelRatio === 'number' ? Math.min(devicePixelRatio, 2) : 1;
 
 {
   const C = THREE.ShaderChunk as Record<string, string>;
   const src = C.lights_physical_pars_fragment;
-  // celLuz: quanto de luz direta chega no ponto (0 na sombra). Na sombra entra a hachura, lá no fim do shader.
-  C.lights_physical_pars_fragment =
-    'float celSombra = 1.0;\nfloat celLuz = 1.0;\n' +
-    src
-      .replace(
-        /(void RE_Direct_Physical\([^{]*\{\s*float dotNL = saturate\( dot\( geometryNormal, directLight\.direction \) \);)/,
-        '$1\n\tdotNL = smoothstep( 0.12, 0.16, dotNL );\n\tcelLuz = min( celLuz, dotNL * celSombra );',
-      )
-      .replace('reflectedLight.directSpecular += irradiance * specularBRDF', 'reflectedLight.directSpecular += 0.2 * irradiance * specularBRDF');
+  // luz de gibi: ou bate ou não bate, sem degradê
+  C.lights_physical_pars_fragment = src
+    .replace(
+      /(void RE_Direct_Physical\([^{]*\{\s*float dotNL = saturate\( dot\( geometryNormal, directLight\.direction \) \);)/,
+      '$1\n\tdotNL = smoothstep( 0.12, 0.16, dotNL );',
+    )
+    .replace('reflectedLight.directSpecular += irradiance * specularBRDF', 'reflectedLight.directSpecular += 0.2 * irradiance * specularBRDF');
+  // a sombra projetada também: mancha chapada de borda seca, presa no chão (nada de hachura na tela, que andava
+  // junto com a câmera)
   C.lights_fragment_begin = C.lights_fragment_begin.replace(
     /directLight\.color \*= (\( directLight\.visible && receiveShadow \) \? getShadow\( directionalShadowMap[^\n]*: 1\.0);/,
-    'float celS = $1;\n\t\t#ifdef STANDARD\n\t\tcelSombra = celS;\n\t\t#endif\n\t\tdirectLight.color *= celS;',
+    'directLight.color *= smoothstep( 0.42, 0.58, $1 );',
   );
-  // hachura de nanquim na tela: riscos contínuos na diagonal, de espessura irregular, só no lado escuro das formas.
-  // No que olha para cima (chão, topo das coisas) a sombra projetada fica uma mancha chapada, sem risco.
-  C.opaque_fragment =
-    `#if defined( STANDARD ) && ! defined( SEM_TINTA )
-{
-	vec2 fc = gl_FragCoord.xy / ${PX.toFixed(2)};
-	float d = ( fc.x + fc.y ) * 0.7071;
-	float e = ( fc.x - fc.y ) * 0.7071;
-	float u = ( d + sin( e * 0.04 + sin( d * 0.021 ) * 2.0 ) * 0.8 ) / 6.0;
-	float fino = 0.1 + 0.05 * sin( e * 0.05 + floor( u ) * 2.4 );
-	float traco = 1.0 - smoothstep( fino, fino + 0.07, abs( fract( u ) - 0.5 ) );
-	float cima = dot( normal, normalize( ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz ) );
-	float forma = ( 1.0 - smoothstep( 0.2, 0.8, celLuz ) ) * ( 1.0 - smoothstep( 0.45, 0.8, cima ) );
-	outgoingLight = mix( outgoingLight, outgoingLight * vec3( 0.66, 0.56, 0.54 ), traco * forma );
-}
-#endif
-` + C.opaque_fragment;
 }
 
 export function cel(params: THREE.MeshStandardMaterialParameters): THREE.MeshStandardMaterial {
   return new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: 0.12, ...params });
-}
-
-/** Tira a hachura de um material (nuvem, água). */
-export function semTinta<T extends THREE.Material>(m: T): T {
-  m.defines = { ...m.defines, SEM_TINTA: '' };
-  return m;
 }
 
 const celCache = new Map<number, THREE.MeshStandardMaterial>();

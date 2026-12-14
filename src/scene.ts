@@ -40,8 +40,13 @@ interface Galinha {
   espera: number;
   bica: number;
   fase: number;
+  /** há quanto tempo anda atrás do alvo (desiste se ficar presa) */
+  anda: number;
   cercado: { x0: number; x1: number; z0: number; z1: number };
 }
+
+/** raio do corpo da galinha no chão */
+const GALINHA = 0.4;
 
 const easeOutBack = (k: number) => 1 + 2.4 * Math.pow(k - 1, 3) + 1.4 * Math.pow(k - 1, 2);
 
@@ -62,6 +67,8 @@ export class Fazenda {
   private parts: Particula[] = [];
   private nuvens: THREE.Object3D[] = [];
   private galinhas: Galinha[] = [];
+  /** no que as galinhas não entram (feno, moita): círculos no chão */
+  private obstaculos: { x: number; z: number; r: number }[] = [];
   private relogio = new THREE.Clock();
   private ray = new THREE.Raycaster();
   private chao = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.15);
@@ -73,7 +80,7 @@ export class Fazenda {
     const r = (this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }));
     r.setPixelRatio(Math.min(devicePixelRatio, 2));
     r.shadowMap.enabled = true;
-    r.shadowMap.type = THREE.PCFSoftShadowMap;
+    r.shadowMap.type = THREE.PCFShadowMap;
     r.toneMapping = THREE.NeutralToneMapping;
     el.appendChild(r.domElement);
 
@@ -89,12 +96,12 @@ export class Fazenda {
     sol.castShadow = true;
     sol.shadow.mapSize.set(2048, 2048);
     const sc = sol.shadow.camera;
-    sc.left = sc.bottom = -19;
-    sc.right = sc.top = 19;
+    sc.left = sc.bottom = -24;
+    sc.right = sc.top = 24;
     sc.near = 1;
     sc.far = 60;
     sol.shadow.bias = -0.0006;
-    sol.shadow.normalBias = 0.03;
+    sol.shadow.normalBias = 0.06;
     this.scene.add(sol);
     this.ceu = new Ceu(this.scene, sol, hemi, this.reduzido);
 
@@ -113,12 +120,12 @@ export class Fazenda {
     c.target.set(0, 0, 0.2);
     c.enableDamping = true;
     c.dampingFactor = 0.08;
-    c.minDistance = 9;
-    c.maxDistance = 32;
-    c.minPolarAngle = 0.45;
-    c.maxPolarAngle = 1.15;
-    c.minAzimuthAngle = -0.9;
-    c.maxAzimuthAngle = 0.9;
+    // câmera solta: dá a volta inteira no sítio, chega perto e desce quase até o chão
+    c.minDistance = 6;
+    c.maxDistance = 46;
+    c.minPolarAngle = 0.15;
+    c.maxPolarAngle = 1.42;
+    c.rotateSpeed = 0.8;
     c.screenSpacePanning = false;
     c.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
 
@@ -167,7 +174,6 @@ export class Fazenda {
     por(M.celeiro(), 9.3, -6.8, -0.5);
     por(M.lago(), -10, 5, 0, 0.09);
     por(M.poco(), -6.3, -2.2, 0.4);
-    por(M.feno(), 8.3, -2.4, -0.3);
     por(M.espantalho(), -meiaL - 1.3, 2.2 - meiaP, 0.5);
 
     const arvores: [number, number][] = [
@@ -178,6 +184,8 @@ export class Fazenda {
 
     // morros ao longe, para o horizonte não ser uma linha reta
     for (const [x, z, sx, sy, sz] of [[-30, -40, 22, 6, 12], [5, -48, 26, 8, 12], [36, -36, 20, 5, 12], [-48, -5, 12, 5, 20], [48, 4, 12, 4, 20]]) por(M.morro(sx, sy, sz), x, z);
+    // e na frente também, agora que a câmera dá a volta
+    for (const [x, z, sx, sy, sz] of [[-34, 40, 22, 5, 12], [4, 50, 26, 7, 12], [38, 38, 20, 6, 12]]) por(M.morro(sx, sy, sz), x, z, Math.PI);
 
     // tufos de capim e flores, instanciados (um desenho cada)
     const livre = (x: number, z: number) => !(Math.abs(x) < meiaL + 0.6 && Math.abs(z) < meiaP + 0.6) && !(Math.abs(x) < 1.2 && z > 0);
@@ -214,21 +222,45 @@ export class Fazenda {
     tufos.receiveShadow = flores.receiveShadow = true;
     s.add(tufos, flores);
 
-    for (let j = 0; j < 7; j++) {
-      const n = por(M.nuvem(), -50 + j * 16 + Math.random() * 8, -40 + Math.random() * 35, 0, 13 + Math.random() * 5);
+    for (let j = 0; j < 12; j++) {
+      const n = por(M.nuvem(), -55 + j * 10 + Math.random() * 6, (j % 2 ? 1 : -1) * (14 + Math.random() * 30), 0, 13 + Math.random() * 6);
       n.scale.setScalar(1.1 + Math.random() * 0.5);
       this.nuvens.push(n);
     }
 
     // galinhas ciscando no terreiro do celeiro
+    const fx = 8.3;
+    const fz = -2.4;
+    const fr = -0.3;
+    por(M.feno(), fx, fz, fr);
+    for (const [lx, lz, r] of [[0, 0, 0.7], [1.15, 0.2, 0.7], [0.55, 0.1, 0.6], [-1.05, 0.5, 0.7]])
+      this.obstaculos.push({ x: fx + lx * Math.cos(fr) + lz * Math.sin(fr), z: fz - lx * Math.sin(fr) + lz * Math.cos(fr), r });
+    this.obstaculos.push({ x: 6.2, z: -3.6, r: 0.8 });
     const cercado = { x0: meiaL + 1.4, x1: meiaL + 6.5, z0: -3.6, z1: 3.2 };
     for (const cor of [0xfdf8ea, 0xfdf8ea, 0xc98a52, 0x4a4038]) {
-      const o = por(M.galinha(cor), THREE.MathUtils.randFloat(cercado.x0, cercado.x1), THREE.MathUtils.randFloat(cercado.z0, cercado.z1), Math.random() * 6);
-      this.galinhas.push({ o, alvo: o.position.clone(), espera: Math.random() * 3, bica: 0, fase: Math.random() * 10, cercado });
+      const o = por(M.galinha(cor), 0, 0, Math.random() * 6);
+      const g: Galinha = { o, alvo: new THREE.Vector3(), espera: Math.random() * 3, bica: 0, fase: Math.random() * 10, anda: 0, cercado };
+      // nasce num lugar livre, longe das outras
+      for (let k = 0; k < 30; k++) {
+        this.sortear(g);
+        if (this.galinhas.every((q) => q.o.position.distanceTo(g.alvo) > 1)) break;
+      }
+      o.position.copy(g.alvo);
+      this.galinhas.push(g);
     }
   }
 
-  /** As galinhas andam até um ponto, param, bicam o chão e escolhem outro. */
+  /** Escolhe um ponto do cercado fora dos obstáculos para a galinha ir. */
+  private sortear(g: Galinha) {
+    const c = g.cercado;
+    for (let k = 0; k < 20; k++) {
+      g.alvo.set(THREE.MathUtils.randFloat(c.x0, c.x1), 0, THREE.MathUtils.randFloat(c.z0, c.z1));
+      if (this.obstaculos.every((o) => Math.hypot(g.alvo.x - o.x, g.alvo.z - o.z) > o.r + GALINHA + 0.15)) break;
+    }
+    g.anda = 0;
+  }
+
+  /** As galinhas andam até um ponto, param, bicam o chão e escolhem outro, sem atravessar o feno nem umas às outras. */
   private ciscar(dt: number, t: number) {
     for (const g of this.galinhas) {
       const o = g.o;
@@ -245,6 +277,9 @@ export class Fazenda {
         o.position.z += (dz / dist) * passo;
         o.position.y = Math.abs(Math.sin(t * 11 + g.fase)) * 0.05;
         o.rotation.x = Math.sin(t * 11 + g.fase) * 0.06;
+        // presa atrás de alguma coisa: desiste e fica por ali
+        g.anda += dt;
+        if (g.anda > 7) g.alvo.copy(o.position).setY(0);
         continue;
       }
       o.position.y = 0;
@@ -255,7 +290,42 @@ export class Fazenda {
       o.rotation.x = Math.sin((1 - g.bica / 0.5) * Math.PI) * (g.bica > 0 ? 0.5 : 0);
       if (g.espera <= 0) {
         g.espera = 1.5 + Math.random() * 4;
-        g.alvo.set(THREE.MathUtils.randFloat(g.cercado.x0, g.cercado.x1), 0, THREE.MathUtils.randFloat(g.cercado.z0, g.cercado.z1));
+        this.sortear(g);
+      }
+    }
+    // colisão: empurra para fora dos obstáculos (a galinha contorna deslizando) e separa as que se encostam
+    const empurra = (p: THREE.Vector3, x: number, z: number, min: number, k: number) => {
+      let ex = p.x - x;
+      let ez = p.z - z;
+      let d = Math.hypot(ex, ez);
+      if (d >= min) return 0;
+      if (d < 1e-4) {
+        ex = 1;
+        ez = 0;
+        d = 1;
+      }
+      const f = ((min - d) / d) * k;
+      p.x += ex * f;
+      p.z += ez * f;
+      return f;
+    };
+    for (let i = 0; i < this.galinhas.length; i++) {
+      const p = this.galinhas[i].o.position;
+      for (const o of this.obstaculos) empurra(p, o.x, o.z, o.r + GALINHA, 1);
+      for (let j = i + 1; j < this.galinhas.length; j++) {
+        const q = this.galinhas[j].o.position;
+        const f = empurra(p, q.x, q.z, GALINHA * 2, 0.5);
+        if (f) {
+          // a outra recua o mesmo tanto, para o lado oposto
+          const ex = p.x - q.x;
+          const ez = p.z - q.z;
+          const d = Math.hypot(ex, ez) || 1;
+          const falta = (GALINHA * 2 - d) / d;
+          if (falta > 0) {
+            q.x -= ex * falta;
+            q.z -= ez * falta;
+          }
+        }
       }
     }
   }
@@ -382,7 +452,7 @@ export class Fazenda {
     this.controls.update();
     // não deixa a câmera passear para longe da roça
     const tg = this.controls.target;
-    const lim = new THREE.Vector3(THREE.MathUtils.clamp(tg.x, -6, 6), 0, THREE.MathUtils.clamp(tg.z, -6, 7));
+    const lim = new THREE.Vector3(THREE.MathUtils.clamp(tg.x, -16, 16), 0, THREE.MathUtils.clamp(tg.z, -16, 16));
     if (!lim.equals(tg)) {
       const d = lim.clone().sub(tg);
       tg.add(d);

@@ -8,7 +8,8 @@ Responder em **português do Brasil**. Gerenciador de pacotes: **pnpm**.
 
 Irmão do Kaitenmate (`../kaitenmate`), da Retrucada (`../retrucada`) e do Gatobu (`../gatobu`): dá para ler e copiar
 de lá, mas **nunca altere nada nessas pastas**. O visual saiu do cel shading do Gatobu e virou ilustração a nanquim
-(`src/toon.ts`): contorno grosso de pena, hachura na sombra (some com `semTinta`), céu e chão de palha amarelos,
+(`src/toon.ts`): contorno grosso de pena, luz e sombra chapadas de gibi (sem hachura: riscado preso na tela anda com a câmera e o
+Rafael não gostou), céu e chão de palha amarelos,
 cores da paleta `COR` em `src/models.ts`, risquinhos com `risco()`.
 
 - Jogo original: nada de nomes, personagens, arte ou telas de jogos de fazenda existentes.
@@ -27,7 +28,7 @@ cores da paleta `COR` em `src/models.ts`, risquinhos com `risco()`.
 - Interface (`src/style.css`): o mesmo desenho a nanquim da roça. Etiquetas de papel creme com contorno torto e sombra
   de tinta deslocada: são SVGs usados como `border-image` (variáveis `--cx-*`; a classe escolhe a cor com `--cx`), o
   nível é uma roseta de prêmio (`--roseta`), `--risco` é a hachura. Verde da folha, vermelho do celeiro, amarelo só
-  na moeda; fontes Lilita One e Nunito. Sem emoji; ícones desenhados. Animações respeitam prefers-reduced-motion.
+  na moeda; fontes Londrina Solid (títulos, 900) e Fredoka (texto), as duas com o "a" de um andar; a marca se escreve "arado", em minúsculas. Sem emoji; ícones desenhados. Animações respeitam prefers-reduced-motion.
 - Conta opcional (login por código no email, molde do Gatobu): guarda o sítio na nuvem. `server/` (API `/v1`, igual
   no Node local e na Lambda; layout das chaves no topo de `server/app.ts`), `src/conta.ts` (entrar e sincronizar: ao
   entrar fica o mais adiantado, `escolherAoEntrar` em `rules.ts`; depois vale o último a mexer). Sem servidor, o jogo

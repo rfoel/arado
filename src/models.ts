@@ -3,7 +3,7 @@
 // lado; as plantas saem com a base em y = 0. As construções olham para +z (a câmera).
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { bake, cel, col, keyed, merge, outlineAll, outlineMat, part, proto, semTinta, texMat, TINTA } from './toon';
+import { bake, cel, col, keyed, merge, outlineAll, outlineMat, part, proto, texMat, TINTA } from './toon';
 import type { CropId } from './rules';
 
 export const TILE = 1.55;
@@ -788,7 +788,7 @@ export function cerca(meiaL: number, meiaP: number, abertura: number): THREE.Obj
 
 export function nuvem(): THREE.Object3D {
   const g = new THREE.Group();
-  const branco = keyed('nuvem', () => semTinta(cel({ color: 0xfffaf0 })));
+  const branco = keyed('nuvem', () => cel({ color: 0xfffaf0 }));
   const n = 3 + Math.floor(Math.random() * 3);
   for (let j = 0; j < n; j++) {
     // mais alta no meio, e a base reta como nuvem de desenho
@@ -816,7 +816,7 @@ export function morro(sx: number, sy: number, sz: number): THREE.Object3D {
 export function lago(): THREE.Object3D {
   const g = new THREE.Group();
   p(g, mancha(2.95, 2.1, 0.05, 0.07), 0xd3b877, [0, 0, 0], [1, 1, 1]);
-  const azul = keyed('agua', () => semTinta(cel({ color: 0x8fcbd2 })));
+  const azul = keyed('agua', () => cel({ color: 0x8fcbd2 }));
   p(g, mancha(2.55, 1.72, 0.03, 0.07), azul, [0, 0.04, 0], [1, 1, 1]);
   // ondinhas
   for (const [x, z, r, a] of [[-0.9, -0.3, 0.5, 0.4], [0.8, 0.5, 0.42, 2.2], [0.2, -0.8, 0.36, 4], [-0.3, 0.7, 0.3, 1.2], [1.4, -0.5, 0.3, 5]]) {
