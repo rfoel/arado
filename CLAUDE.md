@@ -36,6 +36,6 @@ nessas pastas**.
 - Pegada: o script do site entra com o id em `PEGADA_SITE` (`sst.config.ts`); eventos do navegador em
   `src/analytics.ts`, do servidor em `server/analytics.ts` (secret `PegadaKey`). Nada de email nas props.
 - Repositório privado rfoel/arado. Cada push na `main` testa e faz o deploy de produção
-  (`.github/workflows/deploy.yml`, OIDC: papel `DeployRole` do `sst.config.ts`, em `AWS_DEPLOY_ROLE` no environment
-  `production`). Push na `main` é deploy: só com o OK do Rafael.
+  (`.github/workflows/deploy.yml`, OIDC: papel `DeployRole` do `sst.config.ts`, em `AWS_DEPLOY_ROLE`, variável do
+  repositório; o papel só aceita o environment `production`). Push na `main` é deploy: só com o OK do Rafael.
 - Depurar no console: `arado.save`, `arado.adiantar(segundos)`, `arado.hora(0 a 1)` (fixa a hora do céu; `null` volta).
