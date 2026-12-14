@@ -2,6 +2,14 @@
 
 _Gerado de `src/changelog.ts`: não edite à mão._
 
+## 0.6.0 — 2026-12-14
+
+**Galinhas com vida própria**
+
+- As galinhas ganharam perna que dobra: o pé fica firme no chão a cada passo e a cabeça dá aquele tranquinho de galinha andando.
+- Paradas, elas bicam o chão de verdade, ciscam a terra para trás, sacodem as penas e se esticam batendo as asas. De vez em quando saem numa corridinha.
+- O espantalho foi para o canto da frente da roça, bem longe do poço.
+
 ## 0.5.0 — 2026-12-14
 
 **Galinha que anda como galinha**
