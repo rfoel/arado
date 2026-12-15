@@ -553,16 +553,16 @@ export class Fazenda {
     m.tronco.position.y = Math.cos(A * 2 + 0.6) * 0.012 * k;
     m.tronco.rotation.z = Math.sin(A + 0.9) * 0.028 * k;
     m.tronco.rotation.y = Math.sin(A + 2.2) * 0.02 * k;
-    m.tronco.rotation.x = 0.045 * v.baixa + Math.sin(A * 2) * 0.008 * k;
+    m.tronco.rotation.x = 0.07 * v.baixa + Math.sin(A * 2) * 0.008 * k;
     // cabeça: desce para o capim devagar; andando, balança com o passo; parada, mastiga
     const quer = this.noite ? 0.22 : k < 0.3 && v.espera > 0 && v.pasta ? 1 : 0;
     v.baixa += (quer - v.baixa) * Math.min(1, dt * (quer > v.baixa ? 1.6 : 2.4));
     const b = v.baixa * v.baixa * (3 - 2 * v.baixa);
     const parada = (1 - k) * (this.noite ? 0 : 1);
     const mastiga = Math.sin(t * 6.5 + v.fase);
-    m.pescoco.rotation.x = M.VACA_PESCOCO + 1.34 * b + Math.sin(A * 2 + 1.2) * 0.05 * k + Math.sin(t * 0.7 + v.fase) * 0.03 * parada * (1 - b);
+    m.pescoco.rotation.x = M.VACA_PESCOCO + (M.VACA_PESCOCO_PASTA - M.VACA_PESCOCO) * b + Math.sin(A * 2 + 1.2) * 0.05 * k + Math.sin(t * 0.7 + v.fase) * 0.03 * parada * (1 - b);
     m.pescoco.rotation.y = Math.sin(A + 2.2) * -0.03 * k + Math.sin(t * 0.43 + v.fase * 2) * 0.22 * parada * b;
-    m.cabeca.rotation.x = M.VACA_CABECA - 0.53 * b + Math.sin(A * 2 + 2) * -0.04 * k + mastiga * 0.035 * parada;
+    m.cabeca.rotation.x = M.VACA_CABECA + (M.VACA_CABECA_PASTA - M.VACA_CABECA) * b + Math.sin(A * 2 + 2) * -0.04 * k + mastiga * 0.035 * parada;
     m.cabeca.rotation.z = Math.sin(t * 3.25 + v.fase) * 0.05 * parada * (1 - b);
     // orelhas: uma sacudida de vez em quando, cada uma na sua hora
     m.orelhas.forEach((e, i) => {
@@ -585,7 +585,13 @@ export class Fazenda {
       let andando = false;
       if (v.espera > 0 || this.noite) {
         v.espera -= dt;
-        if (v.espera <= 0 && !this.noite) this.pontoNoCurral(v.alvo);
+        if (v.espera <= 0 && !this.noite) {
+          // escolhe um canto livre: longe de onde as outras estão e de onde vão parar
+          for (let j = 0; j < 12; j++) {
+            this.pontoNoCurral(v.alvo);
+            if (this.vacas.every((q) => q === v || (q.alvo.distanceTo(v.alvo) > VACA_LARGA * 1.2 && Math.hypot(q.m.o.position.x - v.alvo.x, q.m.o.position.z - v.alvo.z) > VACA_LARGA))) break;
+          }
+        }
       } else {
         const dx = v.alvo.x - o.position.x;
         const dz = v.alvo.z - o.position.z;

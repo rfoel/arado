@@ -80,11 +80,14 @@ cores da paleta `COR` em `src/models.ts`, risquinhos com `risco()`.
   `PASTOS`, mata instanciada (`M.mata`, árvores de poucas faces), casa do vizinho, moinho e duas fileiras de morros
   (`M.serra`; névoa de 45 a 130). Tudo de longe vai numa malha só por tipo e não faz sombra. No mesmo dia: vaca
   remodelada e maior (`VACA`, curral `CURRAL_L`/`CURRAL_P`) e galinhas menores (`TAM_GALINHA`).
-- Vaca (refeita em 2026-12-15, o Rafael: "as pernas estão estranhas", "a vaca é outro bicho" que a galinha): `vaca(tipo)`
-  no `models.ts` (corpo de esfera deformada `VACA_CORPO` com o couro pintado em textura, `couro`; perna em três partes,
-  coxa, canela e casco, dobrada por `pisarVaca`: joelho para a frente, jarrete para trás). O andar é `posarVaca` no
-  `scene.ts`: quatro tempos (trás, frente do mesmo lado, depois o outro lado), casco parado no chão enquanto apoia
-  (`VACA_PASSO`, `VACA_APOIO`; o ciclo avança pela distância andada, senão o casco patina).
+- Vaca (refeita duas vezes em 2026-12-15; o Rafael: "as pernas estão estranhas", "a vaca é outro bicho" que a galinha,
+  e depois "ainda está muito feia" para a versão de proporção realista): tem que ser gordinha e simples como a
+  galinha, de cabeça grande com a cara para a frente, formas redondas (forma quadrada faz a sombra chapada cair em
+  polígono) e sem anel de contorno nas juntas. `vaca(tipo)` no `models.ts`: corpo `VACA_CORPO` com o couro em
+  textura (`couro`); cada perna é uma `SkinnedMesh` só com três ossos (`pernaGeo`: coxa, canela, casco), dobrada
+  por `pisarVaca` (joelho para a frente, jarrete para trás). O andar é `posarVaca` no `scene.ts`: quatro tempos
+  (trás, frente do mesmo lado, depois o outro lado), casco parado no chão enquanto apoia (`VACA_PASSO`,
+  `VACA_APOIO`; o ciclo avança pela distância andada, senão o casco patina).
 - Sol: dia do jogo de 12 min (`horaDoJogo`), só enfeite; céu, luz e chuva em `src/ceu.ts`, interface das cartas em
   `src/cartas.ts`.
 - Não mude o `id` de uma cultura ou de uma carta nem o formato do save sem migrar (`validar` em `rules.ts`, chave `arado:v1`

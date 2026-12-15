@@ -1565,12 +1565,12 @@ export function moldura(): THREE.Object3D {
 // ---------- curral e apiário ----------
 
 export interface PernaVaca {
-  /** pivô no ombro (frente) ou no quadril (trás) */
-  coxa: THREE.Group;
-  /** pivô no joelho (frente) ou no jarrete (trás) */
-  canela: THREE.Group;
-  /** pivô no boleto, logo acima do casco */
-  casco: THREE.Group;
+  /** osso com o pivô no ombro (frente) ou no quadril (trás) */
+  coxa: THREE.Object3D;
+  /** osso com o pivô no joelho (frente) ou no jarrete (trás) */
+  canela: THREE.Object3D;
+  /** osso com o pivô no boleto, logo acima do casco */
+  casco: THREE.Object3D;
   frente: boolean;
   /** altura do pivô, tamanho da coxa e da canela, e onde ela pisa parada (z do boleto a partir do pivô) */
   alto: number;
@@ -1592,9 +1592,11 @@ export interface Vaca3D {
 }
 /** altura do boleto (a junta de cima do casco) com o casco no chão */
 export const VACA_BOLETO = 0.1;
-/** pescoço e cabeça da vaca parada (o pescoço sobe, o focinho aponta para baixo) */
-export const VACA_PESCOCO = -0.08;
-export const VACA_CABECA = 0.78;
+/** pescoço e cabeça da vaca parada (o pescoço sobe, a cara olha para a frente) e pastando */
+export const VACA_PESCOCO = -0.4;
+export const VACA_CABECA = 0.6;
+export const VACA_PESCOCO_PASTA = 1.3;
+export const VACA_CABECA_PASTA = 0.15;
 
 /** As normais de vértices no mesmo lugar viram uma só: some a costura da esfera deformada. */
 function alisar(g: THREE.BufferGeometry): THREE.BufferGeometry {
@@ -1617,37 +1619,35 @@ function alisar(g: THREE.BufferGeometry): THREE.BufferGeometry {
 }
 
 /**
- * Corpo da vaca, comprido em z e com o centro na origem: barril de pontas cheias, lombo reto com a cernelha e a
- * anca marcadas e a barriga caída. Sai de uma esfera com os polos no peito e na garupa, então o couro (`couro`)
- * se pinta em u (em volta: 0 lado -x, 0,25 barriga, 0,5 lado +x, 0,75 lombo) e v (0 garupa, 1 peito).
+ * Corpo da vaca, comprido em z e com o centro na origem: um feijão gordo, redondo de todo lado (forma redonda deixa
+ * a sombra chapada cair em curva limpa), com o lombo um pouco mais reto e a barriga cheia. Sai de uma esfera com os
+ * polos no peito e na garupa, então o couro (`couro`) se pinta em u (em volta: 0 lado -x, 0,25 barriga, 0,5 lado +x,
+ * 0,75 lombo) e v (0 garupa, 1 peito).
  */
 const VACA_CORPO = (() => {
   const g = new THREE.SphereGeometry(1, 40, 26);
   g.rotateX(Math.PI / 2);
   const q = g.attributes.position;
-  const quadra = (c: number) => Math.sign(c) * Math.abs(c) ** 0.82;
   for (let i = 0; i < q.count; i++) {
     const t = q.getZ(i);
     const r = Math.hypot(q.getX(i), q.getY(i)) || 1e-6;
     const cx = q.getX(i) / r;
     const cy = q.getY(i) / r;
-    const R = r < 1e-4 ? 0 : (1 - Math.abs(t) ** 2.8) ** (1 / 2.8);
-    const barriga = Math.exp(-(((t + 0.1) / 0.6) ** 2));
-    const cima = 0.345 + 0.04 * Math.exp(-(((t - 0.62) / 0.22) ** 2)) + 0.025 * Math.exp(-(((t + 0.68) / 0.2) ** 2));
-    const baixo = 0.36 + 0.05 * barriga;
-    q.setXYZ(i, quadra(cx) * R * (0.35 + 0.06 * barriga), quadra(cy) * R * (cy > 0 ? cima : baixo), t * 0.69);
+    const R = r < 1e-4 ? 0 : (1 - Math.abs(t) ** 2.5) ** (1 / 2.5);
+    const barriga = Math.exp(-(((t + 0.08) / 0.65) ** 2));
+    q.setXYZ(i, cx * R * (0.39 + 0.05 * barriga), cy * R * (cy > 0 ? 0.37 : 0.38 + 0.05 * barriga), t * 0.63);
   }
   return alisar(g);
 })();
 
 /** fundo e malha de cada couro: duas malhadas de preto e branco e uma caramelo */
-const COUROS: [number, number][] = [[COR.branco, 0x4a3a30], [COR.branco, 0x4a3a30], [0xc9955f, 0x9a6638]];
+const COUROS: [number, number][] = [[COR.branco, 0x4a3a30], [COR.branco, 0x4a3a30], [0xd3a06a, 0xa5703f]];
 const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
 const couros: THREE.Texture[] = [];
-/** Couro malhado para vestir o corpo (as malhas dão a volta na costura). */
+/** Couro malhado para vestir o corpo: poucas malhas grandes, de borda nítida (dão a volta na costura). */
 function couro(tipo: number): THREE.Texture {
   if (couros[tipo]) return couros[tipo];
-  const T = 256;
+  const T = 512;
   const c = document.createElement('canvas');
   c.width = c.height = T;
   const x = c.getContext('2d')!;
@@ -1656,7 +1656,7 @@ function couro(tipo: number): THREE.Texture {
   x.fillStyle = hex(COUROS[tipo][1]);
   // a segunda malhada é a primeira no espelho (troca os lados, o lombo continua no lugar) e mais para trás
   const bola = (u: number, v: number, ru: number, rv: number, giro = 0) => {
-    if (tipo === 1) [u, v, giro] = [1.5 - u, v - 0.06, -giro];
+    if (tipo === 1) [u, v, giro] = [1.5 - u, v - 0.07, -giro];
     for (const d of [-1, 0, 1]) {
       x.beginPath();
       x.ellipse((u + d) * T, (1 - v) * T, ru * T, rv * T, giro, 0, Math.PI * 2);
@@ -1664,44 +1664,105 @@ function couro(tipo: number): THREE.Texture {
     }
   };
   if (tipo < 2) {
-    // sela no lombo, escorrendo pelos dois lados
-    bola(0.75, 0.43, 0.17, 0.13);
-    bola(0.58, 0.37, 0.09, 0.1, 0.4);
-    bola(0.93, 0.5, 0.1, 0.11, -0.3);
-    bola(0.99, 0.4, 0.06, 0.07);
-    // paleta de um lado, costela do outro, garupa
-    bola(0.5, 0.78, 0.085, 0.075, 0.5);
-    bola(0.6, 0.83, 0.07, 0.05);
-    bola(0.04, 0.74, 0.07, 0.06, -0.4);
-    bola(0.7, 0.13, 0.13, 0.06);
-    bola(0.43, 0.2, 0.055, 0.065, 0.3);
-    bola(0.44, 0.55, 0.03, 0.026);
-    bola(0.1, 0.2, 0.035, 0.04);
+    // sela no lombo, escorrendo por um lado; paleta do outro lado; garupa
+    bola(0.75, 0.42, 0.15, 0.13);
+    bola(0.6, 0.38, 0.1, 0.11, 0.3);
+    bola(0.52, 0.46, 0.06, 0.07);
+    bola(0.02, 0.72, 0.1, 0.09, -0.3);
+    bola(0.93, 0.76, 0.07, 0.07);
+    bola(0.72, 0.1, 0.12, 0.07);
+    bola(0.1, 0.24, 0.05, 0.055);
   } else {
-    bola(0.72, 0.6, 0.15, 0.1, 0.3);
-    bola(0.55, 0.52, 0.07, 0.08);
+    bola(0.74, 0.62, 0.13, 0.1, 0.3);
+    bola(0.58, 0.56, 0.07, 0.08);
     bola(0.0, 0.3, 0.09, 0.08, -0.4);
-    bola(0.86, 0.2, 0.09, 0.06);
-    bola(0.46, 0.22, 0.04, 0.045);
+    bola(0.84, 0.18, 0.09, 0.06);
   }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
   return (couros[tipo] = t);
 }
 
-/** peças das pernas, de cima para baixo a partir da junta (em y = 0) */
 const VACA_GEO = {
-  braco: torno([[0, -0.395], [0.068, -0.395], [0.076, -0.31], [0.096, -0.16], [0.122, -0.02], [0.122, 0.08], [0, 0.12]], 18),
-  coxa: torno([[0, -0.43], [0.07, -0.43], [0.08, -0.35], [0.112, -0.2], [0.142, -0.04], [0.138, 0.08], [0, 0.14]], 18),
-  canela: torno([[0, -1], [0.064, -1], [0.054, -0.7], [0.057, -0.28], [0.07, 0], [0, 0.04]], 12),
-  casco: torno([[0, -0.1], [0.086, -0.1], [0.084, -0.065], [0.068, -0.02], [0, -0.005]], 14),
-  pescoco: torno([[0, -0.12], [0.2, -0.1], [0.19, 0.05], [0.15, 0.3], [0.135, 0.46], [0, 0.5]], 18),
-  rabo: torno([[0, -0.6], [0.02, -0.58], [0.032, 0], [0, 0.03]], 8),
+  pescoco: torno([[0, -0.12], [0.21, -0.1], [0.205, 0.05], [0.18, 0.26], [0.165, 0.4], [0, 0.44]], 18),
+  rabo: torno([[0, -0.52], [0.02, -0.5], [0.032, 0], [0, 0.03]], 8),
 };
+const VACA_COURO = cel({ vertexColors: true });
+const CASCO = 0x4a3a30;
+const pernasGeo = new Map<string, THREE.BufferGeometry>();
+/**
+ * Perna inteira numa malha só, presa a três ossos (coxa, canela, casco): dobra no joelho sem emenda nem anel de
+ * contorno. Sai do pivô (y = 0) para baixo; grossa em cima, casco escuro e largo embaixo. A cor vai no vértice.
+ */
+function pernaGeo(frente: boolean, a: number, b: number, pele: number): THREE.BufferGeometry {
+  const chave = `${frente}|${pele}`;
+  const pronta = pernasGeo.get(chave);
+  if (pronta) return pronta;
+  const fim = -a - b;
+  // perfil: y, raio, esticada em z (a coxa de trás é funda), casco?
+  const perfil: [number, number, number, boolean][] = frente
+    ? [[0.12, 0.125, 1.15, false], [0, 0.128, 1.15, false], [-a * 0.55, 0.112, 1.1, false], [-a, 0.104, 1.05, false], [-a - b * 0.5, 0.094, 1, false], [fim + 0.035, 0.096, 1, false]]
+    : [[0.14, 0.13, 1.6, false], [0, 0.14, 1.6, false], [-a * 0.5, 0.125, 1.4, false], [-a, 0.102, 1.1, false], [-a - b * 0.5, 0.094, 1, false], [fim + 0.035, 0.096, 1, false]];
+  perfil.push([fim + 0.03, 0.108, 1.08, true], [fim - 0.03, 0.124, 1.12, true], [fim - 0.085, 0.128, 1.14, true], [fim - 0.1, 0.11, 1.14, true]);
+  const aneis: [number, number, number, boolean][] = [];
+  perfil.forEach((p, i) => {
+    const q = perfil[i + 1];
+    // entre a pele e o casco não se interpola: a borda da cor fica seca
+    const n = !q || q[3] !== p[3] ? 1 : 4;
+    for (let k = 0; k < n; k++) {
+      const f = k / n;
+      const s = f * f * (3 - 2 * f);
+      aneis.push(q && n > 1 ? [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * s, p[2] + (q[2] - p[2]) * s, p[3]] : p);
+    }
+  });
+  const SEG = 16;
+  const pos: number[] = [];
+  const cor: number[] = [];
+  const osso: number[] = [];
+  const peso: number[] = [];
+  const cp = new THREE.Color(pele);
+  const cc = new THREE.Color(CASCO);
+  const passo = (x: number, de: number, ate: number) => {
+    const f = THREE.MathUtils.clamp((x - de) / (ate - de), 0, 1);
+    return f * f * (3 - 2 * f);
+  };
+  const ponto = (y: number, r: number, sz: number, casco: boolean, ang: number) => {
+    pos.push(Math.cos(ang) * r, y, Math.sin(ang) * r * sz + (casco ? 0.02 : 0));
+    const c = casco ? cc : cp;
+    cor.push(c.r, c.g, c.b);
+    const w1 = passo(y, -a + 0.09, -a - 0.09);
+    const w2 = casco ? 1 : passo(y, fim + 0.08, fim + 0.03);
+    osso.push(0, 1, 2, 0);
+    peso.push(1 - w1, w1 * (1 - w2), w1 * w2, 0);
+  };
+  for (const [y, r, sz, casco] of aneis) for (let j = 0; j < SEG; j++) ponto(y, r, sz, casco, (j / SEG) * Math.PI * 2);
+  const ultimo = aneis[aneis.length - 1];
+  ponto(ultimo[0], 0, 1, true, 0);
+  const idx: number[] = [];
+  for (let i = 0; i < aneis.length - 1; i++)
+    for (let j = 0; j < SEG; j++) {
+      const p0 = i * SEG + j;
+      const p1 = i * SEG + ((j + 1) % SEG);
+      idx.push(p0, p1, p0 + SEG, p1, p1 + SEG, p0 + SEG);
+    }
+  const base = (aneis.length - 1) * SEG;
+  for (let j = 0; j < SEG; j++) idx.push(base + j, base + ((j + 1) % SEG), aneis.length * SEG);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(cor, 3));
+  g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(osso, 4));
+  g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(peso, 4));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  pernasGeo.set(chave, g);
+  return g;
+}
 
 /**
- * Vaca de frente para +z, em partes com o pivô na junta. Cada perna tem três: coxa, canela e casco, para dobrar o
- * joelho (frente) ou o jarrete (trás) e deixar o casco chapado no chão (`pisarVaca`). `tipo`: 0 e 1 malhadas, 2 caramelo.
+ * Vaca gordinha de frente para +z: corpo redondo, cabeça grande com a cara para a frente, focinho rosa largo, orelhas
+ * caídas, chifrinhos e coleira com sino. As pernas são grossas, cada uma numa malha só com três ossos (`pernaGeo`),
+ * dobradas por `pisarVaca`. `tipo`: 0 e 1 malhadas, 2 caramelo.
  */
 export function vaca(tipo = 0): Vaca3D {
   const o = new THREE.Group();
@@ -1715,75 +1776,82 @@ export function vaca(tipo = 0): Vaca3D {
     pai.add(b);
     return b;
   };
-  const junta = (pai: THREE.Object3D, x: number, y: number, z: number) => {
-    const g = new THREE.Group();
-    g.position.set(x, y, z);
-    pai.add(g);
-    return g;
-  };
   const [pele, mancha] = COUROS[tipo];
   const malhada = tipo < 2;
   const rosa = 0xf2b8c2;
-  const casco = 0x4a3a30;
+  const rosaEscuro = 0xd98a9c;
   parte(tronco, 0, 0, 0, (g) => {
-    p(g, VACA_CORPO, texMat(couro(tipo)), [0, 1.08, 0], [1, 1, 1]);
+    p(g, VACA_CORPO, texMat(couro(tipo)), [0, 1.0, 0], [1, 1, 1]);
     // úbere
-    p(g, GEO.sph, rosa, [0, 0.7, -0.22], [0.17, 0.12, 0.2]);
-    for (const [x, z] of [[-0.07, -0.15], [0.07, -0.15], [-0.07, -0.29], [0.07, -0.29]]) p(g, GEO.sph, rosa, [x, 0.595, z], [0.028, 0.05, 0.028]);
+    p(g, GEO.sph, rosa, [0, 0.62, -0.22], [0.17, 0.12, 0.19]);
+    for (const [x, z] of [[-0.07, -0.15], [0.07, -0.15], [-0.07, -0.29], [0.07, -0.29]]) p(g, GEO.sph, rosa, [x, 0.52, z], [0.03, 0.05, 0.03]);
   });
   const perna = (l: number, frente: boolean): PernaVaca => {
-    const d = frente ? { alto: 0.86, a: 0.395, b: 0.395, pisa: 0, x: 0.225, z: 0.41 } : { alto: 0.9, a: 0.43, b: 0.415, pisa: -0.12, x: 0.265, z: -0.36 };
-    const coxa = junta(o, l * d.x, d.alto, d.z);
-    parte(coxa, 0, 0, 0, (g) => {
-      // paleta ou coxa: a massa de cima fica meio escondida no corpo e mexe com o passo
-      if (frente) p(g, VACA_GEO.braco, pele, [0, 0, 0], [1, 1, 1.2]);
-      else p(g, VACA_GEO.coxa, pele, [0, 0, 0.01], [0.92, 1, 1.5]);
-    });
-    const canela = junta(coxa, 0, -d.a, 0);
-    parte(canela, 0, 0, 0, (g) => {
-      // joelho (ou jarrete, com a ponta para trás), canela fina e boleto
-      p(g, GEO.sph, pele, [0, 0, frente ? 0.012 : -0.018], frente ? [0.076, 0.08, 0.08] : [0.075, 0.085, 0.092]);
-      p(g, VACA_GEO.canela, pele, [0, 0, 0], [1, d.b, 1]);
-      p(g, GEO.sph, pele, [0, -d.b + 0.01, 0], [0.07, 0.07, 0.075]);
-    });
-    const pe = junta(canela, 0, -d.b, 0);
-    parte(pe, 0, 0, 0, (g) => p(g, VACA_GEO.casco, casco, [0, 0, 0.02], [1, 1, 1.25]));
-    const pn: PernaVaca = { coxa, canela, casco: pe, frente, alto: d.alto, a: d.a, b: d.b, pisa: d.pisa };
+    const d = frente ? { alto: 0.78, a: 0.35, b: 0.35, pisa: 0, x: 0.215, z: 0.34 } : { alto: 0.8, a: 0.385, b: 0.36, pisa: -0.1, x: 0.235, z: -0.33 };
+    const geo = pernaGeo(frente, d.a, d.b, pele);
+    const malha = new THREE.SkinnedMesh(geo, VACA_COURO);
+    const coxa = new THREE.Bone();
+    const canela = new THREE.Bone();
+    const casco = new THREE.Bone();
+    canela.position.y = -d.a;
+    casco.position.y = -d.b;
+    coxa.add(canela);
+    canela.add(casco);
+    malha.add(coxa);
+    const ossos = new THREE.Skeleton([coxa, canela, casco]);
+    malha.bind(ossos);
+    malha.castShadow = malha.receiveShadow = true;
+    // o contorno dobra junto: mesma geometria, mesmos ossos
+    const traco = new THREE.SkinnedMesh(geo, CONTORNO);
+    traco.bind(ossos, malha.bindMatrix);
+    traco.userData.isOutline = true;
+    traco.raycast = () => {};
+    malha.add(traco);
+    // a perna dobrada sai da caixa da pose de descanso: não corta pela câmera
+    malha.frustumCulled = traco.frustumCulled = false;
+    malha.position.set(l * d.x, d.alto, d.z);
+    o.add(malha);
+    const pn: PernaVaca = { coxa, canela, casco, frente, alto: d.alto, a: d.a, b: d.b, pisa: d.pisa };
     pisarVaca(pn, d.pisa, VACA_BOLETO - d.alto, 0);
     return pn;
   };
-  const pescoco = parte(tronco, 0, 1.2, 0.52, (g) => p(g, VACA_GEO.pescoco, pele, [0, 0, 0], [1, 1, 1.3], [Math.PI / 2, 0, 0]));
+  const pescoco = parte(tronco, 0, 1.06, 0.38, (g) => {
+    p(g, VACA_GEO.pescoco, pele, [0, 0, 0], [1, 1, 1.2], [Math.PI / 2, 0, 0]);
+    // coleira vermelha e sino
+    p(g, GEO.cyl16, COR.vermelho, [0, 0, 0.29], [0.19, 0.055, 0.225], [Math.PI / 2, 0, 0]);
+    p(g, GEO.sph, COR.palha, [0, -0.26, 0.31], [0.065, 0.07, 0.065]);
+    risco(g, COR.palhaEscura, [0, -0.315, 0.31], [0.07, 0.016, 0.02]);
+  });
   pescoco.rotation.x = VACA_PESCOCO;
-  const cabeca = parte(pescoco, 0, 0.02, 0.42, (g) => {
-    // crânio, cara comprida e focinho largo
-    p(g, GEO.sph, pele, [0, 0.02, 0.08], [0.19, 0.18, 0.2]);
-    p(g, GEO.sph, pele, [0, -0.02, 0.27], [0.16, 0.15, 0.22]);
-    p(g, GEO.sph, rosa, [0, -0.045, 0.44], [0.172, 0.13, 0.13]);
+  const cabeca = parte(pescoco, 0, 0.03, 0.36, (g) => {
+    // cabeça grande e redonda, focinho rosa largo na frente
+    p(g, GEO.sph, pele, [0, 0.06, 0.1], [0.255, 0.235, 0.24]);
+    p(g, GEO.sph, rosa, [0, -0.075, 0.3], [0.215, 0.15, 0.16]);
     // topete
-    p(g, GEO.sph, mancha, [0, 0.18, 0.09], [0.11, 0.055, 0.1]);
-    if (malhada) p(g, GEO.sph, mancha, [(tipo ? 1 : -1) * 0.105, 0.05, 0.2], [0.07, 0.11, 0.12]).userData.noOutline = true;
+    p(g, GEO.sph, mancha, [0, 0.275, 0.1], [0.12, 0.06, 0.11]);
+    if (tipo === 1) p(g, GEO.sph, mancha, [0.15, 0.2, 0.12], [0.1, 0.09, 0.12]).userData.noOutline = true;
     for (const l of [-1, 1]) {
-      // narina, olho com brilho
-      p(g, GEO.sph, TINTA, [l * 0.07, -0.02, 0.56], [0.026, 0.036, 0.02]).userData.noOutline = true;
-      p(g, GEO.sph, TINTA, [l * 0.142, 0.06, 0.23], [0.03, 0.048, 0.04]).userData.noOutline = true;
-      p(g, GEO.sph, COR.branco, [l * 0.162, 0.078, 0.245], [0.012, 0.014, 0.012]).userData.noOutline = true;
-      // chifre curto, virado para fora e para cima
-      p(g, GEO.cone, COR.creme, [l * 0.14, 0.19, 0.03], [0.05, 0.13, 0.05], [-0.15, 0, -l * 0.9]);
+      // narina, olho grande com brilho
+      p(g, GEO.sph, rosaEscuro, [l * 0.085, -0.045, 0.447], [0.03, 0.04, 0.02]).userData.noOutline = true;
+      p(g, GEO.sph, TINTA, [l * 0.125, 0.115, 0.305], [0.044, 0.06, 0.03]).userData.noOutline = true;
+      p(g, GEO.sph, COR.branco, [l * 0.125 + 0.016, 0.14, 0.33], [0.015, 0.017, 0.012]).userData.noOutline = true;
+      // chifrinho redondo
+      p(g, GEO.sph, COR.creme, [l * 0.14, 0.29, 0.06], [0.048, 0.085, 0.048], [0, 0, -l * 0.55]);
     }
   });
   cabeca.rotation.x = VACA_CABECA;
   const orelha = (l: number) =>
-    parte(cabeca, l * 0.16, 0.07, 0.0, (g) => {
+    parte(cabeca, l * 0.21, 0.2, -0.02, (g) => {
       const cor = malhada && (tipo === 0 || l > 0) ? mancha : pele;
-      p(g, GEO.sph, cor, [l * 0.13, 0, 0], [0.14, 0.05, 0.085], [0, 0, l * 0.1]);
-      p(g, GEO.sph, rosa, [l * 0.135, -0.005, 0.03], [0.095, 0.03, 0.06], [0, 0, l * 0.1]).userData.noOutline = true;
+      p(g, GEO.sph, cor, [l * 0.13, 0, 0], [0.15, 0.055, 0.09], [0, 0, -l * 0.12]);
+      p(g, GEO.sph, rosa, [l * 0.14, -0.005, 0.035], [0.1, 0.032, 0.062], [0, 0, -l * 0.12]).userData.noOutline = true;
     });
   const orelhas: [THREE.Object3D, THREE.Object3D] = [orelha(-1), orelha(1)];
-  const rabo = parte(tronco, 0, 1.33, -0.645, (g) => {
+  const rabo = parte(tronco, 0, 1.24, -0.6, (g) => {
     p(g, VACA_GEO.rabo, pele, [0, 0, 0], [1, 1, 1]);
-    p(g, GEO.sph, mancha, [0, -0.64, 0], [0.06, 0.12, 0.06]);
+    p(g, GEO.sph, mancha, [0, -0.56, 0], [0.065, 0.12, 0.065]);
   });
-  rabo.rotation.x = 0.14;
+  rabo.rotation.x = 0.16;
   return { o, tronco, pescoco, cabeca, orelhas, rabo, pernas: [perna(-1, false), perna(-1, true), perna(1, false), perna(1, true)] };
 }
 
