@@ -2,6 +2,14 @@
 
 _Gerado de `src/changelog.ts`: não edite à mão._
 
+## 0.22.0 — 2026-12-15
+
+**Atalhos para plantar e produzir**
+
+- Nos pedidos e na encomenda do vizinho, o que falta no celeiro tem um botão Plantar: ele pega a semente certa na bandeja e volta para a roça.
+- O pedido conta o que já está crescendo na horta ("2 na horta"), e a bandeirinha da semente some quando o que você plantou já cobre o pedido.
+- Moinho e engenho mais diretos: o que dá para fazer fica sempre à vista e um toque em Fazer já põe na primeira vaga livre. Se faltar trigo, milho ou cana no celeiro, o mesmo toque leva para plantar.
+
 ## 0.21.0 — 2026-12-15
 
 **Depois do nível 10**
