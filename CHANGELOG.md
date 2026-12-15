@@ -2,6 +2,12 @@
 
 _Gerado de `src/changelog.ts`: não edite à mão._
 
+## 0.22.1 — 2026-12-15
+
+**Curral maior**
+
+- O curral ficou quase duas vezes maior: as vacas têm espaço para pastar sem se amontoar no meio.
+
 ## 0.22.0 — 2026-12-15
 
 **Atalhos para plantar e produzir**

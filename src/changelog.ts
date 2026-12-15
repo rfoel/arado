@@ -22,8 +22,8 @@ export const NEXT = 'next';
 /** Todas as entradas, a mais nova primeiro (incluindo a NEXT, para os scripts). */
 export const ENTRIES: Release[] = [
   {
-    version: NEXT,
-    date: '',
+    version: '0.22.1',
+    date: '2026-12-15',
     title: 'Curral maior',
     changes: ['O curral ficou quase duas vezes maior: as vacas têm espaço para pastar sem se amontoar no meio.'],
   },
