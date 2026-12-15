@@ -124,6 +124,18 @@ export const som = {
   nivel() {
     [523, 659, 784, 1046].forEach((f, k) => tom(f, 0.22, 'triangle', 0.1, k * 0.1));
   },
+  /** grasnido: dois "cró" roucos */
+  corvo() {
+    tom(520, 0.16, 'sawtooth', 0.06, 0, 360);
+    tom(540, 0.2, 'sawtooth', 0.06, 0.2, 340);
+    ruido(0.35, 0.12, 1400);
+  },
+  /** bater de asas indo embora */
+  espanta() {
+    ruido(0.3, 0.4, 900);
+    tom(700, 0.1, 'triangle', 0.07, 0, 1100);
+    tom(1100, 0.12, 'triangle', 0.05, 0.08, 1500);
+  },
   erro() {
     tom(200, 0.16, 'sawtooth', 0.05, 0, 150);
   },

@@ -50,7 +50,7 @@ button { font-family: inherit; color: inherit; font-weight: inherit; }
 [hidden] { display: none !important; }
 
 /* caixa desenhada à mão */
-.rotulo, .moedas, .icone, .pacote, .passo, .dica, .aviso, .cartao, .botao, .carta, .mini, .chip, .mira, .seg, .cartao input, .resumo, .novidades-lista article, .pedido {
+.rotulo, .moedas, .icone, .pacote, .passo, .dica, .aviso, .cartao, .botao, .carta, .mini, .chip, .mira, .xo, .seg, .cartao input, .resumo, .novidades-lista article, .pedido {
   border: 0 solid transparent;
   border-image: var(--cx) 32 fill / 16px / 0 3px 3px 0 stretch;
   background: none;
@@ -235,6 +235,13 @@ button { font-family: inherit; color: inherit; font-weight: inherit; }
 .pacote:not(.sel):hover { transform: translateY(-5px); }
 .pacote.sem-moeda .info { color: var(--tomate); }
 .pacote.sem-moeda img { opacity: 0.6; }
+/* a enxada, na ponta da bandeja: uma ferramenta, não uma semente */
+.pacote svg.ferr { width: 48px; height: 48px; display: block; margin: 1px auto -1px; pointer-events: none; }
+.pacote.enxada { --cx: var(--cx-branca); }
+.pacote.enxada .info { color: var(--apagado); }
+.pacote.enxada.sel { --cx: var(--cx-sel); }
+.pacote.enxada.sel::before { background: var(--risco), #f0b9a8; }
+.pacote.enxada.sel .info { color: var(--tomate); }
 /* o resto das trancadas: um pacotinho só, que abre o caderno */
 .pacote.mais { --cx: var(--cx-apagada); display: flex; flex-direction: column; justify-content: center; gap: 3px; }
 .pacote.mais b { font-family: var(--titulo); font-weight: 900; font-size: 27px; line-height: 1; opacity: 0.6; }
@@ -313,6 +320,25 @@ button { font-family: inherit; color: inherit; font-weight: inherit; }
 .dica .barrinha { margin-top: 5px; height: 9px; border: 2px solid var(--tinta); border-radius: 6px 4px 5px 4px; background: var(--kraft-escuro); overflow: hidden; }
 .dica .barrinha i { display: block; height: 100%; background: var(--risco), #6cb85a; border-right: 2px solid var(--tinta); }
 .dica .apagado { color: var(--apagado); font-weight: 500; }
+.dica .bonus.ruim { color: var(--tomate); }
+
+/* a etiqueta em cima do corvo: o tempo que falta para ele comer a planta */
+.xo {
+  --cx: var(--cx-creme);
+  position: fixed;
+  transform: translate(-50%, -100%) rotate(-3deg);
+  padding: 4px 12px 9px 10px;
+  text-align: center;
+  pointer-events: none;
+  z-index: 6;
+  animation: xo 0.7s ease-in-out infinite alternate;
+}
+.xo b { display: block; font-family: var(--titulo); font-weight: 900; font-size: 25px; line-height: 1.05; color: var(--tomate); }
+.xo .barrinha { display: block; width: 66px; height: 9px; margin-top: 2px; border: 2px solid var(--tinta); border-radius: 6px 4px 5px 4px; background: var(--kraft-escuro); overflow: hidden; }
+.xo .barrinha i { display: block; height: 100%; background: var(--risco), #6cb85a; border-right: 2px solid var(--tinta); transition: width 0.5s linear; }
+.xo.acabando .barrinha i { background: var(--risco), var(--tomate); }
+@keyframes xo { to { transform: translate(-50%, -100%) rotate(3deg) scale(1.08); } }
+@media (prefers-reduced-motion: reduce) { .xo { animation: none; } }
 .aviso {
   --cx: var(--cx-vermelha);
   position: fixed;
@@ -833,7 +859,7 @@ button.carta:not(:disabled):hover { transform: translateY(-5px) rotate(-1deg); }
   .icone { width: 46px; height: 46px; }
   .sementes { gap: 5px; padding: 15px 10px 5px; }
   .pacote { width: 68px; padding: 14px 5px 7px 2px; }
-  .pacote img { width: 40px; height: 40px; }
+  .pacote img, .pacote svg.ferr { width: 40px; height: 40px; }
   .pacote .nome { font-size: 14.5px; }
   .pacote .info { font-size: 10.5px; }
   .pacote .info i { margin-left: 3px; }

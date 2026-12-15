@@ -139,6 +139,37 @@ const icones = iconesDasSementes(
 const BANDEIRA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V3.500" stroke="#3a2a20" stroke-width="2.600" stroke-linecap="round"/><path d="M6 4.500c4-2 6 2 12 0v8.500c-6 2-8-2-12 0z" fill="#cb4a31" stroke="#3a2a20" stroke-width="2" stroke-linejoin="round"/></svg>';
 const bandejaEl = $('sementes');
 const pacotes = new Map<R.CropId, HTMLButtonElement>();
+
+// A enxada fica na ponta da bandeja, como uma semente: com ela na mão, o toque arranca a planta que ainda está
+// crescendo (pedido do Rafael em 2026-12-15: plantou tudo de uma coisa só e chegou um pedido urgente de outra).
+// Não fica na mão para sempre: larga sozinha depois de um tempo sem uso, para ninguém arrancar sem querer na volta.
+const ENXADA_SVG =
+  '<svg class="ferr" viewBox="0 0 48 48" aria-hidden="true"><path d="M11 42 33 11" stroke="#3a2a20" stroke-width="8.500" stroke-linecap="round"/><path d="M11 42 33 11" stroke="#cd9a5e" stroke-width="4.500" stroke-linecap="round"/><path d="M27 7.500c4-2.500 9-2 13 1l2.500 12c-4 1-8.500-.500-11-3.500z" fill="#bdb6a6" stroke="#3a2a20" stroke-width="2.600" stroke-linejoin="round"/><path d="M33.500 10.500c2-.500 4 0 5.500 1" fill="none" stroke="#3a2a20" stroke-width="1.600" stroke-linecap="round" opacity=".55"/></svg>';
+const ENXADA_LARGA = 25_000;
+let enxada = false;
+let enxadaTimer = 0;
+const enxadaEl = document.createElement('button');
+enxadaEl.className = 'pacote enxada';
+enxadaEl.innerHTML = `${ENXADA_SVG}<span class="nome">Enxada</span><span class="info">arranca</span>`;
+enxadaEl.setAttribute('aria-label', 'Enxada: arranca a planta do canteiro');
+enxadaEl.onclick = () => {
+  som.clique();
+  pegarEnxada(!enxada);
+};
+bandejaEl.appendChild(enxadaEl);
+function pegarEnxada(v: boolean) {
+  clearTimeout(enxadaTimer);
+  enxada = v;
+  if (v) {
+    enxadaTimer = window.setTimeout(() => pegarEnxada(false), ENXADA_LARGA);
+    esconderFicha();
+  }
+  enxadaEl.classList.toggle('sel', v);
+  enxadaEl.setAttribute('aria-pressed', String(v));
+  bandeja();
+  passo();
+  desenharDica();
+}
 /** o que cada pacotinho mostra agora (só mexe no DOM quando muda) */
 const pacoteChave = new Map<R.CropId, string>();
 for (const c of R.CROPS) {
@@ -154,6 +185,7 @@ for (const c of R.CROPS) {
     save.semente = c.id;
     som.clique();
     salvar();
+    if (enxada) pegarEnxada(false);
     bandeja();
     mostrarFicha(c.id, 4500);
     b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
@@ -185,15 +217,16 @@ function bandeja() {
     const marca = trancado ? '' : quer[c.id] ? 'quer' : c.nivel > 1 && !save.col[c.id] ? 'nova' : '';
     const semMoeda = !trancado && save.moedas < custo;
     const some = trancado && trancadas > CHAMARIZES;
-    const chave = `${trancado}|${save.semente === c.id}|${custo}|${marca}|${semMoeda}|${some}`;
+    const sel = save.semente === c.id && !enxada;
+    const chave = `${trancado}|${sel}|${custo}|${marca}|${semMoeda}|${some}`;
     if (pacoteChave.get(c.id) === chave) continue;
     pacoteChave.set(c.id, chave);
     b.hidden = some;
     b.classList.toggle('trancado', trancado);
-    b.classList.toggle('sel', save.semente === c.id);
+    b.classList.toggle('sel', sel);
     b.classList.toggle('sem-moeda', semMoeda);
     b.setAttribute('aria-label', trancado ? `${c.nome}: libera no nível ${c.nivel}` : `${c.nome}: custa ${custo}, vende por ${c.venda}, fica pront${c.g} em ${R.fmtTempo(c.tempo)}`);
-    b.setAttribute('aria-pressed', String(save.semente === c.id));
+    b.setAttribute('aria-pressed', String(sel));
     const m = b.querySelector<HTMLElement>('.marca')!;
     m.hidden = !marca;
     m.className = `marca ${marca}`;
@@ -318,6 +351,7 @@ function passo() {
     else if (tem('grama') && !tem('plantado')) txt = 'Toque num canteiro de grama para arar';
     else if (tem('plantado')) txt = 'Agora é esperar crescer';
   }
+  if (enxada) txt = 'Enxada na mão: toque numa planta para arrancar';
   const parado = !save.plots.some((p) => p.k === 'plantado');
   if (!txt && parado && save.moedas < R.custoPlantio(save, save.semente) && R.ocupado(save) > 0) txt = 'Faltou moeda? Venda a colheita no celeiro, no botão do lado';
   if (el.textContent !== txt) el.textContent = txt;
@@ -368,6 +402,22 @@ function agir(i: number, acao: R.Acao): boolean {
         track('praga_tratada');
       }
       break;
+    case 'arrancar': {
+      const p = save.plots[i];
+      const morta = p.k === 'plantado' && !!p.morta;
+      r = R.arrancar(save, i, now);
+      if (r.ok) {
+        som.arar();
+        fazenda.poeira(i, morta ? [0x9c7a4a, 0x7d5f3a, 0x9a6a40] : [0x7fae3c, 0x9a6a40, 0x845632], 14, 1);
+        track('arrancou', { morta, cultura: p.k === 'plantado' ? p.crop : '' });
+        // a enxada continua na mão enquanto está sendo usada
+        if (enxada) {
+          clearTimeout(enxadaTimer);
+          enxadaTimer = window.setTimeout(() => pegarEnxada(false), ENXADA_LARGA);
+        }
+      }
+      break;
+    }
     case 'limpar':
       r = R.limpar(save, i);
       if (r.ok) {
@@ -429,7 +479,14 @@ stage.addEventListener(
   (e) => {
     som.destravar();
     if (e.button !== 0) return;
+    // o corvo primeiro: tocar nele (pousado numa planta alta, o dedo cai no canteiro de trás) ou no canteiro dele
+    // espanta, e não mexe na planta
     const i = fazenda.pick(e.clientX, e.clientY);
+    if (corvo.i >= 0 && !cartas.mirandoAgora && (i === corvo.i || fazenda.corvoPerto(e.clientX, e.clientY))) {
+      espantarCorvo();
+      fazenda.controls.enabled = false;
+      return;
+    }
     if (i < 0) return;
     // com uma carta na mira (adubo), o toque escolhe o canteiro
     if (cartas.mirandoAgora) {
@@ -437,7 +494,7 @@ stage.addEventListener(
       fazenda.controls.enabled = false;
       return;
     }
-    const acao = R.acaoPara(save, i, Date.now());
+    const acao = R.acaoPara(save, i, Date.now(), enxada);
     if (acao === 'limpar') {
       abrirLimpar(i);
       fazenda.controls.enabled = false;
@@ -462,7 +519,8 @@ addEventListener('pointermove', (e) => {
   if (arrasto && e.pointerId === arrasto.id) {
     if (i >= 0 && !arrasto.feitos.has(i)) {
       arrasto.feitos.add(i);
-      if (arrasto.acao !== 'esperar' && R.acaoPara(save, i, Date.now()) === arrasto.acao) agir(i, arrasto.acao);
+      if (i === corvo.i) espantarCorvo();
+      else if (arrasto.acao !== 'esperar' && R.acaoPara(save, i, Date.now(), enxada) === arrasto.acao) agir(i, arrasto.acao);
     }
   }
   if (e.pointerType === 'mouse' && e.target === fazenda.renderer.domElement) {
@@ -502,7 +560,12 @@ function desenharDica() {
   const now = Date.now();
   const p = save.plots[dicaDe];
   let html = '';
-  switch (R.acaoPara(save, dicaDe, now)) {
+  if (dicaDe === corvo.i) {
+    // o corvo tem a etiqueta dele
+    el.hidden = true;
+    return;
+  }
+  switch (R.acaoPara(save, dicaDe, now, enxada)) {
     case 'limpar':
       html = `Mato <span class="apagado">· limpar por ${R.precoTerreno(save)}</span>`;
       break;
@@ -523,7 +586,16 @@ function desenharDica() {
       }
       break;
     case 'tratar':
-      html = `Praga! <span class="apagado">· toque para tirar</span>`;
+      if (p.k === 'plantado') {
+        const resta = Math.max(1, Math.ceil(((p.praga ?? now) + R.PRAGA_MATA - now) / 1000));
+        html = `Praga n${R.CROP[p.crop].g} ${R.CROP[p.crop].nome.toLowerCase()}! <span class="apagado">· toque para tirar</span><small class="bonus ruim">mata a planta em ${R.fmtTempo(resta)}</small>`;
+      }
+      break;
+    case 'arrancar':
+      if (p.k === 'plantado') {
+        const nome = R.CROP[p.crop].nome;
+        html = p.morta ? `${nome} mort${R.CROP[p.crop].g} pela praga <span class="apagado">· toque para arrancar</span>` : `Arrancar ${nome.toLowerCase()} <span class="apagado">· a planta se perde</span>`;
+      }
       break;
     case 'esperar':
       if (p.k === 'plantado') {
@@ -667,6 +739,8 @@ function trocarSitio(novo: R.Save) {
   moedasNaTela = save.moedas;
   nivelNaTela = R.nivelDe(save.xp).nivel;
   subiuPara = 0;
+  if (corvo.i >= 0) corvoSai();
+  if (enxada) pegarEnxada(false);
   hud();
   segSom();
   passo();
@@ -751,6 +825,7 @@ const guardadas: R.Novidade[] = [];
 
 function contar(ns: R.Novidade[]) {
   const txt: string[] = [];
+  const mortas: R.CropId[] = [];
   let bom = false;
   for (const n of ns) {
     switch (n.tipo) {
@@ -762,6 +837,9 @@ function contar(ns: R.Novidade[]) {
       }
       case 'espalhou':
         txt.push('A praga passou para a planta do lado.');
+        break;
+      case 'morreu':
+        mortas.push(n.crop);
         break;
       case 'geada':
         txt.push(n.ini > Date.now() ? `Vem geada às ${new Date(n.ini).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}. Dá para cobrir as plantas.` : 'Geada! Nada cresce por um tempo.');
@@ -778,8 +856,100 @@ function contar(ns: R.Novidade[]) {
         break;
     }
   }
+  if (mortas.length) {
+    const c = R.CROP[mortas[0]];
+    txt.unshift(`${mortas.length === 1 ? `A praga matou ${c.g} ${c.nome.toLowerCase()}` : `A praga matou ${mortas.length} plantas`}. Toque para arrancar e plantar de novo.`);
+    bom = false;
+    som.erro();
+  }
   if (txt.length) aviso(txt.join(' '), bom);
 }
+
+// ---------- corvos ----------
+
+// Só com o jogo aberto e a roça na tela: um corvo pousa numa planta crescida e, se ninguém tocar nele em
+// R.CORVO_COME, come. O relógio dele para com janela aberta (ninguém perde planta lendo o caderno).
+const corvo = { i: -1, resta: 0, proximo: Date.now() + R.esperaDoCorvo(save) };
+const corvoEl = $('corvo');
+function corvoSai() {
+  corvo.i = -1;
+  corvo.proximo = Date.now() + R.esperaDoCorvo(save);
+  fazenda.corvoVai();
+  corvoEl.hidden = true;
+}
+function espantarCorvo() {
+  const i = corvo.i;
+  if (i < 0) return;
+  corvoSai();
+  const r = R.espantar(save);
+  som.espanta();
+  ultimaAcao = Date.now();
+  flutua(i, 'Xô!', 'grande', 0, -46);
+  if (r.ok) flutua(i, `+${r.xp} xp`, 'xp', 180, 30);
+  track('corvo_espantado');
+  salvar();
+  hud();
+}
+function corvos(dt: number) {
+  const now = Date.now();
+  const livre = $('abertura').hidden && !document.hidden && !document.querySelector('.overlay:not([hidden])');
+  if (corvo.i >= 0) {
+    // colheram ou arrancaram a planta dele: vai embora de bico vazio
+    if (!R.corvoQuer(save, corvo.i, now)) return corvoSai();
+    if (!livre) return;
+    corvo.resta -= dt;
+    if (corvo.resta > 0) return;
+    const i = corvo.i;
+    const p = save.plots[i];
+    corvoSai();
+    if (p.k !== 'plantado' || !R.corvoComeu(save, i, now).ok) return;
+    const c = R.CROP[p.crop];
+    aviso(`O corvo comeu ${c.g} ${c.nome.toLowerCase()}. Da próxima, toque nele para espantar.`);
+    som.erro();
+    fazenda.poeira(i, [0x34303c, 0x7fae3c, 0x9a6a40], 14, 1.1);
+    fazenda.sync(save, now, i);
+    track('corvo_comeu', { cultura: p.crop });
+    salvar();
+    hud();
+    passo();
+    return;
+  }
+  // quem estava com a aba escondida não é recebido por um corvo já pousado
+  if (!livre) {
+    corvo.proximo = Math.max(corvo.proximo, now + 20_000);
+    return;
+  }
+  if (arrasto || now < corvo.proximo) return;
+  const i = R.pousarCorvo(save, now);
+  if (i < 0) {
+    corvo.proximo = now + 15_000;
+    return;
+  }
+  const p = save.plots[i] as Extract<R.Plot, { k: 'plantado' }>;
+  const c = R.CROP[p.crop];
+  corvo.i = i;
+  corvo.resta = R.CORVO_COME;
+  fazenda.corvoVem(i);
+  som.corvo();
+  if (dicaDe === i) esconderDica();
+  aviso(`Um corvo pousou n${c.g} ${c.nome.toLowerCase()}! Toque nele para espantar.`);
+  track('corvo_pousou');
+  salvar();
+}
+// a etiqueta do corvo segue a câmera
+(function seguirCorvo() {
+  if (corvo.i >= 0) {
+    const p = fazenda.corvoNaTela();
+    corvoEl.hidden = !p;
+    if (p) {
+      corvoEl.style.left = `${p.x}px`;
+      corvoEl.style.top = `${p.y}px`;
+      corvoEl.querySelector<HTMLElement>('i')!.style.width = `${Math.max(0, (corvo.resta / R.CORVO_COME) * 100)}%`;
+      corvoEl.classList.toggle('acabando', corvo.resta < R.CORVO_COME * 0.35);
+    }
+  }
+  requestAnimationFrame(seguirCorvo);
+})();
 
 /** Chuva na cena e no som, conforme o save. */
 function clima() {
@@ -799,6 +969,7 @@ addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
   for (const el of document.querySelectorAll<HTMLElement>('.overlay:not(#abertura)')) el.hidden = true;
   if (cartas.mirandoAgora) cartas.pararMira();
+  if (enxada) pegarEnxada(false);
 });
 
 // ---------- abertura ----------
@@ -874,6 +1045,7 @@ let diaVisto = R.chaveDoDia(Date.now());
 const TITULO = document.title;
 setInterval(() => {
   emDia();
+  corvos(500);
   objetivos?.desenhar();
   festaDoNivel();
   // com a aba escondida, o título conta o que está pronto esperando
@@ -897,6 +1069,7 @@ setInterval(() => {
 }, 500);
 addEventListener('visibilitychange', () => {
   if (!document.hidden) return;
+  if (enxada) pegarEnxada(false);
   salvar();
   void conta?.enviar(true);
 });
@@ -931,6 +1104,10 @@ Object.assign(window, {
     olhar(de: [number, number, number], para: [number, number]) {
       fazenda.camera.position.set(...de);
       fazenda.controls.target.set(para[0], 0, para[1]);
+    },
+    /** chama um corvo agora (se tiver planta crescida e nível para isso) */
+    corvo() {
+      corvo.proximo = 0;
     },
     adiantar(seg: number) {
       for (const p of save.plots) if (p.k === 'plantado') p.t -= seg * 1000;

@@ -890,3 +890,92 @@ test('colheita em série, o que cada nível libera e o resumo de quem volta', ()
   assert.ok(R.resumoDaVolta(p).includes('1 canteiro pronto'));
   assert.ok(R.resumoDaVolta(p).includes('1 laranjeira carregada'));
 });
+
+test('enxada: arranca o que está crescendo, deixa arado e não mexe na que está pronta', () => {
+  const s = sitio();
+  planta(s, 0, 'melancia', VERAO);
+  assert.equal(R.acaoPara(s, 0, VERAO + 1000), 'esperar');
+  assert.equal(R.acaoPara(s, 0, VERAO + 1000, true), 'arrancar');
+  const moedas = s.moedas;
+  assert.ok(R.arrancar(s, 0, VERAO + 1000).ok);
+  assert.deepEqual(s.plots[0], { k: 'arado' });
+  assert.equal(s.moedas, moedas);
+  // pronta: com a enxada na mão o toque ainda colhe
+  planta(s, 1, 'alface', VERAO);
+  assert.equal(R.acaoPara(s, 1, VERAO + HORA, true), 'colher');
+  assert.equal(R.arrancar(s, 1, VERAO + HORA).ok, false);
+  assert.equal(R.arrancar(s, 2, VERAO).ok, false);
+});
+
+test('praga mata em PRAGA_MATA: a planta fica morta até arrancar e não é vizinha de ninguém', () => {
+  const s = sitio();
+  s.rel.push('espantalho'); // sem passar para a vizinha
+  s.ev = Math.floor((VERAO + 10 * HORA) / R.JANELA_EV); // sem eventos sorteados no meio
+  planta(s, 0, 'milho', VERAO);
+  planta(s, 1, 'tomate', VERAO);
+  (s.plots[0] as { praga?: number }).praga = VERAO + 1000;
+  assert.deepEqual(R.atualizar(s, VERAO + R.PRAGA_MATA).novidades.filter((n) => n.tipo === 'morreu'), []);
+  const { novidades } = R.atualizar(s, VERAO + 1000 + R.PRAGA_MATA);
+  assert.deepEqual(novidades.filter((n) => n.tipo === 'morreu'), [{ tipo: 'morreu', i: 0, crop: 'milho' }]);
+  const depois = VERAO + 2 * HORA;
+  assert.equal(R.acaoPara(s, 0, depois), 'arrancar');
+  assert.equal(R.tratar(s, 0, depois).ok, false);
+  assert.equal(R.pronta(s.plots[0], depois, s.chuvas), false);
+  // milho morto não ajuda o tomate
+  assert.equal(R.bonusDe(s, 1, 'tomate', depois).some((b) => b.txt === 'milho do lado'), false);
+  const p = R.prontos(s, depois);
+  assert.equal(p.pragas, 0);
+  assert.equal(p.mortas, 1);
+  // sobrevive ao save
+  const v = R.validar(JSON.parse(JSON.stringify(s)))!;
+  assert.equal((v.plots[0] as { morta?: number }).morta, 1);
+  assert.ok(R.arrancar(s, 0, depois).ok);
+  assert.deepEqual(s.plots[0], { k: 'arado' });
+});
+
+test('praga pega planta pronta, em duas na roça grande, e a que recebeu não passa adiante', () => {
+  // acha uma janela de praga para a sorte 3
+  let w = 0;
+  while (R.eventoDaJanela(3, w)?.tipo !== 'praga') w++;
+  const ev = R.eventoDaJanela(3, w)!;
+  const s = sitio(ev.quando - HORA);
+  s.sorte = 3;
+  s.ev = w - 1;
+  for (let i = 0; i < R.PRAGA_DUPLA; i++) planta(s, i, 'alface', ev.quando - HORA); // todas prontas há tempo
+  const { novidades } = R.atualizar(s, ev.quando + 1);
+  assert.equal(novidades.filter((n) => n.tipo === 'praga').length, 2);
+  const com = () => s.plots.filter((p) => p.k === 'plantado' && p.praga !== undefined).length;
+  assert.equal(com(), 2);
+  // com praga não se colhe: primeiro tira
+  const i = s.plots.findIndex((p) => p.k === 'plantado' && p.praga !== undefined);
+  assert.equal(R.acaoPara(s, i, ev.quando + 2), 'tratar');
+  // muito tempo depois: cada uma passou para uma vizinha só (no máximo 4), e as quatro morreram
+  s.ev = w + 100;
+  R.atualizar(s, ev.quando + 10 * HORA);
+  assert.ok(com() <= 4);
+  assert.equal(s.plots.filter((p) => p.k === 'plantado' && p.morta).length, com());
+});
+
+test('corvo: só no nível certo, pousa em planta crescida, espantar dá xp, senão come', () => {
+  const novo = R.novoSitio(VERAO);
+  assert.equal(R.pousarCorvo(novo, VERAO, () => 0), -1);
+  const s = sitio();
+  planta(s, 3, 'melancia', VERAO); // 2 h
+  planta(s, 4, 'melancia', VERAO);
+  (s.plots[4] as { praga?: number }).praga = VERAO;
+  assert.equal(R.pousarCorvo(s, VERAO + 60_000, () => 0), -1); // ainda é broto
+  const t = VERAO + 1.5 * HORA;
+  assert.equal(R.pousarCorvo(s, t, () => 0.99), 3); // a com praga ele não quer
+  assert.ok(s.vistos.includes('corvo'));
+  const xp = s.xp;
+  assert.ok(R.espantar(s).ok);
+  assert.equal(s.xp, xp + R.XP_CORVO);
+  assert.equal(s.plots[3].k, 'plantado');
+  assert.ok(R.corvoComeu(s, 3, t).ok);
+  assert.deepEqual(s.plots[3], { k: 'arado' });
+  assert.equal(R.corvoComeu(s, 3, t).ok, false);
+  // o espantalho dobra a espera
+  const semEle = R.esperaDoCorvo(s, () => 0.5);
+  s.rel.push('espantalho');
+  assert.equal(R.esperaDoCorvo(s, () => 0.5), semEle * 2);
+});

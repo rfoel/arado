@@ -115,6 +115,20 @@ const CURRAL_P = 1.45;
 /** onde fica cada colmeia, a partir do centro do apiário */
 const COLMEIAS: [number, number][] = [[0, 0], [-1.05, 0.55], [0.65, -0.8], [-1.25, -0.75], [-0.25, 1.35]];
 
+/** O corvo que vem comer a roça: chega voando, bica a planta e vai embora (espantado ou de papo cheio). */
+interface Corvo {
+  m: M.Corvo3D;
+  /** em qual canteiro pousa */
+  i: number;
+  fase: 'vem' | 'bica' | 'vai';
+  /** segundos na fase */
+  t: number;
+  de: THREE.Vector3;
+  para: THREE.Vector3;
+}
+const CORVO_VOO = 1.5;
+const CORVO_TAMANHO = 1.7;
+
 interface Vaca {
   m: M.Vaca3D;
   alvo: THREE.Vector3;
@@ -141,6 +155,7 @@ export class Fazenda {
   private curralG!: THREE.Object3D;
   private placas = {} as Record<CriacaoId, THREE.Object3D>;
   private vacas: Vaca[] = [];
+  private corvos: Corvo[] = [];
   private colmeias: THREE.Object3D[] = [];
   private abelhas: { o: THREE.Object3D; c: THREE.Vector3; fase: number; r: number; w: number }[] = [];
   /** já desenhou as criações uma vez (as que aparecem depois dão um pulinho) */
@@ -789,7 +804,8 @@ export class Fazenda {
         if (!primeira && i === anim) this.pulo(v.tile, 0.35);
       }
       const est = p.k === 'plantado' ? estagio(p, now, s.chuvas) : -1;
-      const cropKey = p.k === 'plantado' ? `${p.crop}:${est}` : '';
+      const morta = p.k === 'plantado' && !!p.morta;
+      const cropKey = p.k === 'plantado' ? `${p.crop}:${est}${morta ? ':morta' : ''}` : '';
       if (cropKey !== v.cropKey) {
         const velha = v.crop;
         if (velha) {
@@ -798,14 +814,15 @@ export class Fazenda {
         }
         v.crop = undefined;
         if (p.k === 'plantado') {
-          v.crop = M.cultura(p.crop, est);
+          v.crop = morta ? M.murcha(M.cultura(p.crop, est)) : M.cultura(p.crop, est);
           v.crop.position.y = M.SOLO;
           v.g.add(v.crop);
-          if (!primeira || i === anim) this.pulo(v.crop, 0.45);
+          // a que morreu não pula: murcha no lugar
+          if ((!primeira || i === anim) && !morta) this.pulo(v.crop, 0.45);
         }
         v.cropKey = cropKey;
       }
-      const praga = p.k === 'plantado' && p.praga !== undefined;
+      const praga = p.k === 'plantado' && p.praga !== undefined && !morta;
       if (praga !== !!v.bichos) {
         if (praga) {
           v.bichos = M.bichos();
@@ -816,7 +833,7 @@ export class Fazenda {
           v.bichos = undefined;
         }
       }
-      const pronta = est === 3 && !praga;
+      const pronta = est === 3 && !praga && !morta;
       if (pronta !== v.pronta) {
         v.pronta = pronta;
         if (pronta) {
@@ -881,6 +898,94 @@ export class Fazenda {
     }
   }
 
+  /** Altura (no mundo) do topo do que está plantado no canteiro: é onde o corvo pousa. */
+  private topo(i: number): number {
+    const c = this.vistas[i]?.crop;
+    if (!c) return 0.3;
+    return Math.max(0.3, new THREE.Box3().setFromObject(c).max.y - 0.06);
+  }
+
+  /** Um corvo vem voando e pousa na planta do canteiro i. */
+  corvoVem(i: number) {
+    this.corvoVai();
+    const m = M.corvo();
+    m.o.scale.setScalar(CORVO_TAMANHO);
+    const para = posCanteiro(i).setY(this.topo(i));
+    const lado = Math.random() < 0.5 ? -1 : 1;
+    const de = new THREE.Vector3(para.x + lado * (9 + Math.random() * 4), 7 + Math.random() * 2, para.z - 6 - Math.random() * 4);
+    m.o.position.copy(de);
+    this.scene.add(m.o);
+    this.corvos.push({ m, i, fase: this.reduzido ? 'bica' : 'vem', t: 0, de, para });
+    if (this.reduzido) m.o.position.copy(para);
+  }
+
+  /** O corvo que está na roça levanta voo e some. */
+  corvoVai() {
+    for (const c of this.corvos) {
+      if (c.fase === 'vai') continue;
+      const lado = Math.random() < 0.5 ? -1 : 1;
+      c.de.copy(c.m.o.position);
+      c.para.set(c.de.x + lado * (10 + Math.random() * 4), 9, c.de.z - 7 - Math.random() * 4);
+      c.fase = 'vai';
+      c.t = this.reduzido ? CORVO_VOO : 0;
+    }
+  }
+
+  /** Onde o corvo pousado está na tela (px), um pouco acima dele; null se não tem corvo pousando. */
+  corvoNaTela(): { x: number; y: number } | null {
+    const c = this.corvos.find((c) => c.fase !== 'vai');
+    if (!c) return null;
+    const p = this.naTelaPonto(c.para.x, c.para.y + 0.95, c.para.z);
+    return p.atras ? null : p;
+  }
+
+  /** O ponto da tela está em cima do corvo (ou da etiqueta dele)? O dedo mira no bicho, não no canteiro. */
+  corvoPerto(x: number, y: number): boolean {
+    const c = this.corvos.find((c) => c.fase !== 'vai');
+    if (!c) return false;
+    const pe = this.naTelaPonto(c.para.x, c.para.y, c.para.z);
+    const topo = this.naTelaPonto(c.para.x, c.para.y + 0.95, c.para.z);
+    if (pe.atras) return false;
+    // do pé do corvo até o alto da etiqueta, com folga de dedo dos lados
+    const folga = Math.max(34, (pe.y - topo.y) * 0.9);
+    return Math.abs(x - pe.x) < folga && y < pe.y + folga * 0.5 && y > topo.y - 62;
+  }
+
+  private animarCorvos(dt: number, t: number) {
+    for (let k = this.corvos.length - 1; k >= 0; k--) {
+      const c = this.corvos[k];
+      const o = c.m.o;
+      c.t += dt;
+      if (c.fase === 'bica') {
+        // pousado: asas fechadas, bicando a planta aos trancos
+        o.position.copy(c.para);
+        const u = (c.t * 1.6) % 1;
+        const bica = golpe(u * 2) + golpe(u * 2 - 1);
+        o.rotation.set(bica * 0.75, o.rotation.y + Math.sin(t * 0.7) * dt * 0.5, 0);
+        c.m.cabeca.rotation.x = bica * 0.5;
+        c.m.asas.forEach((a, l) => (a.rotation.z = (l ? -1 : 1) * (1.25 - bica * 0.15)));
+        continue;
+      }
+      const f = Math.min(1, c.t / CORVO_VOO);
+      // chegando freia no fim; indo embora arranca devagar
+      const e = c.fase === 'vem' ? 1 - (1 - f) ** 2 : f * f;
+      o.position.lerpVectors(c.de, c.para, e);
+      if (c.fase === 'vai') o.position.y += Math.sin(f * Math.PI) * 1.2;
+      o.rotation.set(c.fase === 'vem' ? -0.25 * (1 - f) : -0.35, Math.atan2(c.para.x - c.de.x, c.para.z - c.de.z), 0);
+      c.m.cabeca.rotation.x = 0;
+      const bate = Math.sin(t * (c.fase === 'vai' ? 22 : 15)) * 0.75;
+      c.m.asas.forEach((a, l) => (a.rotation.z = (l ? 1 : -1) * (bate - 0.1)));
+      if (f < 1) continue;
+      if (c.fase === 'vem') {
+        c.fase = 'bica';
+        c.t = 0;
+      } else {
+        this.scene.remove(o);
+        this.corvos.splice(k, 1);
+      }
+    }
+  }
+
   private pulo(o: THREE.Object3D, dur: number) {
     if (this.reduzido) return;
     const base = o.scale.x;
@@ -931,7 +1036,8 @@ export class Fazenda {
   }
 
   private quadro() {
-    const dt = Math.min(this.relogio.getDelta(), 0.05);
+    const bruto = this.relogio.getDelta();
+    const dt = Math.min(bruto, 0.05);
     const t = this.relogio.elapsedTime;
     this.controls.update();
     // não deixa a câmera passear para longe da roça
@@ -979,6 +1085,8 @@ export class Fazenda {
       }
       this.ciscar(dt, t);
       this.animarCriacoes(dt, t);
+      // o corvo voa no relógio de verdade: em aparelho lento ele não pode chegar depois da hora de comer
+      this.animarCorvos(Math.min(bruto, 0.3), t);
       for (const n of this.nuvens) {
         n.position.x += dt * 0.6;
         if (n.position.x > 60) n.position.x = -60;

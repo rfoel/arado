@@ -14,6 +14,7 @@ export const MOEDA = '<svg class="moeda" viewBox="0 0 24 24" aria-hidden="true">
 export const DESENHO = {
   praga: `<svg viewBox="0 0 24 24"><path d="M4 16c1.5-3 3.5-3 5 0s3.5 3 5 0 3.5-3 5 0" fill="none" stroke="#7fae3c" stroke-width="5" stroke-linecap="round"/><path d="M4 16c1.5-3 3.5-3 5 0s3.5 3 5 0 3.5-3 5 0" fill="none" ${T} stroke-width="1.6" stroke-dasharray="0 3.2"/><circle cx="19.5" cy="15.5" r="2.6" fill="#7fae3c" ${T} stroke-width="1.6"/><path d="M20 13l1-2.5M18.6 13l-.6-2.6" ${T} stroke-width="1.4"/></svg>`,
   geada: `<svg viewBox="0 0 24 24"><path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9" stroke="#5aa9d6" stroke-width="3.6" ${T}/><path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9" ${T} stroke-width="1.4"/><path d="M9.5 4.5 12 7l2.5-2.5M9.5 19.5 12 17l2.5 2.5" fill="none" ${T} stroke-width="1.4"/><circle cx="12" cy="12" r="2.2" fill="#e8f4fb" ${T} stroke-width="1.4"/></svg>`,
+  corvo: `<svg viewBox="0 0 24 24"><path d="M3 15.5c1-5 5-8.500 10-8 2.500.200 4.500 1.500 5.500 3.500l3 1-3 1.200c-.500 3.800-3.800 6.300-8 6.300-2.500 0-5-.800-7.500-4z" fill="#4b4658" ${T}/><path d="M7 14.500c2.500 1.500 5.500 1.300 8-1" fill="none" ${T} stroke-width="1.400"/><circle cx="15.800" cy="10.800" r="1.100" fill="#fdf8ea"/><path d="M9.500 19.500v2.500M12.500 19.500v2.500" ${T} stroke-width="1.500"/></svg>`,
   visita: `<svg viewBox="0 0 24 24"><path d="M3 15.5c2-1.6 16-1.6 18 0-2 1.6-16 1.6-18 0z" fill="#dcb078" ${T}/><path d="M7 15c0-5 1.5-8 5-8s5 3 5 8" fill="#e6bf5c" ${T}/><path d="M7.4 12.6c3 .8 6.2.8 9.2 0" fill="none" stroke="#cb4a31" stroke-width="2.4"/><path d="M7.4 12.6c3 .8 6.2.8 9.2 0" fill="none" ${T} stroke-width="1"/></svg>`,
   gigante: `<svg viewBox="0 0 24 24"><path d="m12 2.5 2.7 5.8 6.3.7-4.7 4.3 1.3 6.2L12 16.3l-5.6 3.2 1.3-6.2L3 9l6.3-.7z" fill="#f2b632" ${T}/></svg>`,
   dourada: `<svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="7.5" fill="#f2b632" ${T}/><path d="M12 5.5c0-2 1.5-3 3-3" fill="none" ${T}/><path d="M8.5 11c.6-1.6 2-2.4 3.5-2.4" fill="none" stroke="#fff6c8" stroke-width="2" stroke-linecap="round"/></svg>`,
@@ -163,7 +164,8 @@ export class Painel {
     const VISTOS: [string, string, string][] = [
       ['gigante', 'Colheita gigante', 'Vale o triplo. Morango do lado dobra a chance.'],
       ['dourada', 'Colheita dourada', 'Rara: vale cinco vezes.'],
-      ['praga', 'Praga', 'Toque na planta para tirar. Milho do lado protege.'],
+      ['praga', 'Praga', 'Toque na planta para tirar: em uma hora ela mata a planta. Milho do lado protege.'],
+      ['corvo', 'Corvo', 'Pousa numa planta crescida enquanto você joga. Toque nele para espantar antes que coma.'],
       ['geada', 'Geada', 'Para tudo por uma hora. Dá para cobrir as plantas.'],
       ['visita', 'Viajante', 'Passa na porteira com uma carta barata.'],
     ];
@@ -269,8 +271,11 @@ export class Painel {
     const g = R.geada(s, now);
     if (g) chips.push({ k: 'geada', svg: DESENHO.geada, tipo: 'frio', txt: g.ini <= now ? `geada · ${relogio(g.fim - now)}` : `geada às ${hora(g.ini)}`, acao: () => this.abrirEvento('geada') });
     if (s.visita && s.visita.fim > now) chips.push({ k: 'visita', svg: DESENHO.visita, tipo: '', txt: `viajante · ${relogio(s.visita.fim - now)}`, acao: () => this.abrirEvento('visita') });
-    const pragas = s.plots.filter((p) => p.k === 'plantado' && p.praga !== undefined).length;
-    if (pragas) chips.push({ k: 'praga', svg: DESENHO.praga, tipo: 'ruim', txt: pragas === 1 ? 'praga num canteiro' : `praga em ${pragas}` });
+    const comPraga = s.plots.filter((p): p is Extract<R.Plot, { k: 'plantado' }> => p.k === 'plantado' && p.praga !== undefined && !p.morta);
+    const pragas = comPraga.length;
+    // quanto falta para a primeira morrer: é o que dá pressa
+    const mata = Math.max(0, Math.min(...comPraga.map((p) => p.praga! + R.PRAGA_MATA - now)));
+    if (pragas) chips.push({ k: 'praga', svg: DESENHO.praga, tipo: 'ruim', txt: `${pragas === 1 ? 'praga' : `praga em ${pragas}`} · mata em ${relogio(mata)}` });
     if (s.escolha) chips.push({ k: 'escolha', svg: DESENHO.semana, tipo: 'bom', txt: 'escolher ferramenta', acao: () => this.abrirEscolha() });
     const box = $('avisos-roca');
     const chaves = chips.map((c) => c.k).join(',');

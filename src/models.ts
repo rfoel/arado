@@ -1490,3 +1490,74 @@ export function placaObra(): THREE.Object3D {
     return bake(g, CONTORNO);
   });
 }
+
+// ---------- praga que matou e corvo ----------
+
+const SECA = cel({ color: 0x9c7a4a });
+const SECA_ESCURA = cel({ color: 0x7d5f3a });
+
+/** A planta que a praga matou: a mesma, seca (cor de palha velha) e arriada. Devolve um grupo novo em volta dela. */
+export function murcha(o: THREE.Object3D): THREE.Object3D {
+  let k = 0;
+  o.traverse((x) => {
+    if (x instanceof THREE.Mesh && !x.userData.isOutline) x.material = k++ % 2 ? SECA_ESCURA : SECA;
+  });
+  o.scale.set(1.06, 0.58, 1.06);
+  const g = new THREE.Group();
+  g.add(o);
+  // folhas secas caídas em volta e moscas em cima: até o broto morto dá para ver de longe
+  const resto = new THREE.Group();
+  for (let j = 0; j < 7; j++) {
+    const f = folha(resto, rnd(0, 6), 1.5, rnd(0.2, 0.3), rnd(0.12, 0.17), 0.02, 0, GEO.folhaLarga);
+    f.position.set(rnd(-0.55, 0.55), 0.02, rnd(-0.55, 0.55));
+    f.traverse((x) => x instanceof THREE.Mesh && (x.material = j % 2 ? SECA_ESCURA : SECA));
+  }
+  for (let j = 0; j < 4; j++) p(resto, GEO.ico, TINTA, [Math.cos(j * 1.7) * 0.3, 0.4 + (j % 2) * 0.14, Math.sin(j * 1.7) * 0.3], [0.045, 0.045, 0.045]).userData.noOutline = true;
+  outlineAll(resto, CONTORNO_FINO);
+  g.add(resto);
+  return g;
+}
+
+/** As partes do corvo que se mexem (quem anima é a cena). */
+export interface Corvo3D {
+  o: THREE.Group;
+  cabeca: THREE.Object3D;
+  /** esquerda e direita, com o pivô no ombro */
+  asas: [THREE.Object3D, THREE.Object3D];
+}
+
+/** Corvo de frente para +z, com os pés em y = 0. */
+export function corvo(): Corvo3D {
+  const PENA = 0x34303c;
+  const PENA_CLARA = 0x4b4658;
+  const BICO = 0x6b6470;
+  const o = new THREE.Group();
+  const parte = (x: number, y: number, z: number, monta: (g: THREE.Group) => void) => {
+    const g = new THREE.Group();
+    monta(g);
+    const b = bake(g, CONTORNO_FINO);
+    b.position.set(x, y, z);
+    o.add(b);
+    return b;
+  };
+  parte(0, 0, 0, (g) => {
+    p(g, GEO.sph, PENA, [0, 0.19, -0.02], [0.13, 0.12, 0.2], [-0.25, 0, 0]);
+    // rabo em leque
+    for (const a of [-0.35, 0, 0.35]) p(g, GEO.sph, a ? PENA_CLARA : PENA, [Math.sin(a) * 0.1, 0.17, -0.27], [0.045, 0.02, 0.13], [0.2, a, 0]);
+    for (const l of [-1, 1]) {
+      p(g, GEO.cyl, BICO, [l * 0.05, 0.05, 0], [0.012, 0.1, 0.012]);
+      p(g, GEO.cap, BICO, [l * 0.05, 0.008, 0.025], [0.02, 0.05, 0.02], [Math.PI / 2, 0, 0]);
+    }
+  });
+  const cabeca = parte(0, 0.29, 0.13, (g) => {
+    p(g, GEO.sph, PENA, [0, 0.03, 0.01], [0.095, 0.095, 0.1]);
+    p(g, GEO.cone, BICO, [0, 0.02, 0.15], [0.04, 0.14, 0.035], [Math.PI / 2, 0, 0]);
+    for (const l of [-1, 1]) p(g, GEO.sph, COR.branco, [l * 0.07, 0.055, 0.06], [0.022, 0.026, 0.022]).userData.noOutline = true;
+  });
+  const asa = (l: number) =>
+    parte(l * 0.1, 0.24, -0.02, (g) => {
+      p(g, GEO.sph, PENA_CLARA, [l * 0.17, 0, 0], [0.19, 0.022, 0.12]);
+      for (const [dx, dz] of [[0.3, -0.03], [0.26, -0.09]]) p(g, GEO.sph, PENA, [l * dx, 0, dz], [0.1, 0.018, 0.06], [0, -l * 0.4, 0]);
+    });
+  return { o, cabeca, asas: [asa(-1), asa(1)] };
+}

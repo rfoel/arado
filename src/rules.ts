@@ -65,13 +65,14 @@ export const CROP = Object.fromEntries(CROPS.map((c) => [c.id, c])) as Record<Cr
 
 /**
  * plantado: t = quando foi plantada; b = ms de crescimento ganhos (adubo, vizinhas) ou perdidos (praga) de uma vez;
- * praga = desde quando está com praga (não cresce); pe = a praga dela já passou para uma vizinha.
+ * praga = desde quando está com praga (não cresce); pe = a praga dela já passou para uma vizinha (ou veio de uma);
+ * morta = a praga matou (fica no canteiro, seca, até ser arrancada).
  */
 export type Plot =
   | { k: 'mato' }
   | { k: 'grama' }
   | { k: 'arado' }
-  | { k: 'plantado'; crop: CropId; t: number; b?: number; praga?: number; pe?: 1; /** velocidade (regador), 1 se não tem */ v?: number };
+  | { k: 'plantado'; crop: CropId; t: number; b?: number; praga?: number; pe?: 1; morta?: 1; /** velocidade (regador), 1 se não tem */ v?: number };
 type Plantado = Extract<Plot, { k: 'plantado' }>;
 
 /** Uma chuva: entre ini e fim (ms), tudo cresce `mult` vezes mais rápido. A geada é uma "chuva" de mult 0 (nada cresce). */
@@ -133,7 +134,7 @@ export interface Save {
   seq: { dia: string; n: number } | null;
   /** almanaque: por cultura, [colhidas, gigantes, douradas] */
   col: Partial<Record<CropId, [number, number, number]>>;
-  /** coisas que já aconteceram uma vez (para o almanaque): 'praga', 'geada', 'visita', 'gigante', 'dourada' */
+  /** coisas que já aconteceram uma vez (para o almanaque): 'praga', 'geada', 'visita', 'gigante', 'dourada', 'corvo' */
   vistos: string[];
   /** o que está guardado no celeiro: colheitas, ovos e laranjas */
   estoque: Estoque;
@@ -216,6 +217,7 @@ export function validar(x: unknown): Save | null {
     if (!p || !['mato', 'grama', 'arado', 'plantado'].includes(p.k)) return null;
     if (p.k === 'plantado' && (!CROP[p.crop] || typeof p.t !== 'number' || (p.b !== undefined && typeof p.b !== 'number'))) return null;
     if (p.k === 'plantado' && p.praga !== undefined && typeof p.praga !== 'number') delete p.praga;
+    if (p.k === 'plantado' && p.morta !== undefined && (p.morta !== 1 || p.praga === undefined)) delete p.morta;
     if (p.k === 'plantado' && p.v !== undefined && !(typeof p.v === 'number' && p.v > 1 && p.v <= 2)) delete p.v;
   }
   if (!CROP[s.semente]) s.semente = 'alface';
@@ -446,9 +448,10 @@ export function precoTerreno(s: Save): number {
 
 // ---------- ações ----------
 
-export type Acao = 'arar' | 'plantar' | 'colher' | 'tratar' | 'limpar' | 'esperar';
+export type Acao = 'arar' | 'plantar' | 'colher' | 'tratar' | 'arrancar' | 'limpar' | 'esperar';
 
-export function acaoPara(s: Save, i: number, now: number): Acao {
+/** O que o toque faz no canteiro. `enxada`: com a enxada na mão, a planta que ainda cresce é arrancada. */
+export function acaoPara(s: Save, i: number, now: number, enxada = false): Acao {
   const p = s.plots[i];
   switch (p.k) {
     case 'mato':
@@ -458,8 +461,10 @@ export function acaoPara(s: Save, i: number, now: number): Acao {
     case 'arado':
       return 'plantar';
     case 'plantado':
-      if (p.praga !== undefined) return 'tratar';
-      return pronta(p, now, s.chuvas) ? 'colher' : 'esperar';
+      if (p.morta) return 'arrancar';
+      if (pronta(p, now, s.chuvas)) return 'colher';
+      if (enxada) return 'arrancar';
+      return p.praga !== undefined ? 'tratar' : 'esperar';
   }
 }
 
@@ -526,6 +531,7 @@ export function plantar(s: Save, i: number, id: CropId, now: number): Resultado 
 export function tratar(s: Save, i: number, now: number): Resultado {
   const p = s.plots[i];
   if (!p || p.k !== 'plantado' || p.praga === undefined) return nao('Não tem praga aqui.');
+  if (p.morta) return nao('Essa a praga já matou: toque para arrancar.');
   p.b = (p.b ?? 0) - perdidoNaPraga(p, now, s.chuvas);
   delete p.praga;
   delete p.pe;
@@ -533,6 +539,19 @@ export function tratar(s: Save, i: number, now: number): Resultado {
   return ok(0, XP_PRAGA);
 }
 export const XP_PRAGA = 2;
+
+/**
+ * Enxada: arranca o que está plantado (a planta se perde, a semente não volta) e deixa o canteiro arado, pronto para
+ * outra semente. É o que se faz com a planta que a praga matou e com a roça plantada errado quando chega um pedido.
+ */
+export function arrancar(s: Save, i: number, now: number): Resultado {
+  const p = s.plots[i];
+  if (!p || p.k !== 'plantado') return nao('Não tem nada plantado aqui.');
+  if (pronta(p, now, s.chuvas)) return nao('Essa já está pronta: é só colher.');
+  s.plots[i] = { k: 'arado' };
+  limparChuvas(s, now);
+  return ok();
+}
 
 // ---------- vizinhança ----------
 
@@ -548,9 +567,10 @@ export function vizinhos(i: number): number[] {
   return out;
 }
 
+/** A planta viva do canteiro j (a que a praga matou não é vizinha de ninguém). */
 const plantaEm = (s: Save, j: number): CropId | null => {
   const p = s.plots[j];
-  return p?.k === 'plantado' ? p.crop : null;
+  return p?.k === 'plantado' && !p.morta ? p.crop : null;
 };
 
 /** Um bônus com o motivo, para mostrar ("girassol do lado +25%"). */
@@ -1017,6 +1037,11 @@ export function entregarPedido(s: Save, k: number, now: number): Resultado & { c
 
 // ---------- eventos (praga, geada, visita) ----------
 
+// 2026-12-15, o Rafael: "ainda não vi praga ou coisas que dificultam o jogo". A praga quase nunca acertava (só pegava
+// planta crescendo no instante sorteado) e, quando acertava, só parava o relógio. Agora ela pega também a planta
+// pronta esquecida no pé, vem mais vezes, em roça grande vem em duas, e mata em PRAGA_MATA se ninguém tirar. Passa
+// para uma vizinha só (a que recebeu não passa adiante): quem some por horas perde umas plantas, não a roça.
+
 // A cada JANELA_EV (1 h) de relógio pode acontecer uma coisa, sorteada pelo sítio (como a feira): o jogo confere quando
 // está aberto (atualizar). Fechado por muito tempo, só valem as duas últimas janelas: ninguém volta para um desastre.
 
@@ -1024,6 +1049,12 @@ export const JANELA_EV = 3600_000;
 export const NIVEL_EVENTOS = 3;
 /** a praga passa para uma vizinha depois disso sem ninguém tirar */
 export const PRAGA_ESPALHA = 30 * 60_000;
+/** e mata a planta depois disso */
+export const PRAGA_MATA = 60 * 60_000;
+/** com tantas plantas ou mais na roça, a praga chega em duas de uma vez */
+export const PRAGA_DUPLA = 12;
+/** chance de praga em cada janela */
+export const CHANCE_PRAGA = 0.35;
 export const VISITA_DURA = 30 * 60_000;
 export const GEADA_DURA = 30 * 60_000;
 
@@ -1043,9 +1074,9 @@ export function eventoDaJanela(sorte: number, janela: number): { tipo: TipoEvent
   const x = rnd();
   const quando = ini + 10 * 60_000 + Math.floor(rnd() * (JANELA_EV - 20 * 60_000));
   const geada = inverno ? 0.25 : 0.1;
-  if (x < 0.25) return { tipo: 'praga', quando };
-  if (x < 0.25 + geada) return { tipo: 'geada', quando };
-  if (x < 0.45 + geada) return { tipo: 'visita', quando };
+  if (x < CHANCE_PRAGA) return { tipo: 'praga', quando };
+  if (x < CHANCE_PRAGA + geada) return { tipo: 'geada', quando };
+  if (x < CHANCE_PRAGA + 0.2 + geada) return { tipo: 'visita', quando };
   return null;
 }
 
@@ -1053,6 +1084,7 @@ export function eventoDaJanela(sorte: number, janela: number): { tipo: TipoEvent
 export type Novidade =
   | { tipo: 'praga'; i: number }
   | { tipo: 'espalhou'; i: number }
+  | { tipo: 'morreu'; i: number; crop: CropId }
   | { tipo: 'geada'; ini: number }
   | { tipo: 'visita'; carta: CartaId }
   | { tipo: 'estacao'; nome: string }
@@ -1062,7 +1094,7 @@ const protegida = (s: Save, i: number) => vizinhos(i).some((j) => plantaEm(s, j)
 
 function podePraga(s: Save, i: number, quando: number): boolean {
   const p = s.plots[i];
-  return p.k === 'plantado' && p.praga === undefined && p.t < quando && !pronta(p, quando, s.chuvas) && !protegida(s, i);
+  return p.k === 'plantado' && p.praga === undefined && p.t < quando && !protegida(s, i);
 }
 
 function visto(s: Save, x: string) {
@@ -1102,8 +1134,10 @@ export function atualizar(s: Save, now: number): { novidades: Novidade[]; mudou:
       if (ev.quando > now) break; // ainda não chegou a hora
       if (ev.tipo === 'praga') {
         const rnd = sorteador(s.sorte ^ hashTexto(`praga#${w}`));
-        const cand = s.plots.map((_, i) => i).filter((i) => podePraga(s, i, ev.quando));
-        if (cand.length) {
+        const quantas = s.plots.filter((p) => p.k === 'plantado' && !p.morta).length >= PRAGA_DUPLA ? 2 : 1;
+        for (let k = 0; k < quantas; k++) {
+          const cand = s.plots.map((_, i) => i).filter((i) => podePraga(s, i, ev.quando));
+          if (!cand.length) break;
           const i = cand[Math.floor(rnd() * cand.length)];
           const p = s.plots[i] as Plantado;
           p.praga = ev.quando;
@@ -1122,7 +1156,7 @@ export function atualizar(s: Save, now: number): { novidades: Novidade[]; mudou:
     s.ev = w;
   }
 
-  // a praga esquecida passa para uma vizinha (uma vez por planta)
+  // a praga esquecida passa para uma vizinha (uma vez por planta; a que recebeu não passa adiante)
   if (!s.rel.includes('espantalho')) {
     let passou = true;
     while (passou) {
@@ -1134,14 +1168,66 @@ export function atualizar(s: Save, now: number): { novidades: Novidade[]; mudou:
         const cand = vizinhos(i).filter((j) => podePraga(s, j, quando));
         if (!cand.length) return;
         const j = cand[Math.floor(sorteador(s.sorte ^ hashTexto(`pe#${i}#${p.praga}`))() * cand.length)];
-        (s.plots[j] as Plantado).praga = quando;
+        const q = s.plots[j] as Plantado;
+        q.praga = quando;
+        q.pe = 1;
         novidades.push({ tipo: 'espalhou', i: j });
         passou = true;
       });
     }
   }
+  // e mata a planta que ficou tempo demais com ela
+  s.plots.forEach((p, i) => {
+    if (p.k !== 'plantado' || p.praga === undefined || p.morta || now - p.praga < PRAGA_MATA) return;
+    p.morta = 1;
+    novidades.push({ tipo: 'morreu', i, crop: p.crop });
+  });
   const depois = JSON.stringify([s.est?.id, s.pedidos?.rodada, s.ev, s.visita, s.plots, s.chuvas.length, s.moedas, s.dia?.dia]);
   return { novidades, mudou: novidades.length > 0 || antes !== depois };
+}
+
+// ---------- corvos ----------
+
+// Só com o jogo aberto (quem cuida do relógio é a tela, em main.ts): de tempos em tempos um corvo pousa numa planta
+// já grande ou pronta e, se ninguém espantar em CORVO_COME, come. É o aperto de quem está jogando; a praga é o de
+// quem some. Nada disso fica no save: fechou o jogo, o corvo foi embora.
+
+export const NIVEL_CORVO = 4;
+/** quanto o corvo demora para comer a planta em que pousou (ms) */
+export const CORVO_COME = 20_000;
+export const XP_CORVO = 2;
+export const corvosAbertos = (s: Save) => nivelDe(s.xp).nivel >= NIVEL_CORVO;
+
+/** Quanto falta para o próximo corvo (ms): de 1 a 3 minutos; com o espantalho, o dobro. */
+export const esperaDoCorvo = (s: Save, rnd: () => number = Math.random) => Math.round((60_000 + rnd() * 120_000) * (s.rel.includes('espantalho') ? 2 : 1));
+
+/** Dá para o corvo pousar aqui: planta viva, sem praga, já grande ou pronta. */
+export function corvoQuer(s: Save, i: number, now: number): boolean {
+  const p = s.plots[i];
+  return !!p && p.k === 'plantado' && !p.morta && p.praga === undefined && estagio(p, now, s.chuvas) >= 2;
+}
+
+/** Um corvo pousa: volta o canteiro escolhido, ou -1 se não tem nada que ele queira. */
+export function pousarCorvo(s: Save, now: number, rnd: () => number = Math.random): number {
+  if (!corvosAbertos(s)) return -1;
+  const cand = s.plots.map((_, i) => i).filter((i) => corvoQuer(s, i, now));
+  if (!cand.length) return -1;
+  visto(s, 'corvo');
+  return cand[Math.floor(rnd() * cand.length)];
+}
+
+/** Espantou a tempo. */
+export function espantar(s: Save): Resultado {
+  s.xp += XP_CORVO;
+  return ok(0, XP_CORVO);
+}
+
+/** Ninguém espantou: o corvo come a planta e o canteiro fica arado, vazio. */
+export function corvoComeu(s: Save, i: number, now: number): Resultado {
+  if (!corvoQuer(s, i, now)) return nao('O corvo não achou nada para comer.');
+  s.plots[i] = { k: 'arado' };
+  limparChuvas(s, now);
+  return ok();
 }
 
 /** Quanto custa cobrir as plantas para a geada. */
@@ -1281,7 +1367,7 @@ export interface Reliquia {
 }
 export const RELIQUIAS: Reliquia[] = [
   { id: 'regador', nome: 'Regador de lata', texto: 'Toda chuva dura 50% mais.' },
-  { id: 'espantalho', nome: 'Espantalho velho', texto: 'A praga nunca passa para a planta vizinha.' },
+  { id: 'espantalho', nome: 'Espantalho velho', texto: 'A praga nunca passa para a planta vizinha, e os corvos vêm metade das vezes.' },
   { id: 'cesto', nome: 'Cesto de vime', texto: '+5% de chance de colheita gigante.' },
   { id: 'balanca', nome: 'Balança da feira', texto: 'Os pedidos pagam 25% a mais.' },
   { id: 'bolsa', nome: 'Bolsa de couro', texto: 'Cabem 8 cartas na mão.' },
@@ -2156,6 +2242,7 @@ export function novidadesDoNivel(n: number): string[] {
   const obras = [...(n === NIVEL_GALINHEIRO ? ['galinheiro'] : []), ...CRIACOES.filter((c) => c.nivel === n).map((c) => c.obra.toLowerCase()), ...MELHORIAS.filter((m) => m.nivel === n).map((m) => m.nome.toLowerCase())];
   if (obras.length) out.push(`Nas obras: ${obras.join(', ')}`);
   if (n === NIVEL_EVENTOS) out.push('Acontecimentos: praga, geada e viajante');
+  if (n === NIVEL_CORVO) out.push('Corvos na roça: toque neles para espantar');
   const rec = RECEITAS.filter((r) => r.nivel === n).map((r) => r.nome.toLowerCase());
   if (rec.length) out.push(`${rec.length > 1 ? 'Receitas' : 'Receita'}: ${rec.join(', ')}`);
   const car = CARTAS.filter((c) => c.nivel === n && n > 1).map((c) => c.nome.toLowerCase());
@@ -2176,6 +2263,8 @@ export function proximaNovidade(n: number): { nivel: number; lista: string[] } |
 export interface Prontos {
   canteiros: number;
   pragas: number;
+  /** plantas que a praga matou (esperando a enxada) */
+  mortas: number;
   ovos: number;
   /** laranjeiras com fruta */
   arvores: number;
@@ -2190,7 +2279,8 @@ export interface Prontos {
 export function prontos(s: Save, now: number): Prontos {
   return {
     canteiros: s.plots.filter((p) => p.k === 'plantado' && p.praga === undefined && pronta(p, now, s.chuvas)).length,
-    pragas: s.plots.filter((p) => p.k === 'plantado' && p.praga !== undefined).length,
+    pragas: s.plots.filter((p) => p.k === 'plantado' && p.praga !== undefined && !p.morta).length,
+    mortas: s.plots.filter((p) => p.k === 'plantado' && p.morta).length,
     ovos: ovosNoNinho(s, now),
     arvores: ARVORES.filter((k) => arvorePronta(s, k, now)).length,
     pratos: s.fogao.filter((p) => p && estadoPanela(p, now) === 'pronta').length,
@@ -2208,6 +2298,7 @@ export function resumoDaVolta(p: Prontos): string[] {
   const out: string[] = [];
   if (p.canteiros) out.push(plural(p.canteiros, 'canteiro pronto', 'canteiros prontos'));
   if (p.pragas) out.push(p.pragas === 1 ? 'praga num canteiro' : `praga em ${p.pragas} canteiros`);
+  if (p.mortas) out.push(plural(p.mortas, 'planta morta pela praga', 'plantas mortas pela praga'));
   if (p.ovos) out.push(`${plural(p.ovos, 'ovo', 'ovos')} no ninho`);
   if (p.arvores) out.push(plural(p.arvores, 'laranjeira carregada', 'laranjeiras carregadas'));
   if (p.pratos) out.push(plural(p.pratos, 'prato pronto', 'pratos prontos'));

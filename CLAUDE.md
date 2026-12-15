@@ -61,6 +61,13 @@ cores da paleta `COR` em `src/models.ts`, risquinhos com `risco()`.
   janela `#tarefas-dia`). Colheita em série (`premiarSerie`, contador `#serie` no `main.ts`), janela de nível novo
   (`novidadesDoNivel`, `festaDoNivel`: espera a pessoa parar de mexer na roça) e resumo de quem volta (`prontos`,
   `resumoDaVolta`; o título da aba conta o que está pronto quando ela está escondida).
+- Dificuldade (2026-12-15, o Rafael: "ainda não vi praga ou coisas que dificultam o jogo, só vejo coisa pra comprar"):
+  a praga pega planta pronta também, vem em duas com `PRAGA_DUPLA` plantas, passa para uma vizinha só e mata em
+  `PRAGA_MATA` (`Plot.morta`: fica seca no canteiro, `murcha()` no `models.ts`, até arrancar). Corvos (`pousarCorvo`,
+  `corvoComeu`, `espantar`; nível `NIVEL_CORVO`): só com o jogo aberto, o relógio é do `main.ts` (`corvos()`), nada no
+  save; pousa em planta crescida e come em `CORVO_COME` se ninguém tocar. Enxada (pedido dele: plantou tudo igual e
+  chegou pedido urgente): primeira da bandeja, `acaoPara(..., enxada)` vira `arrancar` (sem devolver a semente; larga
+  sozinha em `ENXADA_LARGA`). Quem some por horas perde umas plantas, nunca a roça inteira.
 - Sol: dia do jogo de 12 min (`horaDoJogo`), só enfeite; céu, luz e chuva em `src/ceu.ts`, interface das cartas em
   `src/cartas.ts`.
 - Não mude o `id` de uma cultura ou de uma carta nem o formato do save sem migrar (`validar` em `rules.ts`, chave `arado:v1`
@@ -88,7 +95,7 @@ cores da paleta `COR` em `src/models.ts`, risquinhos com `risco()`.
   (`.github/workflows/release.yml`, OIDC: papel `DeployRole` do `sst.config.ts`, em `AWS_DEPLOY_ROLE`, variável do
   repositório; o papel só aceita o environment `production`). Push na `main` é deploy: só com o OK do Rafael.
 - Depurar no console: `arado.save`, `arado.adiantar(segundos)`, `arado.hora(0 a 1)` (fixa a hora do céu; `null` volta),
-  `arado.olhar([x, y, z], [x, z])` (põe a câmera), `arado.galinhas` (o que cada galinha está fazendo).
+  `arado.olhar([x, y, z], [x, z])` (põe a câmera), `arado.galinhas` (o que cada galinha está fazendo), `arado.corvo()` (chama um corvo agora).
 - SEO no `<head>` do `index.html` (canonical, Open Graph, JSON-LD), `public/robots.txt`, `public/sitemap.xml` e
   `public/og.jpg` (1200x630, captura do jogo com a marca; refazer quando o visual mudar). Slogan: "Plante hoje, colha
   amanhã." (escolhido pelo Rafael; ele não quer "fazendinha 3D grátis no navegador": genérico).
