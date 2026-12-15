@@ -11,6 +11,8 @@ const T = 'stroke="#3a2a20" stroke-width="2" stroke-linejoin="round" stroke-line
 export const MOEDA = '<svg class="moeda" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#f2b632" stroke="#3a2a20" stroke-width="2.5"/><circle cx="12" cy="12" r="6" fill="none" stroke="#c98a12" stroke-width="2.5"/></svg>';
 
 /** Ícones desenhados (sem emoji) dos acontecimentos, das estações e das ferramentas. */
+/** a bandeirinha do que está sendo procurado (pedido, tarefa, meta) */
+export const BANDEIRA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V3.500" stroke="#3a2a20" stroke-width="2.600" stroke-linecap="round"/><path d="M6 4.500c4-2 6 2 12 0v8.500c-6 2-8-2-12 0z" fill="#cb4a31" stroke="#3a2a20" stroke-width="2" stroke-linejoin="round"/></svg>';
 export const DESENHO = {
   praga: `<svg viewBox="0 0 24 24"><path d="M4 16c1.5-3 3.5-3 5 0s3.5 3 5 0 3.5-3 5 0" fill="none" stroke="#7fae3c" stroke-width="5" stroke-linecap="round"/><path d="M4 16c1.5-3 3.5-3 5 0s3.5 3 5 0 3.5-3 5 0" fill="none" ${T} stroke-width="1.6" stroke-dasharray="0 3.2"/><circle cx="19.5" cy="15.5" r="2.6" fill="#7fae3c" ${T} stroke-width="1.6"/><path d="M20 13l1-2.5M18.6 13l-.6-2.6" ${T} stroke-width="1.4"/></svg>`,
   geada: `<svg viewBox="0 0 24 24"><path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9" stroke="#5aa9d6" stroke-width="3.6" ${T}/><path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9" ${T} stroke-width="1.4"/><path d="M9.5 4.5 12 7l2.5-2.5M9.5 19.5 12 17l2.5 2.5" fill="none" ${T} stroke-width="1.4"/><circle cx="12" cy="12" r="2.2" fill="#e8f4fb" ${T} stroke-width="1.4"/></svg>`,

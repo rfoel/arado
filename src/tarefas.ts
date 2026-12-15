@@ -4,7 +4,7 @@
 // melhorias com níveis). Regras em src/rules.ts.
 import { track } from './analytics';
 import { som } from './audio';
-import { DESENHO, MOEDA } from './painel';
+import { BANDEIRA, DESENHO, MOEDA } from './painel';
 import * as R from './rules';
 import { APIARIO, CASA, CELEIRO, CURRAL, type Fazenda, LARANJEIRAS, NINHO } from './scene';
 
@@ -312,7 +312,8 @@ export class Tarefas {
     const s = this.jogo.save();
     const now = Date.now();
     const h = R.horaDoMercado(now);
-    const chave = JSON.stringify([s.estoque, s.celeiro, h, R.nivelDe(s.xp).nivel, s.melhorias.banca, s.moedas >= (R.precoCeleiro(s) ?? Infinity)]);
+    const pedidos = R.paraPedidos(s, now);
+    const chave = JSON.stringify([s.estoque, pedidos, s.celeiro, h, R.nivelDe(s.xp).nivel, s.melhorias.banca, s.moedas >= (R.precoCeleiro(s) ?? Infinity)]);
     if (!forcar && chave === this.ultimoCeleiro) return this.relogioMercado();
     this.ultimoCeleiro = chave;
     const icone = (id: R.Guardado) => this.icone(id);
@@ -347,17 +348,28 @@ export class Tarefas {
             const tab = R.precoDe(id);
             const tom = f >= R.ALTA ? 'alta' : agora > tab ? 'sobe' : f <= R.BAIXA ? 'baixa' : agora < tab ? 'desce' : '';
             const seta = agora > tab ? '<i class="seta"></i>' : agora < tab ? '<i class="seta baixo"></i>' : '';
-            return `<div class="item ${tom}">${icone(id)}<b>${n}</b><span>${R.nomeDe(id, n).replace(/^\d+ /, '')}</span>
-              <small class="preco">${seta}${R.precoAgora(s, id, now)} cada</small>
-              <button class="link" data-vender="${id}">vender ${n * R.precoAgora(s, id, now)}</button></div>`;
+            // o que os pedidos abertos pedem fica marcado, e o vender só leva a sobra
+            const sobra = R.sobraDe(s, id, now, pedidos);
+            const guarda = n - sobra;
+            const vender = sobra
+              ? `<button class="link" data-vender="${id}" data-n="${sobra}">vender ${guarda ? `${sobra}: ` : ''}${sobra * agora}</button>`
+              : `<button class="link fraco" data-vender="${id}" data-n="${n}">vender mesmo assim</button>`;
+            return `<div class="item ${tom}${guarda ? ' pedido' : ''}">${guarda ? `<i class="marca-pedido" title="Os pedidos pedem ${guarda}">${BANDEIRA}</i>` : ''}${icone(id)}<b>${n}</b><span>${R.nomeDe(id, n).replace(/^\d+ /, '')}</span>
+              <small class="preco">${seta}${agora} cada</small>
+              ${guarda ? `<small class="guarda">${guarda === n ? 'tudo' : guarda} para pedido</small>` : ''}
+              ${vender}</div>`;
           })
           .join('')
       : '<p class="vazio">Vazio. O que você colhe vem para cá.</p>';
     const total = guardados.reduce((a, id) => a + R.temNo(s, id) * R.precoAgora(s, id, now), 0);
+    const sobra = guardados.reduce((a, id) => a + R.sobraDe(s, id, now, pedidos) * R.precoAgora(s, id, now), 0);
     const pc = R.precoCeleiro(s);
     $('celeiro-acoes').innerHTML =
-      (total ? `<button class="botao pequeno" data-vender-tudo>Vender tudo · ${MOEDA}${total}</button>` : '') +
+      (sobra && sobra < total ? `<button class="botao pequeno" data-vender-tudo="sobra">Vender a sobra · ${MOEDA}${sobra}</button>` : '') +
+      (total && sobra === total ? `<button class="botao pequeno" data-vender-tudo>Vender tudo · ${MOEDA}${total}</button>` : '') +
       (pc === null ? '' : `<button class="botao pequeno claro" data-ampliar ${s.moedas < pc ? 'disabled' : ''}>Ampliar +${R.CELEIRO_MAIS} · ${MOEDA}${pc}</button>`);
+    $('celeiro-guarda').hidden = sobra === total;
+    $('celeiro-guarda').innerHTML = `${BANDEIRA}<span>A bandeirinha marca o que os pedidos pedem: vender a sobra guarda isso no celeiro.</span>`;
 
 
     this.relogioMercado();
@@ -365,7 +377,7 @@ export class Tarefas {
     for (const b of document.querySelectorAll<HTMLButtonElement>('#celeiro [data-vender]'))
       b.onclick = () => {
         const id = b.dataset.vender as R.Guardado;
-        const r = R.venderItem(s, id, Date.now());
+        const r = R.venderItem(s, id, Date.now(), Number(b.dataset.n));
         if (this.falhou(r)) return;
         som.comprar();
         track('item_vendido', { item: id, alta: id === m.alta ? 1 : 0 });
@@ -375,11 +387,12 @@ export class Tarefas {
     const tudo = document.querySelector<HTMLButtonElement>('#celeiro [data-vender-tudo]');
     if (tudo)
       tudo.onclick = () => {
-        const r = R.venderTudo(s, Date.now());
+        const guardar = tudo.dataset.venderTudo === 'sobra';
+        const r = R.venderTudo(s, Date.now(), guardar);
         if (this.falhou(r)) return;
         som.comprar();
-        track('celeiro_vendido', { moedas: r.moedas });
-        this.jogo.aviso(`Vendeu tudo: +${r.moedas} moedas.`, true);
+        track('celeiro_vendido', { moedas: r.moedas, guardou: guardar ? 1 : 0 });
+        this.jogo.aviso(`${guardar ? 'Vendeu a sobra, guardou o dos pedidos' : 'Vendeu tudo'}: +${r.moedas} moedas.`, true);
         this.jogo.mudou();
         this.desenharCeleiro(true);
       };

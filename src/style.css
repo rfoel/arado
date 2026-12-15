@@ -674,6 +674,13 @@ button.carta:not(:disabled):hover { transform: translateY(-5px) rotate(-1deg); }
 .estoque .item svg, .estoque .item img { width: 30px; height: 30px; }
 .estoque .item b { font-family: var(--titulo); font-weight: 900; font-size: 20px; }
 .estoque .link { margin: 2px 0 0; font-size: 12.5px; white-space: nowrap; }
+.estoque .item { position: relative; }
+.estoque .marca-pedido { position: absolute; top: -7px; right: -5px; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50% 46% 52% 48%; background: var(--branco); border: 2px solid var(--tinta); box-shadow: 1px 2px 0 var(--tinta); }
+.estoque .marca-pedido svg { width: 15px; height: 15px; }
+.estoque .guarda { font-size: 11.5px; font-weight: 600; color: var(--tomate); }
+.estoque .link.fraco { opacity: 0.75; }
+.celeiro-guarda { display: flex; align-items: center; justify-content: center; gap: 6px; margin: -2px 0 10px; font-size: 13px; line-height: 1.25; color: var(--apagado); }
+.celeiro-guarda svg { width: 16px; height: 16px; flex: none; }
 .celeiro-acoes { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin: 0 0 14px; }
 .celeiro-acoes .botao { flex: 1 1 200px; width: auto; margin: 0; }
 .fogoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 10px; }

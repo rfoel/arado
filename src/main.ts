@@ -8,7 +8,7 @@ import * as R from './rules';
 import { emailNoFeedback, iniciarAnalytics, track } from './analytics';
 import { Conta } from './conta';
 import { Cartas } from './cartas';
-import { Painel } from './painel';
+import { BANDEIRA, Painel } from './painel';
 import { Tarefas } from './tarefas';
 import { Objetivos } from './objetivos';
 import { ENTRIES, NEXT } from './changelog';
@@ -136,7 +136,6 @@ const icones = iconesDasSementes(
 
 // A bandeja: um pacotinho por semente liberada, as duas próximas como chamariz e o resto num "+N" que abre o caderno.
 // Tocar escolhe e abre a ficha (preço, quanto vende, tempo, o jeito da planta e por que ela está sendo procurada).
-const BANDEIRA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V3.500" stroke="#3a2a20" stroke-width="2.600" stroke-linecap="round"/><path d="M6 4.500c4-2 6 2 12 0v8.500c-6 2-8-2-12 0z" fill="#cb4a31" stroke="#3a2a20" stroke-width="2" stroke-linejoin="round"/></svg>';
 const bandejaEl = $('sementes');
 const pacotes = new Map<R.CropId, HTMLButtonElement>();
 

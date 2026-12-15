@@ -372,6 +372,27 @@ test('pedidos: entregar com o que está no celeiro e receber o prêmio', () => {
   assert.equal(R.entregarPedido(s, 0, VERAO + 1000).ok, false);
 });
 
+test('celeiro: vender a sobra guarda o que os pedidos abertos pedem', () => {
+  const s = sitio();
+  const q = R.quadroDeAgora(s, VERAO);
+  q.lista = [
+    { quem: 0, itens: [['alface', 2]], moedas: 50, xp: 3, carta: null, criado: VERAO, prazo: HORA, fim: 0 },
+    { quem: 1, itens: [['alface', 1], ['milho', 4]], moedas: 50, xp: 3, carta: null, criado: VERAO, prazo: HORA, fim: 0 },
+    { quem: 2, itens: [['cenoura', 2]], moedas: 50, xp: 3, carta: null, criado: VERAO, prazo: HORA, fim: 1 },
+  ];
+  s.estoque = { alface: 5, milho: 2, cenoura: 2, ovo: 3 };
+  assert.deepEqual(R.paraPedidos(s, VERAO), { alface: 3, milho: 4 });
+  assert.equal(R.sobraDe(s, 'alface', VERAO), 2);
+  assert.equal(R.sobraDe(s, 'milho', VERAO), 0);
+  const m = s.moedas;
+  assert.ok(R.venderTudo(s, VERAO, true).ok);
+  assert.deepEqual(s.estoque, { alface: 3, milho: 2 });
+  assert.equal(s.moedas - m, 2 * R.precoAgora(s, 'alface', VERAO) + 2 * R.precoAgora(s, 'cenoura', VERAO) + 3 * R.precoAgora(s, 'ovo', VERAO));
+  assert.equal(R.venderTudo(s, VERAO, true).ok, false);
+  // vencido o prazo, nada fica guardado
+  assert.deepEqual(R.paraPedidos(s, VERAO + HORA + 1), {});
+});
+
 test('pedido vencido não se entrega e dá lugar a um novo', () => {
   const s = sitio();
   const q = R.quadroDeAgora(s, VERAO);

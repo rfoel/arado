@@ -22,6 +22,14 @@ export const NEXT = 'next';
 /** Todas as entradas, a mais nova primeiro (incluindo a NEXT, para os scripts). */
 export const ENTRIES: Release[] = [
   {
+    version: NEXT,
+    date: '',
+    title: 'Celeiro que guarda para os pedidos',
+    changes: [
+      'No celeiro, o que os pedidos abertos pedem ganha uma bandeirinha e diz quanto é para o pedido. O vender de cada coisa só leva o que sobra, e o botão de baixo vira "Vender a sobra": vende o resto e deixa guardado o que os pedidos pedem. Quer vender mesmo assim? Tem o link em cada coisa.',
+    ],
+  },
+  {
     version: '0.19.0',
     date: '2026-12-15',
     title: 'Vaca gordinha',

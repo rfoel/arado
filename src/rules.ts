@@ -1590,11 +1590,27 @@ export function venderItem(s: Save, id: Guardado, now: number, n = temNo(s, id))
   return ok(v, 0);
 }
 
-/** Vende tudo o que está no celeiro. */
-export function venderTudo(s: Save, now: number): Resultado {
-  const v = Object.entries(s.estoque).reduce((a, [id, n]) => a + (n ?? 0) * precoAgora(s, id as Guardado, now), 0);
-  if (!v) return nao('O celeiro está vazio.');
-  s.estoque = {};
+/** Quanto de cada cultura os pedidos abertos pedem, somados (o que vale guardar no celeiro em vez de vender). */
+export function paraPedidos(s: Save, now: number): Partial<Record<CropId, number>> {
+  const out: Partial<Record<CropId, number>> = {};
+  for (const p of s.pedidos?.lista ?? []) {
+    if (!pedidoAberto(p, now)) continue;
+    for (const [id, n] of p.itens) out[id] = (out[id] ?? 0) + n;
+  }
+  return out;
+}
+
+/** Quanto dá para vender disso sem mexer no que os pedidos abertos pedem. */
+export const sobraDe = (s: Save, id: Guardado, now: number, pedidos = paraPedidos(s, now)) =>
+  Math.max(0, temNo(s, id) - (pedidos[id as CropId] ?? 0));
+
+/** Vende tudo o que está no celeiro; com `guardar`, deixa o que os pedidos abertos pedem. */
+export function venderTudo(s: Save, now: number, guardar = false): Resultado {
+  const pedidos = guardar ? paraPedidos(s, now) : {};
+  const vende = (Object.keys(s.estoque) as Guardado[]).map((id) => [id, sobraDe(s, id, now, pedidos)] as const).filter(([, n]) => n > 0);
+  const v = vende.reduce((a, [id, n]) => a + n * precoAgora(s, id, now), 0);
+  if (!v) return nao(guardar && ocupado(s) ? 'Tudo o que tem no celeiro é para os pedidos.' : 'O celeiro está vazio.');
+  for (const [id, n] of vende) tirar(s, id, n);
   s.moedas += v;
   avancarMeta(s, 'vender', v);
   feito(s, 'vender');
@@ -2179,11 +2195,7 @@ export const notaTarefa = (t: Pick<Tarefa, 'tipo'>): string => (t.tipo === 'sort
 export function procuradas(s: Save, now: number): Partial<Record<CropId, string[]>> {
   const out: Partial<Record<CropId, string[]>> = {};
   const por = (id: CropId, txt: string) => (out[id] ??= []).push(txt);
-  const pedidos: Partial<Record<CropId, number>> = {};
-  for (const p of s.pedidos?.lista ?? []) {
-    if (!pedidoAberto(p, now)) continue;
-    for (const [id, n] of p.itens) pedidos[id] = (pedidos[id] ?? 0) + n;
-  }
+  const pedidos = paraPedidos(s, now);
   for (const c of CROPS) {
     const falta = (pedidos[c.id] ?? 0) - temNo(s, c.id);
     if (falta > 0) por(c.id, `Pedido: ${falta === 1 ? 'falta' : 'faltam'} ${quantas(c.id, falta)}`);
