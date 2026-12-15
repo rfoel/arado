@@ -2,6 +2,19 @@
 
 _Gerado de `src/changelog.ts`: não edite à mão._
 
+## 0.21.0 — 2026-12-15
+
+**Depois do nível 10**
+
+- Do nível 11 em diante, todo nível dá prêmio: moedas e uma carta (rara a cada 5 níveis). Quem já passou do 10 recebe de uma vez os prêmios dos níveis que já subiu.
+- Maestria: cada cultura ganha até três estrelas conforme você colhe. Cada estrela faz ela vender 10% a mais; com duas, ela cresce 10% mais rápido; com três, sai dourada o dobro das vezes. As estrelas aparecem na ficha da semente e no caderno.
+- Moinho (nível 11): trigo vira farinha e milho vira fubá. Engenho (nível 12): cana vira melado e rapadura. Ficam nas obras e cada um faz até três lotes ao mesmo tempo.
+- Semente nova, a cana (nível 12): depois de cortada, rebrota sozinha no mesmo canteiro.
+- Cinco receitas novas com o que sai do moinho e do engenho: bolo de fubá, torta de morango, broa de milho, doce de leite e pão de mel.
+- Encomenda do vizinho (nível 11, nos pedidos): um pedido grande que dura dois dias, com um pouco de tudo. Vá levando aos poucos. Fechando tudo, paga o dobro do que vale e dá uma carta rara.
+- Exposição da semana (nível 14, no caderno): toda semana uma cultura é pesada na colheita. A gigante pesa muito mais, e as vizinhas, a estação e as estrelas engordam. O recorde da semana ganha fita branca, vermelha ou azul. Com conta, você vê sua posição entre os sítios.
+- Enfeites nas obras: canteiro de flores, banco no lago, varal, casinha de passarinho, carrinho de mão, caminho de pedras, bandeirinhas, fogueira e cata-vento. Não rendem nada, só deixam o sítio do seu jeito.
+
 ## 0.20.1 — 2026-12-15
 
 **Celeiro arrumado**

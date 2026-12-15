@@ -22,8 +22,8 @@ export const NEXT = 'next';
 /** Todas as entradas, a mais nova primeiro (incluindo a NEXT, para os scripts). */
 export const ENTRIES: Release[] = [
   {
-    version: NEXT,
-    date: '',
+    version: '0.21.0',
+    date: '2026-12-15',
     title: 'Depois do nível 10',
     changes: [
       'Do nível 11 em diante, todo nível dá prêmio: moedas e uma carta (rara a cada 5 níveis). Quem já passou do 10 recebe de uma vez os prêmios dos níveis que já subiu.',
