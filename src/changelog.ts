@@ -24,8 +24,11 @@ export const ENTRIES: Release[] = [
   {
     version: NEXT,
     date: '',
-    title: 'Botões e plaquinhas maiores',
-    changes: ['Os botões da direita (feira, pedidos, celeiro, cozinha, obras, caderno e ajustes) e as plaquinhas e a tarefa da esquerda ficaram maiores, com ícones mais fáceis de ver e de tocar.'],
+    title: 'Vaca nova e botões maiores',
+    changes: [
+      'Os botões da direita (feira, pedidos, celeiro, cozinha, obras, caderno e ajustes) e as plaquinhas e a tarefa da esquerda ficaram maiores, com ícones mais fáceis de ver e de tocar.',
+      'Vaca nova: corpo, pescoço e cabeça redesenhados, pernas com joelho e casco, e um andar de vaca de verdade, pisando um casco de cada vez. Parada, ela pasta, rumina, sacode a orelha e espanta mosca com o rabo.',
+    ],
   },
   {
     version: '0.17.1',

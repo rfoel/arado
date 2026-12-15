@@ -80,6 +80,11 @@ cores da paleta `COR` em `src/models.ts`, risquinhos com `risco()`.
   `PASTOS`, mata instanciada (`M.mata`, árvores de poucas faces), casa do vizinho, moinho e duas fileiras de morros
   (`M.serra`; névoa de 45 a 130). Tudo de longe vai numa malha só por tipo e não faz sombra. No mesmo dia: vaca
   remodelada e maior (`VACA`, curral `CURRAL_L`/`CURRAL_P`) e galinhas menores (`TAM_GALINHA`).
+- Vaca (refeita em 2026-12-15, o Rafael: "as pernas estão estranhas", "a vaca é outro bicho" que a galinha): `vaca(tipo)`
+  no `models.ts` (corpo de esfera deformada `VACA_CORPO` com o couro pintado em textura, `couro`; perna em três partes,
+  coxa, canela e casco, dobrada por `pisarVaca`: joelho para a frente, jarrete para trás). O andar é `posarVaca` no
+  `scene.ts`: quatro tempos (trás, frente do mesmo lado, depois o outro lado), casco parado no chão enquanto apoia
+  (`VACA_PASSO`, `VACA_APOIO`; o ciclo avança pela distância andada, senão o casco patina).
 - Sol: dia do jogo de 12 min (`horaDoJogo`), só enfeite; céu, luz e chuva em `src/ceu.ts`, interface das cartas em
   `src/cartas.ts`.
 - Não mude o `id` de uma cultura ou de uma carta nem o formato do save sem migrar (`validar` em `rules.ts`, chave `arado:v1`
@@ -107,7 +112,7 @@ cores da paleta `COR` em `src/models.ts`, risquinhos com `risco()`.
   (`.github/workflows/release.yml`, OIDC: papel `DeployRole` do `sst.config.ts`, em `AWS_DEPLOY_ROLE`, variável do
   repositório; o papel só aceita o environment `production`). Push na `main` é deploy: só com o OK do Rafael.
 - Depurar no console: `arado.save`, `arado.adiantar(segundos)`, `arado.hora(0 a 1)` (fixa a hora do céu; `null` volta),
-  `arado.olhar([x, y, z], [x, z])` (põe a câmera), `arado.galinhas` (o que cada galinha está fazendo), `arado.corvo()` (chama um corvo agora).
+  `arado.olhar([x, y, z], [x, z])` (põe a câmera), `arado.galinhas` (o que cada galinha está fazendo), `arado.vacas` (as vacas da cena: dá para mexer em `alvo`, `espera`, `ciclo`), `arado.corvo()` (chama um corvo agora).
 - SEO no `<head>` do `index.html` (canonical, Open Graph, JSON-LD), `public/robots.txt`, `public/sitemap.xml` e
   `public/og.jpg` (1200x630, captura do jogo com a marca; refazer quando o visual mudar). Slogan: "Plante hoje, colha
   amanhã." (escolhido pelo Rafael; ele não quer "fazendinha 3D grátis no navegador": genérico).

@@ -1564,23 +1564,149 @@ export function moldura(): THREE.Object3D {
 
 // ---------- curral e apiário ----------
 
+export interface PernaVaca {
+  /** pivô no ombro (frente) ou no quadril (trás) */
+  coxa: THREE.Group;
+  /** pivô no joelho (frente) ou no jarrete (trás) */
+  canela: THREE.Group;
+  /** pivô no boleto, logo acima do casco */
+  casco: THREE.Group;
+  frente: boolean;
+  /** altura do pivô, tamanho da coxa e da canela, e onde ela pisa parada (z do boleto a partir do pivô) */
+  alto: number;
+  a: number;
+  b: number;
+  pisa: number;
+}
 export interface Vaca3D {
   o: THREE.Group;
+  /** corpo, pescoço, cabeça e rabo: ginga por cima das pernas */
+  tronco: THREE.Group;
+  pescoco: THREE.Object3D;
   cabeca: THREE.Object3D;
-  /** frente esquerda, frente direita, trás esquerda, trás direita (pivô no quadril) */
-  pernas: THREE.Object3D[];
+  /** esquerda e direita */
+  orelhas: [THREE.Object3D, THREE.Object3D];
   rabo: THREE.Object3D;
+  /** na ordem em que pisam no passo: trás esquerda, frente esquerda, trás direita, frente direita */
+  pernas: PernaVaca[];
 }
-/** corpo da vaca: caixa bem boleada (barril de costas retas) e a malha que veste o lombo por cima dele */
-const VACA_CORPO = new RoundedBoxGeometry(0.84, 0.78, 1.45, 4, 0.3);
-const VACA_SELA = new RoundedBoxGeometry(0.864, 0.64, 0.66, 4, 0.31);
+/** altura do boleto (a junta de cima do casco) com o casco no chão */
+export const VACA_BOLETO = 0.1;
+/** pescoço e cabeça da vaca parada (o pescoço sobe, o focinho aponta para baixo) */
+export const VACA_PESCOCO = -0.08;
+export const VACA_CABECA = 0.78;
+
+/** As normais de vértices no mesmo lugar viram uma só: some a costura da esfera deformada. */
+function alisar(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  g.computeVertexNormals();
+  const q = g.attributes.position;
+  const n = g.attributes.normal;
+  const soma = new Map<string, THREE.Vector3>();
+  const chave = (i: number) => `${Math.round(q.getX(i) * 1e3)},${Math.round(q.getY(i) * 1e3)},${Math.round(q.getZ(i) * 1e3)}`;
+  const v = new THREE.Vector3();
+  for (let i = 0; i < q.count; i++) {
+    const k = chave(i);
+    const s = soma.get(k) ?? new THREE.Vector3();
+    soma.set(k, s.add(v.fromBufferAttribute(n, i)));
+  }
+  for (let i = 0; i < q.count; i++) {
+    v.copy(soma.get(chave(i))!).normalize();
+    n.setXYZ(i, v.x, v.y, v.z);
+  }
+  return g;
+}
 
 /**
- * Vaca de frente para +z, em partes com o pivô na junta (quadril, pé do pescoço, base do rabo): corpo de barril,
- * pernas com joelho e casco, pescoço, cabeça com focinho, orelhas e chifres, úbere e rabo com tufo.
+ * Corpo da vaca, comprido em z e com o centro na origem: barril de pontas cheias, lombo reto com a cernelha e a
+ * anca marcadas e a barriga caída. Sai de uma esfera com os polos no peito e na garupa, então o couro (`couro`)
+ * se pinta em u (em volta: 0 lado -x, 0,25 barriga, 0,5 lado +x, 0,75 lombo) e v (0 garupa, 1 peito).
  */
-export function vaca(malhada = true): Vaca3D {
+const VACA_CORPO = (() => {
+  const g = new THREE.SphereGeometry(1, 40, 26);
+  g.rotateX(Math.PI / 2);
+  const q = g.attributes.position;
+  const quadra = (c: number) => Math.sign(c) * Math.abs(c) ** 0.82;
+  for (let i = 0; i < q.count; i++) {
+    const t = q.getZ(i);
+    const r = Math.hypot(q.getX(i), q.getY(i)) || 1e-6;
+    const cx = q.getX(i) / r;
+    const cy = q.getY(i) / r;
+    const R = r < 1e-4 ? 0 : (1 - Math.abs(t) ** 2.8) ** (1 / 2.8);
+    const barriga = Math.exp(-(((t + 0.1) / 0.6) ** 2));
+    const cima = 0.345 + 0.04 * Math.exp(-(((t - 0.62) / 0.22) ** 2)) + 0.025 * Math.exp(-(((t + 0.68) / 0.2) ** 2));
+    const baixo = 0.36 + 0.05 * barriga;
+    q.setXYZ(i, quadra(cx) * R * (0.35 + 0.06 * barriga), quadra(cy) * R * (cy > 0 ? cima : baixo), t * 0.69);
+  }
+  return alisar(g);
+})();
+
+/** fundo e malha de cada couro: duas malhadas de preto e branco e uma caramelo */
+const COUROS: [number, number][] = [[COR.branco, 0x4a3a30], [COR.branco, 0x4a3a30], [0xc9955f, 0x9a6638]];
+const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
+const couros: THREE.Texture[] = [];
+/** Couro malhado para vestir o corpo (as malhas dão a volta na costura). */
+function couro(tipo: number): THREE.Texture {
+  if (couros[tipo]) return couros[tipo];
+  const T = 256;
+  const c = document.createElement('canvas');
+  c.width = c.height = T;
+  const x = c.getContext('2d')!;
+  x.fillStyle = hex(COUROS[tipo][0]);
+  x.fillRect(0, 0, T, T);
+  x.fillStyle = hex(COUROS[tipo][1]);
+  // a segunda malhada é a primeira no espelho (troca os lados, o lombo continua no lugar) e mais para trás
+  const bola = (u: number, v: number, ru: number, rv: number, giro = 0) => {
+    if (tipo === 1) [u, v, giro] = [1.5 - u, v - 0.06, -giro];
+    for (const d of [-1, 0, 1]) {
+      x.beginPath();
+      x.ellipse((u + d) * T, (1 - v) * T, ru * T, rv * T, giro, 0, Math.PI * 2);
+      x.fill();
+    }
+  };
+  if (tipo < 2) {
+    // sela no lombo, escorrendo pelos dois lados
+    bola(0.75, 0.43, 0.17, 0.13);
+    bola(0.58, 0.37, 0.09, 0.1, 0.4);
+    bola(0.93, 0.5, 0.1, 0.11, -0.3);
+    bola(0.99, 0.4, 0.06, 0.07);
+    // paleta de um lado, costela do outro, garupa
+    bola(0.5, 0.78, 0.085, 0.075, 0.5);
+    bola(0.6, 0.83, 0.07, 0.05);
+    bola(0.04, 0.74, 0.07, 0.06, -0.4);
+    bola(0.7, 0.13, 0.13, 0.06);
+    bola(0.43, 0.2, 0.055, 0.065, 0.3);
+    bola(0.44, 0.55, 0.03, 0.026);
+    bola(0.1, 0.2, 0.035, 0.04);
+  } else {
+    bola(0.72, 0.6, 0.15, 0.1, 0.3);
+    bola(0.55, 0.52, 0.07, 0.08);
+    bola(0.0, 0.3, 0.09, 0.08, -0.4);
+    bola(0.86, 0.2, 0.09, 0.06);
+    bola(0.46, 0.22, 0.04, 0.045);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return (couros[tipo] = t);
+}
+
+/** peças das pernas, de cima para baixo a partir da junta (em y = 0) */
+const VACA_GEO = {
+  braco: torno([[0, -0.395], [0.068, -0.395], [0.076, -0.31], [0.096, -0.16], [0.122, -0.02], [0.122, 0.08], [0, 0.12]], 18),
+  coxa: torno([[0, -0.43], [0.07, -0.43], [0.08, -0.35], [0.112, -0.2], [0.142, -0.04], [0.138, 0.08], [0, 0.14]], 18),
+  canela: torno([[0, -1], [0.064, -1], [0.054, -0.7], [0.057, -0.28], [0.07, 0], [0, 0.04]], 12),
+  casco: torno([[0, -0.1], [0.086, -0.1], [0.084, -0.065], [0.068, -0.02], [0, -0.005]], 14),
+  pescoco: torno([[0, -0.12], [0.2, -0.1], [0.19, 0.05], [0.15, 0.3], [0.135, 0.46], [0, 0.5]], 18),
+  rabo: torno([[0, -0.6], [0.02, -0.58], [0.032, 0], [0, 0.03]], 8),
+};
+
+/**
+ * Vaca de frente para +z, em partes com o pivô na junta. Cada perna tem três: coxa, canela e casco, para dobrar o
+ * joelho (frente) ou o jarrete (trás) e deixar o casco chapado no chão (`pisarVaca`). `tipo`: 0 e 1 malhadas, 2 caramelo.
+ */
+export function vaca(tipo = 0): Vaca3D {
   const o = new THREE.Group();
+  const tronco = new THREE.Group();
+  o.add(tronco);
   const parte = (pai: THREE.Object3D, x: number, y: number, z: number, monta: (g: THREE.Group) => void) => {
     const g = new THREE.Group();
     monta(g);
@@ -1589,67 +1715,92 @@ export function vaca(malhada = true): Vaca3D {
     pai.add(b);
     return b;
   };
-  const pele = malhada ? COR.branco : 0xc9955f;
-  const mancha = malhada ? 0x4a3a30 : 0x9a6638;
+  const junta = (pai: THREE.Object3D, x: number, y: number, z: number) => {
+    const g = new THREE.Group();
+    g.position.set(x, y, z);
+    pai.add(g);
+    return g;
+  };
+  const [pele, mancha] = COUROS[tipo];
+  const malhada = tipo < 2;
   const rosa = 0xf2b8c2;
   const casco = 0x4a3a30;
-  /** malha grudada no couro: disco fino, sem contorno */
-  const malha = (g: THREE.Object3D, pos: V3, esc: V3) => (p(g, GEO.sph, mancha, pos, esc).userData.noOutline = true);
-  // corpo
-  parte(o, 0, 0, 0, (g) => {
-    p(g, VACA_CORPO, pele, [0, 1.02, 0], [1, 1, 1]);
-    // cernelha e anca: o lombo não é uma régua
-    p(g, GEO.sph, pele, [0, 1.3, 0.48], [0.3, 0.17, 0.26]);
-    p(g, GEO.sph, pele, [0, 1.27, -0.5], [0.34, 0.17, 0.24]);
-    // malhas: uma veste o lombo, as outras são discos nos lados
-    p(g, VACA_SELA, mancha, [0, 1.102, -0.2], [1, 1, 1]).userData.noOutline = true;
-    malha(g, [0.415, 1.0, 0.42], [0.035, 0.2, 0.17]);
-    malha(g, [-0.415, 1.12, 0.36], [0.035, 0.16, 0.22]);
-    malha(g, [-0.415, 0.9, 0.5], [0.035, 0.09, 0.1]);
-    malha(g, [0.2, 1.0, -0.72], [0.17, 0.2, 0.035]);
+  parte(tronco, 0, 0, 0, (g) => {
+    p(g, VACA_CORPO, texMat(couro(tipo)), [0, 1.08, 0], [1, 1, 1]);
     // úbere
-    p(g, GEO.sph, rosa, [0, 0.63, -0.3], [0.2, 0.13, 0.22]);
-    for (const [x, z] of [[-0.08, -0.22], [0.08, -0.22], [-0.08, -0.38], [0.08, -0.38]]) p(g, GEO.sph, rosa, [x, 0.52, z], [0.03, 0.05, 0.03]);
+    p(g, GEO.sph, rosa, [0, 0.7, -0.22], [0.17, 0.12, 0.2]);
+    for (const [x, z] of [[-0.07, -0.15], [0.07, -0.15], [-0.07, -0.29], [0.07, -0.29]]) p(g, GEO.sph, rosa, [x, 0.595, z], [0.028, 0.05, 0.028]);
   });
-  const pernas = [[-1, 1], [1, 1], [-1, -1], [1, -1]].map(([lx, lz]) => {
-    const pivo = new THREE.Group();
-    pivo.position.set(lx * 0.27, 0.72, lz * 0.5);
-    o.add(pivo);
-    parte(pivo, 0, 0, 0, (g) => {
-      // ombro (ou coxa), perna de cima grossa, joelho, canela fina e casco
-      p(g, GEO.sph, pele, [0, 0.04, 0], [0.15, 0.2, lz > 0 ? 0.16 : 0.2]);
-      p(g, GEO.cyl, pele, [0, -0.18, 0], [0.105, 0.38, 0.105]);
-      p(g, GEO.sph, pele, [0, -0.36, 0.01], [0.1, 0.09, 0.1]);
-      p(g, GEO.cyl, pele, [0, -0.5, 0], [0.08, 0.3, 0.08]);
-      p(g, GEO.cyl, casco, [0, -0.665, 0.01], [0.1, 0.11, 0.105]);
+  const perna = (l: number, frente: boolean): PernaVaca => {
+    const d = frente ? { alto: 0.86, a: 0.395, b: 0.395, pisa: 0, x: 0.225, z: 0.41 } : { alto: 0.9, a: 0.43, b: 0.415, pisa: -0.12, x: 0.265, z: -0.36 };
+    const coxa = junta(o, l * d.x, d.alto, d.z);
+    parte(coxa, 0, 0, 0, (g) => {
+      // paleta ou coxa: a massa de cima fica meio escondida no corpo e mexe com o passo
+      if (frente) p(g, VACA_GEO.braco, pele, [0, 0, 0], [1, 1, 1.2]);
+      else p(g, VACA_GEO.coxa, pele, [0, 0, 0.01], [0.92, 1, 1.5]);
     });
-    return pivo;
-  });
-  const cabeca = parte(o, 0, 1.12, 0.64, (g) => {
-    // pescoço
-    p(g, GEO.sph, pele, [0, 0.04, 0.14], [0.24, 0.27, 0.32]);
-    // cabeça e focinho
-    p(g, GEO.box, pele, [0, 0.2, 0.44], [0.42, 0.4, 0.42]);
-    p(g, GEO.box, rosa, [0, 0.1, 0.68], [0.4, 0.26, 0.26]);
+    const canela = junta(coxa, 0, -d.a, 0);
+    parte(canela, 0, 0, 0, (g) => {
+      // joelho (ou jarrete, com a ponta para trás), canela fina e boleto
+      p(g, GEO.sph, pele, [0, 0, frente ? 0.012 : -0.018], frente ? [0.076, 0.08, 0.08] : [0.075, 0.085, 0.092]);
+      p(g, VACA_GEO.canela, pele, [0, 0, 0], [1, d.b, 1]);
+      p(g, GEO.sph, pele, [0, -d.b + 0.01, 0], [0.07, 0.07, 0.075]);
+    });
+    const pe = junta(canela, 0, -d.b, 0);
+    parte(pe, 0, 0, 0, (g) => p(g, VACA_GEO.casco, casco, [0, 0, 0.02], [1, 1, 1.25]));
+    const pn: PernaVaca = { coxa, canela, casco: pe, frente, alto: d.alto, a: d.a, b: d.b, pisa: d.pisa };
+    pisarVaca(pn, d.pisa, VACA_BOLETO - d.alto, 0);
+    return pn;
+  };
+  const pescoco = parte(tronco, 0, 1.2, 0.52, (g) => p(g, VACA_GEO.pescoco, pele, [0, 0, 0], [1, 1, 1.3], [Math.PI / 2, 0, 0]));
+  pescoco.rotation.x = VACA_PESCOCO;
+  const cabeca = parte(pescoco, 0, 0.02, 0.42, (g) => {
+    // crânio, cara comprida e focinho largo
+    p(g, GEO.sph, pele, [0, 0.02, 0.08], [0.19, 0.18, 0.2]);
+    p(g, GEO.sph, pele, [0, -0.02, 0.27], [0.16, 0.15, 0.22]);
+    p(g, GEO.sph, rosa, [0, -0.045, 0.44], [0.172, 0.13, 0.13]);
     // topete
-    p(g, GEO.sph, mancha, [0, 0.41, 0.44], [0.13, 0.07, 0.11]);
-    if (malhada) malha(g, [-0.212, 0.22, 0.42], [0.03, 0.13, 0.13]);
+    p(g, GEO.sph, mancha, [0, 0.18, 0.09], [0.11, 0.055, 0.1]);
+    if (malhada) p(g, GEO.sph, mancha, [(tipo ? 1 : -1) * 0.105, 0.05, 0.2], [0.07, 0.11, 0.12]).userData.noOutline = true;
     for (const l of [-1, 1]) {
       // narina, olho com brilho
-      p(g, GEO.sph, TINTA, [l * 0.09, 0.13, 0.81], [0.028, 0.04, 0.02]).userData.noOutline = true;
-      p(g, GEO.sph, TINTA, [l * 0.125, 0.29, 0.652], [0.038, 0.05, 0.02]).userData.noOutline = true;
-      p(g, GEO.sph, COR.branco, [l * 0.125 + 0.012, 0.305, 0.668], [0.012, 0.014, 0.008]).userData.noOutline = true;
-      // chifre e orelha (rosa por dentro)
-      p(g, GEO.cone, COR.creme, [l * 0.15, 0.46, 0.38], [0.05, 0.17, 0.05], [0, 0, -l * 0.5]);
-      p(g, GEO.sph, l > 0 || !malhada ? pele : mancha, [l * 0.31, 0.27, 0.36], [0.15, 0.07, 0.09], [0, -l * 0.25, -l * 0.3]);
-      p(g, GEO.sph, rosa, [l * 0.32, 0.268, 0.395], [0.1, 0.04, 0.06], [0, -l * 0.25, -l * 0.3]).userData.noOutline = true;
+      p(g, GEO.sph, TINTA, [l * 0.07, -0.02, 0.56], [0.026, 0.036, 0.02]).userData.noOutline = true;
+      p(g, GEO.sph, TINTA, [l * 0.142, 0.06, 0.23], [0.03, 0.048, 0.04]).userData.noOutline = true;
+      p(g, GEO.sph, COR.branco, [l * 0.162, 0.078, 0.245], [0.012, 0.014, 0.012]).userData.noOutline = true;
+      // chifre curto, virado para fora e para cima
+      p(g, GEO.cone, COR.creme, [l * 0.14, 0.19, 0.03], [0.05, 0.13, 0.05], [-0.15, 0, -l * 0.9]);
     }
   });
-  const rabo = parte(o, 0, 1.3, -0.73, (g) => {
-    p(g, GEO.cyl, pele, [0, -0.3, -0.03], [0.03, 0.62, 0.03], [0.1, 0, 0]);
-    p(g, GEO.sph, mancha, [0, -0.66, -0.07], [0.065, 0.12, 0.065]);
+  cabeca.rotation.x = VACA_CABECA;
+  const orelha = (l: number) =>
+    parte(cabeca, l * 0.16, 0.07, 0.0, (g) => {
+      const cor = malhada && (tipo === 0 || l > 0) ? mancha : pele;
+      p(g, GEO.sph, cor, [l * 0.13, 0, 0], [0.14, 0.05, 0.085], [0, 0, l * 0.1]);
+      p(g, GEO.sph, rosa, [l * 0.135, -0.005, 0.03], [0.095, 0.03, 0.06], [0, 0, l * 0.1]).userData.noOutline = true;
+    });
+  const orelhas: [THREE.Object3D, THREE.Object3D] = [orelha(-1), orelha(1)];
+  const rabo = parte(tronco, 0, 1.33, -0.645, (g) => {
+    p(g, VACA_GEO.rabo, pele, [0, 0, 0], [1, 1, 1]);
+    p(g, GEO.sph, mancha, [0, -0.64, 0], [0.06, 0.12, 0.06]);
   });
-  return { o, cabeca, pernas, rabo };
+  rabo.rotation.x = 0.14;
+  return { o, tronco, pescoco, cabeca, orelhas, rabo, pernas: [perna(-1, false), perna(-1, true), perna(1, false), perna(1, true)] };
+}
+
+/**
+ * Põe o boleto da perna em (z, y) a partir do pivô e dobra as duas juntas para chegar lá: o joelho da frente dobra
+ * para a frente, o jarrete de trás para trás. `ponta` inclina o casco (0 chapado no chão, positivo com a ponta para baixo).
+ */
+export function pisarVaca(pn: PernaVaca, z: number, y: number, ponta: number) {
+  const { a, b } = pn;
+  const d = Math.min(a + b - 0.003, Math.hypot(z, y));
+  const alfa = Math.atan2(z, -y);
+  const beta = Math.acos(THREE.MathUtils.clamp((a * a + d * d - b * b) / (2 * a * d), -1, 1));
+  const f1 = alfa + (pn.frente ? beta : -beta);
+  const f2 = Math.atan2(d * Math.sin(alfa) - a * Math.sin(f1), d * Math.cos(alfa) - a * Math.cos(f1));
+  pn.coxa.rotation.x = -f1;
+  pn.canela.rotation.x = f1 - f2;
+  pn.casco.rotation.x = ponta + f2;
 }
 
 /** Curral: cerca de madeira com a porteira para +z, cocho com capim e um montinho de feno. */

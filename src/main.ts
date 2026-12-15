@@ -1152,6 +1152,10 @@ Object.assign(window, {
     get galinhas() {
       return (fazenda as unknown as { galinhas: { noite: string; dorme: number; alt: number; o: { position: { x: number; z: number } } }[] }).galinhas.map((g) => `${g.noite} ${g.dorme.toFixed(2)} ${g.alt.toFixed(2)} ${g.o.position.x.toFixed(1)},${g.o.position.z.toFixed(1)}`);
     },
+    /** as vacas do curral, para mexer nelas pelo console (alvo, espera, ciclo) */
+    get vacas() {
+      return (fazenda as unknown as { vacas: unknown[] }).vacas;
+    },
     hora(h: number | null) {
       fazenda.ceu.fixa = h;
     },

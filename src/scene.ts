@@ -119,6 +119,11 @@ export const APIARIO: [number, number] = [-8.3, 0.8];
 const VACA = 0.86;
 const CURRAL_L = 3.3;
 const CURRAL_P = 2.4;
+/** passo da vaca, nas medidas do modelo: quanto o casco fica para trás enquanto apoia, a parte da passada em que ele
+ * está no chão (andando devagar, sempre três cascos apoiados) e quanto sobe no ar */
+const VACA_PASSO = 0.34;
+const VACA_APOIO = 0.68;
+const VACA_ERGUE = 0.1;
 /** distância mínima entre duas vacas */
 const VACA_LARGA = 1.8;
 /** onde fica cada colmeia, a partir do centro do apiário */
@@ -159,7 +164,14 @@ interface Vaca {
   m: M.Vaca3D;
   alvo: THREE.Vector3;
   espera: number;
-  passo: number;
+  /** onde está na passada (0 a 1; uma volta são os quatro cascos) */
+  ciclo: number;
+  /** quanto está andando agora (0 parada, 1 no passo) */
+  anda: number;
+  /** parada: pastando (cabeça no chão) ou só olhando e ruminando */
+  pasta: boolean;
+  /** quanto a cabeça já desceu para o capim (0 a 1) */
+  baixa: number;
   fase: number;
 }
 
@@ -499,7 +511,7 @@ export class Fazenda {
 
   private novaVaca() {
     const k = this.vacas.length;
-    const m = M.vaca(k % 3 !== 2);
+    const m = M.vaca(k % 3);
     // nasce longe das outras
     for (let j = 0; j < 30; j++) {
       this.pontoNoCurral(m.o.position);
@@ -509,45 +521,96 @@ export class Fazenda {
     m.o.rotation.y = Math.random() * 6;
     m.o.scale.setScalar(VACA);
     this.scene.add(m.o);
-    const v: Vaca = { m, alvo: this.pontoNoCurral(new THREE.Vector3()), espera: Math.random() * 3, passo: 0, fase: Math.random() * 6 };
+    const v: Vaca = { m, alvo: this.pontoNoCurral(new THREE.Vector3()), espera: Math.random() * 3, ciclo: Math.random(), anda: 0, pasta: true, baixa: 0, fase: Math.random() * 6 };
     this.vacas.push(v);
     if (this.criacoesVistas) this.pulo(m.o, 0.4);
+  }
+
+  /**
+   * Passo da vaca: andadura de quatro tempos (trás, frente do mesmo lado, depois o outro lado), cada casco parado no
+   * chão enquanto apoia e erguido só para voltar à frente; o tronco ginga por cima e a cabeça acompanha.
+   */
+  private posarVaca(v: Vaca, dt: number, t: number) {
+    const m = v.m;
+    const k = v.anda;
+    const A = v.ciclo * Math.PI * 2;
+    m.pernas.forEach((pn, i) => {
+      const u = (v.ciclo + i * 0.25) % 1;
+      let z = 0;
+      let ergue = 0;
+      let ponta = 0;
+      if (u < VACA_APOIO) z = VACA_PASSO * (0.5 - u / VACA_APOIO);
+      else {
+        const w = (u - VACA_APOIO) / (1 - VACA_APOIO);
+        z = VACA_PASSO * (w - Math.sin(w * Math.PI * 2) / (Math.PI * 2) - 0.5);
+        ergue = Math.sin(w * Math.PI) * VACA_ERGUE * (pn.frente ? 1.15 : 0.9);
+        // sai com a ponta do casco para baixo e chega com ele quase reto
+        ponta = Math.sin(Math.min(1, w * 1.4) * Math.PI) * (1 - w) * 1.1;
+      }
+      M.pisarVaca(pn, pn.pisa + z * k, M.VACA_BOLETO + ergue * k - pn.alto, ponta * k);
+    });
+    // tronco: sobe e desce a cada casco que pisa, ginga para o lado do apoio e pende para a frente quando pasta
+    m.tronco.position.y = Math.cos(A * 2 + 0.6) * 0.012 * k;
+    m.tronco.rotation.z = Math.sin(A + 0.9) * 0.028 * k;
+    m.tronco.rotation.y = Math.sin(A + 2.2) * 0.02 * k;
+    m.tronco.rotation.x = 0.045 * v.baixa + Math.sin(A * 2) * 0.008 * k;
+    // cabeça: desce para o capim devagar; andando, balança com o passo; parada, mastiga
+    const quer = this.noite ? 0.22 : k < 0.3 && v.espera > 0 && v.pasta ? 1 : 0;
+    v.baixa += (quer - v.baixa) * Math.min(1, dt * (quer > v.baixa ? 1.6 : 2.4));
+    const b = v.baixa * v.baixa * (3 - 2 * v.baixa);
+    const parada = (1 - k) * (this.noite ? 0 : 1);
+    const mastiga = Math.sin(t * 6.5 + v.fase);
+    m.pescoco.rotation.x = M.VACA_PESCOCO + 1.34 * b + Math.sin(A * 2 + 1.2) * 0.05 * k + Math.sin(t * 0.7 + v.fase) * 0.03 * parada * (1 - b);
+    m.pescoco.rotation.y = Math.sin(A + 2.2) * -0.03 * k + Math.sin(t * 0.43 + v.fase * 2) * 0.22 * parada * b;
+    m.cabeca.rotation.x = M.VACA_CABECA - 0.53 * b + Math.sin(A * 2 + 2) * -0.04 * k + mastiga * 0.035 * parada;
+    m.cabeca.rotation.z = Math.sin(t * 3.25 + v.fase) * 0.05 * parada * (1 - b);
+    // orelhas: uma sacudida de vez em quando, cada uma na sua hora
+    m.orelhas.forEach((e, i) => {
+      const vez = Math.max(0, Math.sin(t * 0.9 + v.fase * 3 + i * 1.9)) ** 24;
+      e.rotation.y = (i ? -1 : 1) * (0.25 + vez * Math.sin(t * 28) * 0.5);
+      e.rotation.z = (i ? 1 : -1) * 0.12 * b;
+    });
+    // rabo: balança solto e de vez em quando dá uma chicotada para espantar mosca
+    const chicote = Math.max(0, Math.sin(t * 0.6 + v.fase * 2)) ** 14;
+    m.rabo.rotation.z = Math.sin(t * 1.7 + v.fase) * 0.16 + Math.sin(A) * 0.1 * k + chicote * Math.sin(t * 11) * 0.7;
+    m.rabo.rotation.x = 0.14 + chicote * 0.25 + Math.abs(Math.sin(A)) * 0.06 * k;
   }
 
   /** Vacas andando devagar e pastando no curral; abelhas voando em volta das colmeias (de noite, recolhidas). */
   private animarCriacoes(dt: number, t: number) {
     for (const v of this.vacas) {
       const o = v.m.o;
-      v.m.rabo.rotation.z = Math.sin(t * 1.7 + v.fase) * 0.25;
+      // quanto andou neste quadro, nas medidas do modelo (virar no lugar também pede passo)
+      let andou = 0;
+      let andando = false;
       if (v.espera > 0 || this.noite) {
         v.espera -= dt;
-        // pastando: cabeça para o chão, mastigando
-        const baixa = this.noite ? 0.3 : 1.0;
-        v.m.cabeca.rotation.x += (baixa + Math.sin(t * 5 + v.fase) * 0.05 - v.m.cabeca.rotation.x) * Math.min(1, dt * 3);
-        for (const p of v.m.pernas) p.rotation.x *= 1 - Math.min(1, dt * 6);
         if (v.espera <= 0 && !this.noite) this.pontoNoCurral(v.alvo);
-        continue;
+      } else {
+        const dx = v.alvo.x - o.position.x;
+        const dz = v.alvo.z - o.position.z;
+        const d = Math.hypot(dx, dz);
+        if (d < 0.08) {
+          v.espera = 3 + Math.random() * 7;
+          v.pasta = Math.random() < 0.75;
+        } else if (v.baixa < 0.25) {
+          // só sai depois de levantar a cabeça; vira devagar, que vaca não gira no eixo
+          let dr = Math.atan2(dx, dz) - o.rotation.y;
+          dr = Math.atan2(Math.sin(dr), Math.cos(dr));
+          const giro = THREE.MathUtils.clamp(dr * 2.5, -0.9, 0.9) * dt * v.anda;
+          o.rotation.y += giro;
+          // anda quando está mais ou menos virada para o alvo, e chega freando
+          const vel = 0.36 * Math.max(0, Math.cos(dr)) ** 2 * Math.min(1, 0.3 + d / 0.5) * v.anda;
+          const passo = Math.min(d, vel * dt);
+          o.position.x += Math.sin(o.rotation.y) * passo;
+          o.position.z += Math.cos(o.rotation.y) * passo;
+          andou = (passo + Math.abs(giro) * 0.4 * VACA) / VACA;
+          andando = true;
+        }
       }
-      const dx = v.alvo.x - o.position.x;
-      const dz = v.alvo.z - o.position.z;
-      const d = Math.hypot(dx, dz);
-      v.m.cabeca.rotation.x += (0 - v.m.cabeca.rotation.x) * Math.min(1, dt * 3);
-      if (d < 0.08) {
-        v.espera = 2 + Math.random() * 6;
-        continue;
-      }
-      const quer = Math.atan2(dx, dz);
-      let dr = quer - o.rotation.y;
-      dr = Math.atan2(Math.sin(dr), Math.cos(dr));
-      o.rotation.y += dr * Math.min(1, dt * 2.5);
-      // só anda quando está mais ou menos virada para o alvo
-      const vel = 0.32 * Math.max(0, Math.cos(dr));
-      const passo = Math.min(d, vel * dt);
-      o.position.x += Math.sin(o.rotation.y) * passo;
-      o.position.z += Math.cos(o.rotation.y) * passo;
-      v.passo += passo * 7.5;
-      v.m.pernas.forEach((p, k) => (p.rotation.x = Math.sin(v.passo + (k === 0 || k === 3 ? 0 : Math.PI)) * 0.35));
-      o.position.y = 0.07 + Math.abs(Math.sin(v.passo)) * 0.02;
+      v.anda += ((andando ? 1 : 0) - v.anda) * Math.min(1, dt * (andando ? 3 : 4));
+      v.ciclo = (v.ciclo + (andou * VACA_APOIO) / VACA_PASSO) % 1;
+      this.posarVaca(v, dt, t);
     }
     // não entram uma na outra: as que se encostam se afastam devagar
     for (let i = 0; i < this.vacas.length; i++)
