@@ -2,6 +2,12 @@
 
 _Gerado de `src/changelog.ts`: não edite à mão._
 
+## 0.20.0 — 2026-12-15
+
+**Celeiro que guarda para os pedidos**
+
+- No celeiro, o que os pedidos abertos pedem ganha uma bandeirinha e diz quanto é para o pedido. O vender de cada coisa só leva o que sobra, e o botão de baixo vira "Vender a sobra": vende o resto e deixa guardado o que os pedidos pedem. Quer vender mesmo assim? Tem o link em cada coisa.
+
 ## 0.19.0 — 2026-12-15
 
 **Vaca gordinha**
