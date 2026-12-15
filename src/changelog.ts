@@ -22,8 +22,8 @@ export const NEXT = 'next';
 /** Todas as entradas, a mais nova primeiro (incluindo a NEXT, para os scripts). */
 export const ENTRIES: Release[] = [
   {
-    version: NEXT,
-    date: '',
+    version: '0.16.0',
+    date: '2026-12-15',
     title: 'Vaca nova e um mundo em volta do sítio',
     changes: [
       'O sítio não acaba mais de repente: a estrada da porteira segue, faz a curva e some entre os morros, e em volta há plantações e pastos dos vizinhos, mata, uma casa e um moinho de vento girando ao longe.',
