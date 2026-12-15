@@ -2,6 +2,12 @@
 
 _Gerado de `src/changelog.ts`: não edite à mão._
 
+## 0.20.1 — 2026-12-15
+
+**Celeiro arrumado**
+
+- No celeiro, o "vender" das coisas guardadas para pedido saía para fora do cartão e aparecia uma bolinha vermelha em cima delas. Agora cabe certinho.
+
 ## 0.20.0 — 2026-12-15
 
 **Celeiro que guarda para os pedidos**
