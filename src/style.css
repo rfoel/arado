@@ -179,22 +179,29 @@ button { font-family: inherit; color: inherit; font-weight: inherit; }
   position: fixed;
   left: 0;
   right: 0;
-  bottom: max(10px, env(safe-area-inset-bottom));
+  bottom: max(8px, env(safe-area-inset-bottom));
   display: flex;
-  gap: 9px;
-  padding: 14px 12px 6px;
+  gap: 7px;
+  padding: 16px 14px 6px;
   overflow-x: auto;
   scrollbar-width: none;
   justify-content: safe center;
   z-index: 5;
+  --esq: #000;
+  --dir: #000;
+  -webkit-mask-image: linear-gradient(90deg, var(--esq), #000 34px, #000 calc(100% - 34px), var(--dir));
+  mask-image: linear-gradient(90deg, var(--esq), #000 34px, #000 calc(100% - 34px), var(--dir));
 }
+/* tem mais pacotinho para aquele lado: a ponta some num esfumado */
+.sementes.mais-esq { --esq: transparent; }
+.sementes.mais-dir { --dir: transparent; }
 .sementes::-webkit-scrollbar { display: none; }
 .pacote {
   --cx: var(--cx-creme);
   position: relative;
   flex: none;
-  width: 94px;
-  padding: 16px 6px 10px 3px;
+  width: 80px;
+  padding: 15px 6px 8px 3px;
   cursor: pointer;
   text-align: center;
   transition: transform 0.18s var(--mola);
@@ -208,29 +215,78 @@ button { font-family: inherit; color: inherit; font-weight: inherit; }
   left: 5px;
   right: 8px;
   top: 5px;
-  height: 9px;
+  height: 8px;
   border-radius: 5px 5px 0 0;
   background: var(--risco), var(--kraft-escuro);
   border-bottom: 2px dashed var(--tinta);
 }
-.pacote img { width: 60px; height: 60px; display: block; margin: 2px auto 0; pointer-events: none; }
-.pacote .nome { display: block; font-family: var(--titulo); font-weight: 900; font-size: 18px; line-height: 1.1; }
-.pacote .info { display: flex; justify-content: center; align-items: center; gap: 3px; font-size: 11.5px; white-space: nowrap; color: var(--apagado); margin-top: 2px; }
-.pacote .info svg { width: 13px; height: 13px; }
-.pacote.sel { --cx: var(--cx-sel); transform: translateY(-10px) rotate(-2.5deg); }
+.pacote img { width: 48px; height: 48px; display: block; margin: 1px auto -1px; pointer-events: none; }
+.pacote .nome { display: block; font-family: var(--titulo); font-weight: 900; font-size: 16px; line-height: 1.1; white-space: nowrap; }
+.pacote .info { display: flex; justify-content: center; align-items: center; gap: 2px; font-size: 11.5px; line-height: 1.15; white-space: nowrap; color: var(--tinta); margin-top: 2px; }
+.pacote .info svg { width: 12px; height: 12px; flex: none; }
+/* o tempo, mais apagado, depois do preço */
+.pacote .info i { font-style: normal; color: var(--apagado); margin-left: 4px; }
+.pacote.sel { --cx: var(--cx-sel); transform: translateY(-9px) rotate(-2.5deg); }
 .pacote.sel::before { left: 9px; right: 12px; top: 9px; background: var(--risco), #bfe3a0; }
-.pacote.trancado { --cx: var(--cx-apagada); cursor: default; }
+.pacote.trancado { --cx: var(--cx-apagada); }
 .pacote.trancado img { filter: grayscale(1); opacity: 0.45; }
 .pacote.trancado .nome { opacity: 0.55; }
-.pacote.trancado .info { color: var(--tinta); opacity: 0.7; }
-.pacote:not(.trancado):not(.sel):hover { transform: translateY(-5px); }
+.pacote.trancado .info { opacity: 0.7; }
+.pacote:not(.sel):hover { transform: translateY(-5px); }
 .pacote.sem-moeda .info { color: var(--tomate); }
+.pacote.sem-moeda img { opacity: 0.6; }
+/* o resto das trancadas: um pacotinho só, que abre o caderno */
+.pacote.mais { --cx: var(--cx-apagada); display: flex; flex-direction: column; justify-content: center; gap: 3px; }
+.pacote.mais b { font-family: var(--titulo); font-weight: 900; font-size: 27px; line-height: 1; opacity: 0.6; }
+.pacote.mais .info { display: block; white-space: normal; font-size: 11px; opacity: 0.75; }
+/* marcas no canto: a bandeira de "estão pedindo" e o carimbo de semente nova */
+.marca { position: absolute; top: -7px; right: -2px; z-index: 1; pointer-events: none; }
+.marca.quer { width: 25px; height: 25px; display: grid; place-items: center; border-radius: 50% 46% 52% 48%; background: var(--branco); border: 2px solid var(--tinta); box-shadow: 1px 2px 0 var(--tinta); animation: balanca 1.8s ease-in-out infinite; }
+.marca.quer svg { width: 16px; height: 16px; }
+.marca.nova { padding: 0 6px 1px; border-radius: 7px 5px 8px 5px; background: var(--folha); border: 2px solid var(--tinta); box-shadow: 1px 2px 0 var(--tinta); color: #fff; font-family: var(--titulo); font-weight: 900; font-size: 12.5px; line-height: 1.25; transform: rotate(7deg); }
+
+/* ---------- ficha da semente (em cima da bandeja) ---------- */
+.ficha {
+  --cx: var(--cx-branca);
+  border: 0 solid transparent;
+  border-image: var(--cx) 32 fill / 16px / 0 3px 3px 0 stretch;
+  position: fixed;
+  left: 50%;
+  bottom: calc(max(8px, env(safe-area-inset-bottom)) + 148px);
+  transform: translateX(-50%) rotate(-0.6deg);
+  width: max-content;
+  max-width: min(430px, calc(100vw - 20px));
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 8px 17px 12px 10px;
+  pointer-events: none;
+  z-index: 6;
+  animation: entra 0.22s var(--mola);
+}
+.ficha > img { width: 58px; height: 58px; flex: none; margin-top: 1px; }
+.ficha > div { min-width: 0; }
+.ficha p { margin: 0; }
+.ficha .topo { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 8px; }
+.ficha b { font-family: var(--titulo); font-weight: 900; font-size: 21px; line-height: 1.1; }
+.ficha .tranca { font-size: 12.5px; color: var(--tomate); }
+.ficha .nums { display: flex; flex-wrap: wrap; align-items: center; gap: 1px 12px; margin: 1px 0 3px; font-family: var(--titulo); font-weight: 900; font-size: 16px; white-space: nowrap; }
+.ficha .nums span { display: inline-flex; align-items: center; gap: 2px; }
+.ficha .nums svg { width: 15px; height: 15px; }
+.ficha .nums small { font-family: var(--texto); font-weight: 500; font-size: 12px; color: var(--apagado); margin-left: 2px; }
+.ficha .dom { font-size: 13.5px; font-weight: 500; line-height: 1.25; }
+.ficha .quer, .ficha .bom { display: flex; align-items: center; gap: 4px; margin-top: 3px; font-size: 13px; line-height: 1.2; }
+.ficha .quer { color: var(--tomate); }
+.ficha .quer svg { width: 15px; height: 15px; flex: none; }
+.ficha .bom { color: var(--folha-escura); }
+.ficha.trancada { --cx: var(--cx-creme-fundo); }
+.ficha.trancada > img { filter: grayscale(1); opacity: 0.55; }
 
 .passo {
   --cx: var(--cx-tinta);
   position: fixed;
   left: 50%;
-  bottom: calc(max(10px, env(safe-area-inset-bottom)) + 158px);
+  bottom: calc(max(8px, env(safe-area-inset-bottom)) + 146px);
   transform: translateX(-50%) rotate(-1deg);
   margin: 0;
   color: var(--kraft);
@@ -469,7 +525,7 @@ button.carta:not(:disabled):hover { transform: translateY(-5px) rotate(-1deg); }
   --cx: var(--cx-tinta);
   position: fixed;
   left: 50%;
-  bottom: calc(max(10px, env(safe-area-inset-bottom)) + 158px);
+  bottom: calc(max(8px, env(safe-area-inset-bottom)) + 146px);
   max-width: calc(100vw - 24px);
   transform: translateX(-50%);
   display: flex;
@@ -706,6 +762,11 @@ button.carta:not(:disabled):hover { transform: translateY(-5px) rotate(-1deg); }
 .objetivo:hover { transform: translateY(-2px) rotate(-1.5deg); }
 .objetivo:active { transform: translate(2px, 3px); }
 .objetivo > svg { width: 28px; height: 28px; flex: none; }
+/* a miniatura da tarefa da vez (a cultura pedida, o ovo, a estrela da sorte) */
+.objetivo > .ico { width: 38px; height: 38px; flex: none; display: grid; place-items: center; margin: 0 -2px 0 -3px; }
+.objetivo > .ico img { width: 38px; height: 38px; }
+.objetivo > .ico svg { width: 28px; height: 28px; }
+.objetivo em { font-style: normal; font-size: 12px; font-weight: 500; color: var(--apagado); line-height: 1.15; }
 .objetivo .corpo { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .objetivo small { font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--apagado); line-height: 1.1; }
 .objetivo b { font-family: var(--titulo); font-weight: 900; font-size: 17px; line-height: 1.05; }
@@ -729,6 +790,11 @@ button.carta:not(:disabled):hover { transform: translateY(-5px) rotate(-1deg); }
 .tarefas-lista { display: grid; gap: 8px; margin: 0 0 10px; }
 .tarefa { --cx: var(--cx-branca); border: 0 solid transparent; border-image: var(--cx) 32 fill / 16px / 0 3px 3px 0 stretch; padding: 9px 12px 12px 12px; display: flex; align-items: center; gap: 11px; text-align: left; }
 .tarefa > svg { width: 42px; height: 42px; flex: none; }
+.tarefa > .ico { width: 46px; height: 46px; flex: none; display: grid; place-items: center; }
+.tarefa > .ico img { width: 46px; height: 46px; }
+.tarefa > .ico svg { width: 36px; height: 36px; }
+.tarefa .como, .tarefa .paga-linha > span:first-child { font-family: var(--texto); }
+.tarefa .como { display: block; margin-top: 2px; font-size: 12.5px; font-weight: 500; line-height: 1.25; color: var(--apagado); }
 .tarefa > div { flex: 1; min-width: 0; }
 .tarefa b { font-family: var(--titulo); font-weight: 900; font-size: 19px; line-height: 1.1; }
 .tarefa .barra { margin: 5px 0 4px; }
@@ -765,13 +831,24 @@ button.carta:not(:disabled):hover { transform: translateY(-5px) rotate(-1deg); }
   .xp { padding-right: 11px; }
   .moedas { padding: 0 12px 3px 8px; font-size: 23px; }
   .icone { width: 46px; height: 46px; }
-  .pacote { width: 86px; }
-  .pacote img { width: 52px; height: 52px; }
-  .passo { font-size: 14px; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 148px); }
+  .sementes { gap: 5px; padding: 15px 10px 5px; }
+  .pacote { width: 68px; padding: 14px 5px 7px 2px; }
+  .pacote img { width: 40px; height: 40px; }
+  .pacote .nome { font-size: 14.5px; }
+  .pacote .info { font-size: 10.5px; }
+  .pacote .info i { margin-left: 3px; }
+  .pacote .info svg { width: 11px; height: 11px; }
+  .ficha { bottom: calc(max(8px, env(safe-area-inset-bottom)) + 132px); padding: 7px 14px 11px 8px; }
+  .ficha > img { width: 48px; height: 48px; }
+  .ficha b { font-size: 19px; }
+  .ficha .nums { font-size: 15px; gap: 1px 9px; }
+  .tarefa > .ico { width: 40px; height: 40px; }
+  .tarefa > .ico img { width: 40px; height: 40px; }
+  .passo { font-size: 14px; bottom: calc(max(8px, env(safe-area-inset-bottom)) + 130px); }
   .mao { right: 70px; max-width: calc(100vw - 200px); }
   .mini { width: 46px; height: 60px; }
   .mini svg { width: 28px; height: 28px; }
-  .mira { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 148px); font-size: 14px; }
+  .mira { bottom: calc(max(8px, env(safe-area-inset-bottom)) + 130px); font-size: 14px; }
   .cartas { gap: 7px; }
   .carta { padding: 5px 9px 11px 6px; }
   .carta .faixa { font-size: 10px; }

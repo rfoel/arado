@@ -22,6 +22,18 @@ export const NEXT = 'next';
 /** Todas as entradas, a mais nova primeiro (incluindo a NEXT, para os scripts). */
 export const ENTRIES: Release[] = [
   {
+    version: NEXT,
+    date: '',
+    title: 'Seis sementes novas e a bandeja de sementes refeita',
+    changes: [
+      'Seis sementes novas, cada uma com o seu jeito: rabanete (nível 2, vende mais com vizinhas diferentes), feijão (nível 3, uma em cada quatro colheitas se planta de novo sozinha), trigo (nível 5, três vezes mais chance de colheita dourada), pimenta (nível 7, vale mais quanto mais fica no pé depois de pronta), abacaxi (nível 9, vende mais se não pegou chuva) e uva (nível 10, vende mais nos canteiros da beirada, junto da cerca).',
+      'Cinco receitas com elas na cozinha: feijão tropeiro, pão caseiro, molho de pimenta, doce de abacaxi e suco de uva.',
+      'Bandeja de sementes nova: pacotinhos menores, para caber mais na tela, e as sementes que ainda não liberaram ficam guardadas num "+N" que abre o caderno. Tocar numa semente abre a ficha dela: quanto custa, por quanto vende, o tempo, o xp e o que ela faz com as vizinhas.',
+      'Uma bandeirinha marca a semente que estão pedindo (num pedido, na tarefa do dia ou na meta da estação), e a ficha diz quanto falta. Semente recém-liberada ganha o carimbo "nova" até a primeira colheita.',
+      'Tarefas do dia com miniatura e explicação: cada tarefa mostra o desenho do que é para colher ou fazer e uma linha dizendo como. A tarefa de sorte agora se chama "Tire uma colheita gigante ou dourada" e explica que vale qualquer planta: é sorte, não uma cultura certa.',
+    ],
+  },
+  {
     version: '0.13.0',
     date: '2026-12-14',
     title: 'Objetivos, tarefas do dia e colheita em série',

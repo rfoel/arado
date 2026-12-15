@@ -218,6 +218,88 @@ test('vizinhança: girassol, tomate com milho, abóbora sozinha, canteiro igual'
   assert.equal(soma(R.bonusDe(s, 1, 'alface', t)), 10);
 });
 
+test('sementes novas: rabanete com vizinhas diferentes, uva na cerca, abacaxi sem chuva, pimenta no pé', () => {
+  const s = sitio();
+  const t = VERAO;
+  const tem = (bs: R.Bonus[], txt: string) => bs.find((x) => x.txt === txt)?.pct ?? 0;
+  // rabanete: 10% por cultura diferente do lado (duas alfaces contam uma vez; outro rabanete não conta)
+  planta(s, 12, 'rabanete', t);
+  planta(s, 7, 'alface', t);
+  planta(s, 17, 'alface', t);
+  planta(s, 11, 'milho', t);
+  planta(s, 13, 'rabanete', t);
+  const rab = R.bonusDe(s, 12, 'rabanete', t);
+  assert.equal(tem(rab, '2 vizinhas diferentes'), 20);
+  assert.equal(tem(rab, 'rabanete do lado'), 10);
+  // uva: só na volta de fora da horta
+  assert.ok(R.naBeirada(0) && R.naBeirada(9) && R.naBeirada(22) && !R.naBeirada(12) && !R.naBeirada(6));
+  assert.equal(tem(R.bonusDe(s, 4, 'uva', t), 'na cerca'), 25);
+  assert.equal(tem(R.bonusDe(s, 18, 'uva', t), 'na cerca'), 0);
+  // abacaxi: 75 min; com chuva no meio perde o bônus
+  planta(s, 24, 'abacaxi', t);
+  assert.equal(tem(R.bonusDe(s, 24, 'abacaxi', t + 80 * MIN), 'só sol'), 30);
+  s.chuvas.push({ ini: t + 10 * MIN, fim: t + 20 * MIN, mult: 2 });
+  assert.equal(tem(R.bonusDe(s, 24, 'abacaxi', t + 80 * MIN), 'só sol'), 0);
+  s.chuvas = [];
+  // pimenta: 25 min; nada de fresquinha, e +10% a cada 5 min no pé até +50%
+  planta(s, 20, 'pimenta', t);
+  const pim = (min: number) => R.bonusDe(s, 20, 'pimenta', t + min * MIN);
+  assert.equal(tem(pim(26), 'ardida'), 0);
+  assert.equal(tem(pim(26), 'fresquinha'), 0);
+  assert.equal(tem(pim(36), 'ardida'), 20);
+  assert.equal(tem(pim(300), 'ardida'), R.PIMENTA_MAX);
+});
+
+test('sementes novas: trigo sai dourado mais fácil e feijão se planta de novo', () => {
+  const s = sitio();
+  planta(s, 0, 'trigo', VERAO);
+  planta(s, 1, 'milho', VERAO);
+  planta(s, 2, 'feijao', VERAO);
+  planta(s, 3, 'alface', VERAO);
+  const pronto = VERAO + 10 * MIN;
+  // 0,03: dourada só no trigo (4,5%); no milho é gigante (1,5% + 5%)
+  const r = R.colher(s, 0, pronto, () => 0.03);
+  assert.ok(r.ok && r.info?.sorte === 'dourada');
+  const m = R.colher(s, 1, pronto, () => 0.03);
+  assert.ok(m.ok && m.info?.sorte === 'gigante');
+  // 0,2: semente extra só no feijão (25%)
+  const f = R.colher(s, 2, pronto, () => 0.2);
+  assert.ok(f.ok && f.info?.replantou);
+  const a = R.colher(s, 3, pronto, () => 0.2);
+  assert.ok(a.ok && !a.info?.replantou);
+  assert.ok(R.chanceSorte(s, 2, pronto) > 0);
+  assert.equal(R.chanceSorte(s, 3, pronto), 0);
+});
+
+test('toda cultura tem receita ou pedido que a use, e as tarefas explicam como se faz', () => {
+  for (const c of R.CROPS) assert.ok(c.dom && c.um && c.varios, c.id);
+  for (const r of R.RECEITAS) for (const [id] of r.crops) assert.ok(R.CROP[id].nivel <= r.nivel, `${r.id} pede ${id} antes de liberar`);
+  const tipos: R.Feito[] = ['colher', 'vender', 'moedas', 'pedido', 'ovo', 'laranja', 'prato', 'comprar-carta', 'usar-carta', 'limpar', 'sorte', 'obra'];
+  for (const tipo of tipos) assert.ok(R.dicaTarefa({ tipo, alvo: 1 }).length > 10, tipo);
+  assert.match(R.dicaTarefa({ tipo: 'sorte', alvo: 1 }), /qualquer colheita/);
+  assert.match(R.textoTarefa({ tipo: 'sorte', alvo: 1 }), /gigante ou dourada/);
+  assert.match(R.dicaTarefa({ tipo: 'colher', alvo: 6, crop: 'pimenta' }), /pimenta.*pronta em 25 min/);
+  assert.doesNotMatch(R.dicaTarefa({ tipo: 'sorte', alvo: 1 }, 3), /Morango|trigo/);
+  assert.match(R.dicaTarefa({ tipo: 'sorte', alvo: 1 }, 5), /Morango.*trigo/);
+  assert.equal(R.notaTarefa({ tipo: 'sorte' }), 'É sorte: vale qualquer planta');
+  assert.deepEqual([15, 75, 240, 7200, 4500].map(R.fmtCurto), ['15s', '1m15', '4min', '2h', '1h15']);
+});
+
+test('procuradas: pedido que o celeiro não cobre, tarefa do dia e meta da estação', () => {
+  const s = sitio();
+  s.guia = { k: R.OBJETIVOS.length, p: 0 };
+  s.pedidos = { rodada: R.rodadaDe(VERAO), lista: [{ quem: 0, itens: [['milho', 4], ['uva', 1]], moedas: 1, xp: 1, carta: null, criado: VERAO, prazo: HORA, fim: 0 }] };
+  s.estoque = { milho: 1, uva: 1 };
+  s.dia = { dia: R.chaveDoDia(VERAO), lista: [{ tipo: 'colher', crop: 'trigo', alvo: 6, p: 2, moedas: 1, xp: 1, pago: 0 }], bau: 0 };
+  s.est = { id: R.semanaDe(VERAO), meta: { tipo: 'colher', crop: 'trigo', alvo: 16 }, prog: 0, feita: false };
+  assert.deepEqual(R.procuradas(s, VERAO), {
+    milho: ['Pedido: faltam 3 espigas de milho'],
+    trigo: ['Tarefa do dia: colher mais 4', 'Meta da estação: colher mais 16'],
+  });
+  // pedido vencido e tarefa de outro dia não contam
+  assert.deepEqual(R.procuradas(s, VERAO + 30 * HORA), { trigo: ['Meta da estação: colher mais 16'] });
+});
+
 test('cenoura do lado e primavera adiantam o plantio', () => {
   const prim = VERAO + 3 * 7 * 86_400_000;
   const s = sitio(prim);
@@ -794,7 +876,8 @@ test('colheita em série, o que cada nível libera e o resumo de quem volta', ()
   assert.ok(R.novidadesDoNivel(2).some((x) => /Cozinha/.test(x)));
   assert.ok(R.novidadesDoNivel(4).some((x) => /curral/.test(x)));
   assert.deepEqual(R.novidadesDoNivel(40), []);
-  assert.equal(R.proximaNovidade(6)!.nivel, 8);
+  assert.equal(R.proximaNovidade(6)!.nivel, 7);
+  assert.ok(R.novidadesDoNivel(7).some((x) => /pimenta/.test(x)));
   assert.equal(R.proximaNovidade(30), null);
   const v = sitio();
   v.plots[0] = { k: 'plantado', crop: 'alface', t: VERAO - MIN };

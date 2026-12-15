@@ -23,6 +23,17 @@ cores da paleta `COR` em `src/models.ts`, risquinhos com `risco()`.
   eventos por janela de 3 h sorteados pela `sorte` (`atualizar`: praga em `plot.praga`, geada é uma chuva de mult 0,
   viajante em `visita`), estação semanal com meta e relíquias (`est`, `escolha`, `rel`), dias seguidos (`seq`) e
   almanaque (`col`, `vistos`). Interface disso em `src/painel.ts`. Notificação push ainda não existe.
+- Culturas (`CROPS`, na ordem em que liberam): 14. Em 2026-12-14 o Rafael pediu "mais sementes diferentes" e entraram
+  rabanete, feijão, trigo, pimenta, abacaxi e uva, cada uma com um jeito próprio (`dom`): vizinhas diferentes, semente
+  extra (`chanceSemente`), dourada fácil (`chanceDourada`), vale mais no pé (`PIMENTA_PASSO`), sem chuva, beirada
+  (`naBeirada`). Cultura nova pede: linha em `CROPS`, modelo em `PLANTAS`/`LAYOUT` no `models.ts`, estação que a vende
+  (`ESTACOES`) e, de preferência, uma receita. Mais demorada rende menos por segundo e mais por toque.
+- Bandeja de sementes (`bandeja()` no `main.ts`, refeita em 2026-12-14): pacotinhos das liberadas, as duas próximas
+  trancadas e o resto num "+N" que abre o caderno; `#ficha` é a ficha da semente (toque ou mouse em cima); a bandeirinha
+  marca o que `procuradas()` devolve (pedido, tarefa do dia, meta da estação).
+- Tarefa tem que dizer o que fazer (2026-12-14: o Rafael não entendeu "Colha uma gigante ou dourada", achou que
+  faltava dizer a planta): toda tarefa tem miniatura (`iconeTarefa` em `objetivos.ts`) e uma linha de como se faz
+  (`dicaTarefa`); a de sorte diz que vale qualquer planta (`notaTarefa`).
 - Ritmo rápido (pedido do Rafael em 2026-12-14: "sempre ter coisa acontecendo", joga, sai e volta): culturas de 15 s a
   2 h, eventos por hora, e tarefas fora da horta, cada uma com seu relógio: ninho (`ninho`, ovos), laranjeiras
   (`arvores`) e cozinha da casa (`fogao`, `RECEITAS`; só começa com os ingredientes no celeiro).

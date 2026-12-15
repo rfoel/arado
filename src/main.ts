@@ -134,37 +134,146 @@ const icones = iconesDasSementes(
   (id) => bake(planta(id, 3), outlineMat(TINTA, 0.02)),
 );
 
+// A bandeja: um pacotinho por semente liberada, as duas próximas como chamariz e o resto num "+N" que abre o caderno.
+// Tocar escolhe e abre a ficha (preço, quanto vende, tempo, o jeito da planta e por que ela está sendo procurada).
+const BANDEIRA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V3.500" stroke="#3a2a20" stroke-width="2.600" stroke-linecap="round"/><path d="M6 4.500c4-2 6 2 12 0v8.500c-6 2-8-2-12 0z" fill="#cb4a31" stroke="#3a2a20" stroke-width="2" stroke-linejoin="round"/></svg>';
+const bandejaEl = $('sementes');
 const pacotes = new Map<R.CropId, HTMLButtonElement>();
+/** o que cada pacotinho mostra agora (só mexe no DOM quando muda) */
+const pacoteChave = new Map<R.CropId, string>();
 for (const c of R.CROPS) {
   const b = document.createElement('button');
   b.className = 'pacote';
-  b.innerHTML = `<img src="${icones[c.id]}" alt=""><span class="nome">${c.nome}</span><span class="info"></span>`;
+  b.innerHTML = `<span class="marca" hidden></span><img src="${icones[c.id]}" alt=""><span class="nome">${c.nome}</span><span class="info"></span>`;
   b.onclick = () => {
     if (R.nivelDe(save.xp).nivel < c.nivel) {
-      aviso(`${c.nome} libera no nível ${c.nivel}.`);
+      som.erro();
+      mostrarFicha(c.id, 4500);
       return;
     }
     save.semente = c.id;
     som.clique();
     salvar();
     bandeja();
+    mostrarFicha(c.id, 4500);
+    b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
   };
-  $('sementes').appendChild(b);
+  // com o mouse, a ficha aparece só de passar por cima
+  b.addEventListener('pointerenter', (e) => e.pointerType === 'mouse' && mostrarFicha(c.id));
+  b.addEventListener('pointerleave', (e) => e.pointerType === 'mouse' && esconderFicha());
+  bandejaEl.appendChild(b);
   pacotes.set(c.id, b);
 }
+const maisSementes = document.createElement('button');
+maisSementes.className = 'pacote mais';
+maisSementes.onclick = () => painel.abrirCaderno();
+bandejaEl.appendChild(maisSementes);
+
+/** quantas sementes ainda trancadas aparecem na bandeja (as outras ficam no "+N") */
+const CHAMARIZES = 2;
 
 function bandeja() {
+  const now = Date.now();
   const nivel = R.nivelDe(save.xp).nivel;
+  const quer = R.procuradas(save, now);
+  let trancadas = 0;
   for (const c of R.CROPS) {
     const b = pacotes.get(c.id)!;
     const trancado = nivel < c.nivel;
+    if (trancado) trancadas++;
+    const custo = R.custoPlantio(save, c.id);
+    const marca = trancado ? '' : quer[c.id] ? 'quer' : c.nivel > 1 && !save.col[c.id] ? 'nova' : '';
+    const semMoeda = !trancado && save.moedas < custo;
+    const some = trancado && trancadas > CHAMARIZES;
+    const chave = `${trancado}|${save.semente === c.id}|${custo}|${marca}|${semMoeda}|${some}`;
+    if (pacoteChave.get(c.id) === chave) continue;
+    pacoteChave.set(c.id, chave);
+    b.hidden = some;
     b.classList.toggle('trancado', trancado);
     b.classList.toggle('sel', save.semente === c.id);
-    const custo = R.custoPlantio(save, c.id);
-    b.classList.toggle('sem-moeda', !trancado && save.moedas < custo);
-    b.title = trancado ? '' : `${c.nome}: custa ${custo}, vende por ${c.venda}, fica pronta em ${R.fmtTempo(c.tempo)}. ${c.dom}`;
-    b.querySelector('.info')!.innerHTML = trancado ? `Nível ${c.nivel}` : `${custo ? `${MOEDA_SVG}${custo}` : 'grátis'} · ${R.fmtTempo(c.tempo)}`;
+    b.classList.toggle('sem-moeda', semMoeda);
+    b.setAttribute('aria-label', trancado ? `${c.nome}: libera no nível ${c.nivel}` : `${c.nome}: custa ${custo}, vende por ${c.venda}, fica pront${c.g} em ${R.fmtTempo(c.tempo)}`);
+    b.setAttribute('aria-pressed', String(save.semente === c.id));
+    const m = b.querySelector<HTMLElement>('.marca')!;
+    m.hidden = !marca;
+    m.className = `marca ${marca}`;
+    m.innerHTML = marca === 'quer' ? BANDEIRA : marca === 'nova' ? 'nova' : '';
+    b.querySelector('.info')!.innerHTML = trancado ? `Nível ${c.nivel}` : `${custo ? `${MOEDA_SVG}${custo}` : 'grátis'}<i>${R.fmtCurto(c.tempo)}</i>`;
   }
+  const resto = trancadas - CHAMARIZES;
+  maisSementes.hidden = resto <= 0;
+  const html = `<b>+${resto}</b><span class="info">${resto === 1 ? 'semente' : 'sementes'}<br>no caderno</span>`;
+  if (resto > 0 && maisSementes.innerHTML !== html) maisSementes.innerHTML = html;
+  bordasDaBandeja();
+  if (fichaDe) desenharFicha();
+}
+
+/** As pontas da bandeja somem num esfumado quando tem mais pacotinho para aquele lado. */
+function bordasDaBandeja() {
+  const sobra = bandejaEl.scrollWidth - bandejaEl.clientWidth;
+  bandejaEl.classList.toggle('mais-esq', bandejaEl.scrollLeft > 4);
+  bandejaEl.classList.toggle('mais-dir', bandejaEl.scrollLeft < sobra - 4);
+}
+bandejaEl.addEventListener('scroll', bordasDaBandeja, { passive: true });
+addEventListener('resize', bordasDaBandeja);
+// a roda do mouse anda a bandeja de lado
+bandejaEl.addEventListener(
+  'wheel',
+  (e) => {
+    if (Math.abs(e.deltaY) <= Math.abs(e.deltaX) || bandejaEl.scrollWidth <= bandejaEl.clientWidth) return;
+    e.preventDefault();
+    bandejaEl.scrollLeft += e.deltaY;
+  },
+  { passive: false },
+);
+
+// ---------- ficha da semente ----------
+
+let fichaDe: R.CropId | null = null;
+let fichaTimer = 0;
+/** Abre a ficha da semente em cima da bandeja; com `ms`, fecha sozinha. */
+function mostrarFicha(id: R.CropId, ms = 0) {
+  clearTimeout(fichaTimer);
+  fichaDe = id;
+  desenharFicha();
+  if (ms) fichaTimer = window.setTimeout(esconderFicha, ms);
+  passo();
+}
+function esconderFicha() {
+  clearTimeout(fichaTimer);
+  fichaDe = null;
+  $('ficha').hidden = true;
+  passo();
+}
+function desenharFicha() {
+  const el = $('ficha');
+  if (!fichaDe || !$('mira').hidden) {
+    el.hidden = true;
+    return;
+  }
+  const now = Date.now();
+  const c = R.CROP[fichaDe];
+  const trancado = R.nivelDe(save.xp).nivel < c.nivel;
+  const custo = R.custoPlantio(save, c.id);
+  const motivos = trancado ? [] : (R.procuradas(save, now)[c.id] ?? []);
+  const bons: string[] = [];
+  if (!trancado) {
+    const est = R.estacaoDe(now);
+    if (est.vende.includes(c.id)) bons.push(`${est.nome}: vende 20% a mais`);
+    if (R.mercado(save, R.horaDoMercado(now)).alta === c.id) bons.push('Em alta no mercado: paga o dobro até a hora virar');
+    if (save.moedas < custo) bons.push(`Faltam ${custo - save.moedas} moedas para plantar`);
+  }
+  const html = `<img src="${icones[c.id]}" alt=""><div>
+    <p class="topo"><b>${c.nome}</b>${trancado ? `<span class="tranca">libera no nível ${c.nivel}</span>` : ''}</p>
+    <p class="nums"><span>${custo ? `${MOEDA_SVG}${custo}` : 'grátis'}<small>planta</small></span><span>${MOEDA_SVG}${c.venda}<small>vende</small></span><span>${R.fmtTempo(c.tempo)}</span><span>+${c.xp} xp</span></p>
+    <p class="dom">${c.dom}</p>
+    ${motivos.map((m) => `<p class="quer">${BANDEIRA}${m}</p>`).join('')}${bons.map((m) => `<p class="bom">${m}</p>`).join('')}</div>`;
+  if (el.dataset.html !== html) {
+    el.dataset.html = html;
+    el.innerHTML = html;
+  }
+  el.classList.toggle('trancada', trancado);
+  el.hidden = false;
 }
 
 // ---------- avisos e efeitos ----------
@@ -213,7 +322,7 @@ function passo() {
   if (!txt && parado && save.moedas < R.custoPlantio(save, save.semente) && R.ocupado(save) > 0) txt = 'Faltou moeda? Venda a colheita no celeiro, no botão do lado';
   if (el.textContent !== txt) el.textContent = txt;
   // a faixa da mira (cartas.ts) fica no mesmo lugar
-  el.hidden = !txt || !$('mira').hidden;
+  el.hidden = !txt || !$('mira').hidden || !$('ficha').hidden;
 }
 
 // ---------- ações nos canteiros ----------
@@ -551,6 +660,7 @@ $('btn-recomecar').onclick = () => {
 /** Troca o sítio inteiro (recomeçar, ou o da conta ao entrar ou vindo de outro aparelho). */
 function trocarSitio(novo: R.Save) {
   save = novo;
+  esconderFicha();
   som.ligar(save.som);
   salvar();
   fazenda.sync(save, Date.now());
@@ -622,6 +732,7 @@ objetivos = new Objetivos({
     cartas.desenhar();
   },
   aviso,
+  icones,
 });
 
 /** Põe o sítio em dia com o relógio (eventos, pedidos, estação) e conta o que aconteceu. */
@@ -749,6 +860,8 @@ function tirarSplash() {
 
 emDia();
 hud();
+pacotes.get(save.semente)?.scrollIntoView({ inline: 'center', block: 'nearest' });
+bordasDaBandeja();
 segSom();
 cartas.desenhar();
 painel.desenhar();
@@ -769,6 +882,7 @@ setInterval(() => {
   if (document.title !== titulo) document.title = titulo;
   fazenda.sync(save, Date.now());
   desenharDica();
+  bandeja();
   passo();
   cartas.desenhar();
   painel.desenhar();

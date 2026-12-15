@@ -4,15 +4,48 @@
 import { track } from './analytics';
 import { som } from './audio';
 import { ICONE } from './cartas';
-import { MOEDA } from './painel';
+import { DESENHO, MOEDA, REL_SVG } from './painel';
 import * as R from './rules';
+import { CELEIRO_SVG, ITEM_SVG, PANELA_SVG } from './tarefas';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const T = 'stroke="#3a2a20" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"';
 const BAU = `<svg viewBox="0 0 24 24"><path d="M3.5 11h17v8.5h-17z" fill="#a26f42" ${T}/><path d="M3.5 11c0-4 2.5-6.5 5-6.5h7c2.5 0 5 2.5 5 6.500z" fill="#cd9a5e" ${T}/><path d="M8 4.700V19.500M16 4.700V19.5" ${T} stroke-width="1.5"/><path d="M10.2 9.500h3.600v4.200h-3.600z" fill="#f2b632" ${T} stroke-width="1.6"/></svg>`;
 const ALVO = `<svg viewBox="0 0 24 24"><path d="M6 21V3.5" ${T} stroke-width="2.4"/><path d="M6 4.500c4-2 6 2 12 0v8.500c-6 2-8-2-12 0z" fill="#cb4a31" ${T}/></svg>`;
 
+const PRANCHETA = `<svg viewBox="0 0 24 24"><path d="M5.500 4.500h13v16.500h-13z" fill="#dcb078" ${T}/><path d="M7.500 7h9v12h-9z" fill="#fffaf0" ${T} stroke-width="1.5"/><path d="M9.500 3h5v3h-5z" fill="#9aa7b8" ${T} stroke-width="1.6"/><path d="M9.500 10.500h5M9.500 13.500h5M9.500 16.500h3" ${T} stroke-width="1.4"/></svg>`;
+
+/** A miniatura da tarefa: a cultura pedida, ou o desenho do que se faz. */
+export function iconeTarefa(t: Pick<R.Tarefa, 'tipo' | 'crop'>, icones: Record<string, string>): string {
+  if (t.crop) return `<img src="${icones[t.crop]}" alt="">`;
+  switch (t.tipo) {
+    case 'colher':
+      return REL_SVG.cesto;
+    case 'moedas':
+      return MOEDA;
+    case 'pedido':
+      return PRANCHETA;
+    case 'ovo':
+      return ITEM_SVG.ovo;
+    case 'laranja':
+      return ITEM_SVG.laranja;
+    case 'prato':
+      return PANELA_SVG;
+    case 'usar-carta':
+    case 'comprar-carta':
+      return ICONE.chuva;
+    case 'sorte':
+      return DESENHO.gigante;
+    case 'vender':
+      return CELEIRO_SVG;
+    default:
+      return ALVO;
+  }
+}
+
 export interface Jogo {
+  /** ícones (data url) das culturas */
+  icones: Record<string, string>;
   save(): R.Save;
   /** salvar, redesenhar a roça e o topo */
   mudou(): void;
@@ -90,7 +123,8 @@ export class Objetivos {
       const el = document.createElement('article');
       const feita = R.tarefaFeita(t);
       el.className = `tarefa${t.pago ? ' paga' : feita ? ' feita' : ''}`;
-      el.innerHTML = `<div><b>${R.textoTarefa(t)}</b>
+      el.innerHTML = `<span class="ico">${iconeTarefa(t, this.jogo.icones)}</span><div><b>${R.textoTarefa(t)}</b>
+          <small class="como">${R.dicaTarefa(t, R.nivelDe(s.xp).nivel)}</small>
           <div class="barra larga"><i style="width:${(t.p / t.alvo) * 100}%"></i></div>
           <p class="paga-linha"><span>${num(t.p)} de ${num(t.alvo)}</span>${premioHtml({ moedas: t.moedas, xp: t.xp })}</p></div>
         ${t.pago ? '<p class="carimbo">Recebido</p>' : `<button class="botao pequeno" data-k="${k}" ${feita ? '' : 'disabled'}>Receber</button>`}`;
@@ -152,6 +186,7 @@ export class Objetivos {
     let html = '';
     let pronto = false;
     let calmo = false;
+    let icone = o ? ALVO : BAU;
     if (o) {
       const p = R.progressoObjetivo(s);
       pronto = p >= o.alvo;
@@ -167,10 +202,11 @@ export class Objetivos {
         const prox = d.lista.find((t) => !R.tarefaFeita(t));
         pronto = receber > 0;
         if (pronto) html = `<small>Tarefas do dia</small><b>${receber === 1 ? 'Prêmio para receber' : `${receber} prêmios para receber`}</b><span class="linha-premio">Toque para ver</span>`;
-        else if (prox)
-          html = `<small>Tarefas do dia · ${pagas} de 3</small><b>${R.textoTarefa(prox)}</b>
+        else if (prox) {
+          icone = `<span class="ico">${iconeTarefa(prox, this.jogo.icones)}</span>`;
+          html = `<small>Tarefas do dia · ${pagas} de 3</small><b>${R.textoTarefa(prox)}</b>${R.notaTarefa(prox) ? `<em>${R.notaTarefa(prox)}</em>` : ''}
             <span class="linha-premio"><span class="barra"><i style="width:${(prox.p / prox.alvo) * 100}%"></i></span><span>${num(prox.p)}/${num(prox.alvo)}</span></span>`;
-        else {
+        } else {
           calmo = true;
           // de minuto em minuto, para a etiqueta não piscar
           html = `<small>Tarefas de hoje feitas</small><span class="linha-premio">Novas em ${R.fmtTempo(Math.ceil((meiaNoite(now) - now) / 60_000) * 60)}</span>`;
@@ -185,7 +221,7 @@ export class Objetivos {
     el.hidden = !html;
     el.classList.toggle('pronto', pronto);
     el.classList.toggle('calmo', calmo);
-    el.innerHTML = `${o ? ALVO : BAU}<span class="corpo">${html}</span>`;
+    el.innerHTML = `${icone}<span class="corpo">${html}</span>`;
   }
   private diaNaJanela = '';
 }

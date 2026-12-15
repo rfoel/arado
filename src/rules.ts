@@ -4,7 +4,21 @@
 export const COLS = 5;
 export const ROWS = 5;
 
-export type CropId = 'alface' | 'cenoura' | 'milho' | 'tomate' | 'morango' | 'abobora' | 'girassol' | 'melancia';
+export type CropId =
+  | 'alface'
+  | 'cenoura'
+  | 'rabanete'
+  | 'milho'
+  | 'feijao'
+  | 'tomate'
+  | 'morango'
+  | 'trigo'
+  | 'abobora'
+  | 'girassol'
+  | 'pimenta'
+  | 'melancia'
+  | 'abacaxi'
+  | 'uva';
 
 export interface Crop {
   id: CropId;
@@ -25,15 +39,24 @@ export interface Crop {
   g: 'o' | 'a';
 }
 
+// Na ordem em que liberam (é a ordem da bandeja de sementes). Quanto mais demorada, menos rende por segundo e mais
+// rende por toque. Rabanete, feijão, trigo, pimenta, abacaxi e uva chegaram em 2026-12-14 (pedido do Rafael: "mais
+// sementes diferentes"); cada uma tem um jeito próprio (`dom`), feito em bonusDe, chanceDourada e chanceSemente.
 export const CROPS: Crop[] = [
   { id: 'alface', nome: 'Alface', nivel: 1, custo: 10, venda: 16, xp: 1, tempo: 15, dom: 'Cada alface vizinha dá +1 xp na colheita.', um: 'alface', varios: 'alfaces', g: 'a' },
   { id: 'cenoura', nome: 'Cenoura', nivel: 1, custo: 15, venda: 30, xp: 2, tempo: 45, dom: 'Solta a terra: quem é plantado do lado cresce 10% mais rápido.', um: 'cenoura', varios: 'cenouras', g: 'a' },
+  { id: 'rabanete', nome: 'Rabanete', nivel: 2, custo: 12, venda: 24, xp: 1, tempo: 30, dom: 'Gosta de companhia: vende 10% a mais para cada vizinha diferente dele.', um: 'rabanete', varios: 'rabanetes', g: 'o' },
   { id: 'milho', nome: 'Milho', nivel: 2, custo: 25, venda: 55, xp: 3, tempo: 2 * 60, dom: 'Alto e cheiroso: as vizinhas não pegam praga.', um: 'espiga de milho', varios: 'espigas de milho', g: 'o' },
+  { id: 'feijao', nome: 'Feijão', nivel: 3, custo: 20, venda: 42, xp: 2, tempo: 75, dom: 'Dá semente fácil: uma em cada quatro colheitas se planta de novo sozinha.', um: 'pé de feijão', varios: 'pés de feijão', g: 'o' },
   { id: 'tomate', nome: 'Tomate', nivel: 3, custo: 40, venda: 95, xp: 5, tempo: 4 * 60, dom: 'Vende 30% a mais com milho do lado.', um: 'tomate', varios: 'tomates', g: 'o' },
   { id: 'morango', nome: 'Morango', nivel: 4, custo: 60, venda: 150, xp: 7, tempo: 8 * 60, dom: 'Atrai sorte: as vizinhas têm o dobro de chance de sair gigante.', um: 'morango', varios: 'morangos', g: 'o' },
+  { id: 'trigo', nome: 'Trigo', nivel: 5, custo: 50, venda: 125, xp: 6, tempo: 6 * 60, dom: 'Ouro da roça: três vezes mais chance de colheita dourada.', um: 'feixe de trigo', varios: 'feixes de trigo', g: 'o' },
   { id: 'abobora', nome: 'Abóbora', nivel: 5, custo: 80, venda: 220, xp: 10, tempo: 15 * 60, dom: 'Gosta de espaço: vende o dobro se não tiver nada plantado colado.', um: 'abóbora', varios: 'abóboras', g: 'a' },
   { id: 'girassol', nome: 'Girassol', nivel: 6, custo: 100, venda: 320, xp: 14, tempo: 45 * 60, dom: 'Chama as abelhas: as vizinhas vendem 25% a mais.', um: 'girassol', varios: 'girassóis', g: 'o' },
+  { id: 'pimenta', nome: 'Pimenta', nivel: 7, custo: 90, venda: 270, xp: 12, tempo: 25 * 60, dom: 'Quanto mais fica no pé depois de pronta, mais arde: +10% a cada 5 minutos, até +50%.', um: 'pimenta', varios: 'pimentas', g: 'a' },
   { id: 'melancia', nome: 'Melancia', nivel: 8, custo: 150, venda: 520, xp: 20, tempo: 2 * 3600, dom: 'Vende 30% a mais se pegou chuva enquanto crescia.', um: 'melancia', varios: 'melancias', g: 'a' },
+  { id: 'abacaxi', nome: 'Abacaxi', nivel: 9, custo: 130, venda: 420, xp: 17, tempo: 75 * 60, dom: 'Gosta de sol: vende 30% a mais se não pegou chuva enquanto crescia.', um: 'abacaxi', varios: 'abacaxis', g: 'o' },
+  { id: 'uva', nome: 'Uva', nivel: 10, custo: 200, venda: 760, xp: 28, tempo: 4 * 3600, dom: 'Sobe na cerca: vende 25% a mais nos canteiros da beirada da horta.', um: 'cacho de uva', varios: 'cachos de uva', g: 'a' },
 ];
 /** "1 alface", "3 alfaces", "2 espigas de milho" */
 export const quantas = (id: CropId, n: number) => `${n} ${n === 1 ? CROP[id].um : CROP[id].varios}`;
@@ -548,16 +571,39 @@ export function bonusDe(s: Save, i: number, crop: CropId, now: number): Bonus[] 
   }
   if (crop === 'tomate' && viz.includes('milho')) out.push({ txt: 'milho do lado', pct: 30 });
   if (crop === 'abobora' && viz.every((v) => !v)) out.push({ txt: 'sozinha', pct: 100 });
+  if (crop === 'rabanete') {
+    const outras = new Set(viz.filter((v) => v && v !== 'rabanete')).size;
+    if (outras) out.push({ txt: outras > 1 ? `${outras} vizinhas diferentes` : 'vizinha diferente', pct: 10 * outras });
+  }
+  if (crop === 'uva' && naBeirada(i)) out.push({ txt: 'na cerca', pct: 25 });
   const p = s.plots[i];
   if (p.k === 'plantado' && p.crop === crop) {
-    if (crop === 'melancia' && extraChuva(p.t, now, s.chuvas.filter((c) => !c.geada)) > 0) out.push({ txt: 'pegou chuva', pct: 30 });
-    // fresquinha: colhida logo que ficou pronta
+    const choveu = extraChuva(p.t, now, s.chuvas.filter((c) => !c.geada)) > 0;
+    if (crop === 'melancia' && choveu) out.push({ txt: 'pegou chuva', pct: 30 });
+    if (crop === 'abacaxi' && !choveu) out.push({ txt: 'só sol', pct: 30 });
     const passou = crescido(p, now, s.chuvas) - CROP[crop].tempo * 1000;
-    if (passou >= 0 && passou < janelaFresca(crop)) out.push({ txt: 'fresquinha', pct: 10 });
+    if (crop === 'pimenta') {
+      // a pimenta é o contrário das outras: vale mais se ficar no pé
+      const pct = Math.min(PIMENTA_MAX, 10 * Math.floor(passou / PIMENTA_PASSO));
+      if (pct > 0) out.push({ txt: 'ardida', pct });
+    }
+    // fresquinha: colhida logo que ficou pronta
+    else if (passou >= 0 && passou < janelaFresca(crop)) out.push({ txt: 'fresquinha', pct: 10 });
   }
   const est = estacaoDe(now);
   if (est.vende.includes(crop)) out.push({ txt: est.nome.toLowerCase(), pct: 20 });
   return out;
+}
+
+/** A pimenta ganha 10% a cada PIMENTA_PASSO (ms) no pé depois de pronta, até PIMENTA_MAX. */
+export const PIMENTA_PASSO = 5 * 60_000;
+export const PIMENTA_MAX = 50;
+
+/** Canteiro encostado na cerca (a volta de fora da horta). */
+export function naBeirada(i: number): boolean {
+  const r = Math.floor(i / COLS);
+  const c = i % COLS;
+  return r === 0 || c === 0 || r === ROWS - 1 || c === COLS - 1;
 }
 
 /** Quanto tempo depois de pronta a colheita ainda é "fresquinha" (ms). */
@@ -574,6 +620,15 @@ export function chanceGigante(s: Save, i: number, now: number): number {
 export const GIGANTE = 0.05;
 export const DOURADA = 0.015;
 export const SEMENTE_EXTRA = 0.08;
+/** Chance de a colheita sair dourada: o trigo tem o triplo. */
+export const chanceDourada = (crop: CropId) => DOURADA * (crop === 'trigo' ? 3 : 1);
+/** Chance de cair semente e o canteiro se plantar de novo: o feijão dá uma em quatro. */
+export const chanceSemente = (crop: CropId) => (crop === 'feijao' ? 0.25 : SEMENTE_EXTRA);
+/** Chance de a planta em i sair gigante ou dourada se colhida agora (para a dica da tarefa de sorte). */
+export const chanceSorte = (s: Save, i: number, now: number) => {
+  const c = plantaEm(s, i);
+  return c ? chanceDourada(c) + chanceGigante(s, i, now) : 0;
+};
 
 /** Quanto a planta pronta em i rende se colhida agora (sem a sorte). */
 export function previaColheita(s: Save, i: number, now: number): { venda: number; xp: number; bonus: Bonus[] } {
@@ -598,10 +653,11 @@ export function colher(s: Save, i: number, now: number, rnd: () => number = Math
   if (s.efeitos.venda > 0) s.efeitos.venda--;
   if (s.efeitos.xp > 0) s.efeitos.xp--;
   const x = rnd();
-  const sorte = x < DOURADA ? 'dourada' : x < DOURADA + chanceGigante(s, i, now) ? 'gigante' : null;
+  const dourada = chanceDourada(p.crop);
+  const sorte = x < dourada ? 'dourada' : x < dourada + chanceGigante(s, i, now) ? 'gigante' : null;
   const mult = sorte === 'dourada' ? 5 : sorte === 'gigante' ? 3 : 1;
   const xp = pv.xp * (sorte === 'dourada' ? 3 : sorte === 'gigante' ? 2 : 1);
-  const replantou = rnd() < SEMENTE_EXTRA;
+  const replantou = rnd() < chanceSemente(p.crop);
   if (replantou) plantarEm(s, i, p.crop, now);
   else s.plots[i] = { k: 'grama' };
 
@@ -655,6 +711,16 @@ export function fmtTempo(seg: number): string {
   const h = Math.floor(seg / 3600);
   const m = Math.ceil((seg % 3600) / 60);
   return m ? `${h} h ${m} min` : `${h} h`;
+}
+
+/** O tempo num pacotinho de semente: "15s", "1m15", "4min", "2h", "1h15". */
+export function fmtCurto(seg: number): string {
+  if (seg < 60) return `${seg}s`;
+  const h = Math.floor(seg / 3600);
+  const m = Math.floor((seg % 3600) / 60);
+  const s = seg % 60;
+  if (h) return m ? `${h}h${String(m).padStart(2, '0')}` : `${h}h`;
+  return s ? `${m}m${String(s).padStart(2, '0')}` : `${m}min`;
 }
 
 // ---------- dia do jogo (o sol) ----------
@@ -1119,10 +1185,10 @@ export interface InfoEstacao {
   vende: CropId[];
 }
 export const ESTACOES: InfoEstacao[] = [
-  { id: 'verao', nome: 'Verão', texto: 'Tomate, morango e melancia vendem 20% a mais.', vende: ['tomate', 'morango', 'melancia'] },
-  { id: 'outono', nome: 'Outono', texto: 'Milho, abóbora e girassol vendem 20% a mais, e sai mais colheita gigante.', vende: ['milho', 'abobora', 'girassol'] },
+  { id: 'verao', nome: 'Verão', texto: 'Tomate, morango, pimenta, melancia e abacaxi vendem 20% a mais.', vende: ['tomate', 'morango', 'pimenta', 'melancia', 'abacaxi'] },
+  { id: 'outono', nome: 'Outono', texto: 'Milho, trigo, abóbora, girassol e uva vendem 20% a mais, e sai mais colheita gigante.', vende: ['milho', 'trigo', 'abobora', 'girassol', 'uva'] },
   { id: 'inverno', nome: 'Inverno', texto: 'Geada mais vezes, mas toda colheita dá +1 xp.', vende: [] },
-  { id: 'primavera', nome: 'Primavera', texto: 'Tudo o que se planta cresce 10% mais rápido.', vende: ['alface', 'cenoura'] },
+  { id: 'primavera', nome: 'Primavera', texto: 'Tudo o que se planta cresce 10% mais rápido.', vende: ['alface', 'cenoura', 'rabanete', 'feijao'] },
 ];
 
 /** Número da semana (começa na segunda, no fuso local). */
@@ -1176,7 +1242,7 @@ export function textoMeta(m: Meta): string {
     case 'pedidos':
       return `Entregue ${m.alvo} pedidos`;
     case 'gigantes':
-      return `Colha ${m.alvo} colheitas gigantes ou douradas`;
+      return `Tire ${m.alvo} colheitas gigantes ou douradas`;
   }
 }
 
@@ -1510,7 +1576,7 @@ export function colherArvore(s: Save, k: number, now: number): Resultado {
   return ok(g.moedas, 1);
 }
 
-export type ReceitaId = 'mexidos' | 'suco' | 'bolo' | 'pamonha' | 'molho' | 'geleia' | 'doce' | 'salada' | 'cha' | 'pudim' | 'mingau' | 'queijo' | 'bolo-mel';
+export type ReceitaId = 'mexidos' | 'suco' | 'bolo' | 'pamonha' | 'molho' | 'geleia' | 'doce' | 'salada' | 'cha' | 'pudim' | 'mingau' | 'queijo' | 'bolo-mel' | 'tropeiro' | 'pao' | 'molho-pimenta' | 'doce-abacaxi' | 'suco-uva';
 export interface Receita {
   id: ReceitaId;
   nome: string;
@@ -1540,6 +1606,12 @@ export const RECEITAS: Receita[] = [
   { id: 'queijo', nome: 'Queijo da roça', nivel: 5, ovo: 0, laranja: 0, leite: 6, crops: [], tempo: 8 * 60, venda: 560, xp: 20 },
   { id: 'cha', nome: 'Chá de laranja com mel', nivel: 6, ovo: 0, laranja: 2, mel: 1, crops: [], tempo: 2 * 60, venda: 220, xp: 8 },
   { id: 'bolo-mel', nome: 'Bolo de mel', nivel: 6, ovo: 3, laranja: 0, leite: 1, mel: 2, crops: [], tempo: 6 * 60, venda: 520, xp: 20 },
+  // com as sementes de 2026-12-14
+  { id: 'tropeiro', nome: 'Feijão tropeiro', nivel: 3, ovo: 2, laranja: 0, crops: [['feijao', 4]], tempo: 3 * 60, venda: 260, xp: 10 },
+  { id: 'pao', nome: 'Pão caseiro', nivel: 5, ovo: 1, laranja: 0, crops: [['trigo', 3]], tempo: 6 * 60, venda: 540, xp: 20 },
+  { id: 'molho-pimenta', nome: 'Molho de pimenta', nivel: 7, ovo: 0, laranja: 0, crops: [['pimenta', 2], ['tomate', 2]], tempo: 8 * 60, venda: 1000, xp: 34 },
+  { id: 'doce-abacaxi', nome: 'Doce de abacaxi', nivel: 9, ovo: 0, laranja: 1, crops: [['abacaxi', 2]], tempo: 8 * 60, venda: 1200, xp: 42 },
+  { id: 'suco-uva', nome: 'Suco de uva', nivel: 10, ovo: 0, laranja: 2, crops: [['uva', 2]], tempo: 10 * 60, venda: 2100, xp: 60 },
 ];
 export const RECEITA = Object.fromEntries(RECEITAS.map((r) => [r.id, r])) as Record<ReceitaId, Receita>;
 
@@ -1933,13 +2005,72 @@ export function textoTarefa(t: Pick<Tarefa, 'tipo' | 'alvo' | 'crop'>): string {
     case 'comprar-carta':
       return `Compre ${plural(n, 'carta', 'cartas')}`;
     case 'sorte':
-      return n === 1 ? 'Colha uma gigante ou dourada' : `Colha ${n} gigantes ou douradas`;
+      return n === 1 ? 'Tire uma colheita gigante ou dourada' : `Tire ${n} colheitas gigantes ou douradas`;
     case 'vender':
       return `Venda ${n} ${n === 1 ? 'vez' : 'vezes'} no celeiro`;
     case 'limpar':
       return `Limpe ${plural(n, 'terreno', 'terrenos')}`;
     case 'obra':
       return `Faça ${plural(n, 'obra', 'obras')}`;
+  }
+}
+
+/** Um lembrete curto para a etiqueta, quando o texto sozinho engana (a de sorte não é de uma planta certa). */
+export const notaTarefa = (t: Pick<Tarefa, 'tipo'>): string => (t.tipo === 'sorte' ? 'É sorte: vale qualquer planta' : '');
+
+/**
+ * O que está sendo procurado agora, por cultura: pedido aberto que o celeiro ainda não cobre, tarefa do dia e meta da
+ * estação daquela cultura. Para marcar o pacotinho de semente e dizer o motivo.
+ */
+export function procuradas(s: Save, now: number): Partial<Record<CropId, string[]>> {
+  const out: Partial<Record<CropId, string[]>> = {};
+  const por = (id: CropId, txt: string) => (out[id] ??= []).push(txt);
+  const pedidos: Partial<Record<CropId, number>> = {};
+  for (const p of s.pedidos?.lista ?? []) {
+    if (!pedidoAberto(p, now)) continue;
+    for (const [id, n] of p.itens) pedidos[id] = (pedidos[id] ?? 0) + n;
+  }
+  for (const c of CROPS) {
+    const falta = (pedidos[c.id] ?? 0) - temNo(s, c.id);
+    if (falta > 0) por(c.id, `Pedido: ${falta === 1 ? 'falta' : 'faltam'} ${quantas(c.id, falta)}`);
+  }
+  if (s.dia?.dia === chaveDoDia(now)) for (const t of s.dia.lista) if (t.tipo === 'colher' && t.crop && !tarefaFeita(t)) por(t.crop, `Tarefa do dia: colher mais ${t.alvo - t.p}`);
+  const e = s.est;
+  if (e && e.id === semanaDe(now) && !e.feita && e.meta.tipo === 'colher' && e.meta.crop) por(e.meta.crop, `Meta da estação: colher mais ${e.meta.alvo - e.prog}`);
+  return out;
+}
+
+/** Como se faz a tarefa, numa frase (aparece embaixo dela, para ninguém ficar sem saber o que é). */
+export function dicaTarefa(t: Pick<Tarefa, 'tipo' | 'alvo' | 'crop'>, nivel = 99): string {
+  switch (t.tipo) {
+    case 'colher':
+      return t.crop ? `Plante ${CROP[t.crop].nome.toLowerCase()} na horta: fica pront${CROP[t.crop].g} em ${fmtTempo(CROP[t.crop].tempo)}.` : 'Qualquer planta da horta vale.';
+    case 'moedas':
+      return 'Vale o que você vende no celeiro, os pedidos e os pratos.';
+    case 'pedido':
+      return 'No botão da prancheta: junte no celeiro o que pedem e entregue.';
+    case 'ovo':
+      return 'No ninho do terreiro, na bolinha que aparece em cima.';
+    case 'laranja':
+      return 'Nas laranjeiras do fundo do sítio.';
+    case 'prato':
+      return 'Na cozinha da casa: escolha a receita e sirva quando ficar pronta.';
+    case 'usar-carta':
+      return 'As cartas ficam embaixo, do lado das sementes. Não tem? Compre na feira.';
+    case 'comprar-carta':
+      return 'Na feira, o primeiro botão do lado.';
+    case 'sorte':
+      return (
+        'É sorte, não uma planta certa: qualquer colheita pode sair gigante (vale 3) ou dourada (vale 5). Quanto mais você colhe, mais chance.' +
+        (nivel >= CROP.morango.nivel ? ' Morango do lado dobra a chance de gigante.' : '') +
+        (nivel >= CROP.trigo.nivel ? ' O trigo sai dourado três vezes mais.' : '')
+      );
+    case 'vender':
+      return 'No celeiro, o botão vermelho do lado.';
+    case 'limpar':
+      return 'Toque num canteiro com mato.';
+    case 'obra':
+      return 'No botão do martelo.';
   }
 }
 
