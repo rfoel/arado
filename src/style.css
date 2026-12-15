@@ -582,6 +582,9 @@ button.carta:not(:disabled):hover { transform: translateY(-5px) rotate(-1deg); }
 .pedido li img { width: 30px; height: 30px; }
 .pedido li b { font-family: var(--titulo); font-weight: 900; font-size: 17px; }
 .pedido li.ok { color: var(--folha-escura); }
+.pedido li small { display: block; font-size: 12px; color: var(--apagado); }
+.pedido li .plantar { display: block; margin: 2px 0 2px; padding: 1px 9px 2px; border: 2px solid var(--tinta); border-radius: 7px 5px 8px 6px; background: var(--folha); color: #fff; font: 900 14px var(--titulo); box-shadow: 2px 2px 0 var(--tinta); cursor: pointer; }
+.pedido li .plantar:active { transform: translate(2px, 2px); box-shadow: none; }
 .pedido .paga { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; margin: 0 0 4px; font-size: 13px; color: var(--apagado); }
 .pedido .paga .moeda { width: 18px; height: 18px; }
 .pedido .paga b { font-family: var(--titulo); font-weight: 900; font-size: 21px; color: var(--tinta); margin-right: 4px; }
@@ -711,6 +714,9 @@ button.carta:not(:disabled):hover { transform: translateY(-5px) rotate(-1deg); }
 .receita.trancada { --cx: var(--cx-apagada); cursor: default; }
 .receita.trancada .ings { color: var(--apagado); font-size: 13px; }
 .receita:not(.trancada):hover { translate: 0 -2px; }
+.receita .acao { font-size: 12.5px; color: var(--apagado); }
+.receita .acao.fazer, .receita .acao.plantar { margin-top: 2px; padding: 0 9px 1px; border: 2px solid var(--tinta); border-radius: 7px 5px 8px 6px; background: var(--folha); color: #fff; font: 900 14px var(--titulo); box-shadow: 2px 2px 0 var(--tinta); }
+.receita .acao.plantar { background: var(--kraft-escuro); color: var(--tinta); }
 
 /* ---------- caderno ---------- */
 .caderno { max-height: min(60vh, 560px); overflow-y: auto; text-align: left; margin: 0 -6px 14px; padding: 4px 8px 4px 6px; }

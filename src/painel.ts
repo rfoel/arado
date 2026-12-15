@@ -63,6 +63,8 @@ export interface Jogo {
   /** o corvo pousado agora: quanto falta para comer (ms), ou null */
   corvo(): number | null;
   abrirObras(): void;
+  /** pega essa semente na bandeja (o atalho dos pedidos) */
+  plantar(id: R.CropId): void;
   /** a linha do ranking da exposição (da conta), se tiver */
   expoRanking?(): string | null;
 }
@@ -129,11 +131,21 @@ export class Painel {
       const aberto = R.pedidoAberto(p, now);
       const pode = aberto && R.podeEntregar(s, p);
       el.className = `pedido${pode ? ' aceito' : ''}${p.fim || !aberto ? ' fechado' : ''}`;
+      const nivel = R.nivelDe(s.xp).nivel;
       const itens = p.itens
         .map(([id, n]) => {
           const c = R.CROP[id];
           const tem = Math.min(n, R.temNo(s, id));
-          return `<li class="${p.fim || tem >= n ? 'ok' : ''}"><img src="${this.jogo.icones[id]}" alt=""><span><b>${p.fim ? n : `${tem}/${n}`}</b> ${n === 1 ? c.um : c.varios}</span></li>`;
+          // o que falta no celeiro: quanto já cresce na horta e o atalho para plantar o resto
+          let dica = '';
+          if (!p.fim && aberto && tem < n) {
+            const horta = R.naHorta(s, id);
+            const planta = horta ? `${horta} na horta` : '';
+            if (nivel < c.nivel) dica = `<small>libera no nível ${c.nivel}</small>`;
+            else if (tem + horta >= n) dica = `<small>${planta}: já dá</small>`;
+            else dica = `${planta ? `<small>${planta}</small>` : ''}<button class="plantar" data-plantar="${id}" aria-label="Plantar ${c.nome.toLowerCase()}">Plantar</button>`;
+          }
+          return `<li class="${p.fim || tem >= n ? 'ok' : ''}"><img src="${this.jogo.icones[id]}" alt=""><span><b>${p.fim ? n : `${tem}/${n}`}</b> ${n === 1 ? c.um : c.varios}${dica}</span></li>`;
         })
         .join('');
       const carta = p.carta ? `<span class="premio-carta" title="${R.CARTA[p.carta].nome}">+ ${ICONE[p.carta]}</span>` : '';
@@ -160,6 +172,13 @@ export class Painel {
         this.desenharPedidos();
       };
     }
+    for (const b of box.querySelectorAll<HTMLButtonElement>('button[data-plantar]'))
+      b.onclick = () => {
+        const id = b.dataset.plantar as R.CropId;
+        track('pedido_plantar', { crop: id });
+        $('pedidos').hidden = true;
+        this.jogo.plantar(id);
+      };
     this.desenharEncomenda();
     const prox = (q.rodada + 1) * R.RODADA - now;
     $('pedidos-rodada').textContent = `As colheitas saem do celeiro. Pedidos novos em ${R.fmtTempo(Math.ceil(prox / 1000))}.`;
@@ -180,7 +199,13 @@ export class Painel {
         const tem = R.temNo(s, g);
         const falta = n - dado;
         const nome = R.nomeDe(g, n).replace(/^\d+ /, '');
-        const botao = e.fim || !falta ? '' : `<button class="botao pequeno" data-levar="${k}" ${tem ? '' : 'disabled'}>${tem ? `Levar ${Math.min(tem, falta)}` : 'Falta no celeiro'}</button>`;
+        const planta = !tem && !R.ehItem(g) && R.nivelDe(s.xp).nivel >= R.CROP[g].nivel;
+        const botao =
+          e.fim || !falta
+            ? ''
+            : planta
+              ? `<button class="botao pequeno" data-plantar="${g}">Plantar</button>`
+              : `<button class="botao pequeno" data-levar="${k}" ${tem ? '' : 'disabled'}>${tem ? `Levar ${Math.min(tem, falta)}` : 'Falta no celeiro'}</button>`;
         return `<li class="${!falta ? 'ok' : ''}">${icone(g)}<span><b>${dado}/${n}</b> ${nome}<i class="barra"><i style="width:${(dado / n) * 100}%"></i></i></span>${botao}</li>`;
       })
       .join('');
@@ -188,6 +213,13 @@ export class Painel {
     box.innerHTML = `<div class="topo"><h3>Encomenda de ${R.VIZINHOS[e.quem]}</h3><span>${e.fim ? 'Entregue!' : `vale por mais ${R.fmtTempo(Math.ceil(resta / 1000))}`}</span></div>
       <p class="sub">Grande e sem pressa: leve aos poucos, do celeiro. Fechando tudo, paga ${MOEDA}<b>${R.pagaEncomenda(e).toLocaleString('pt-BR')}</b>, +${e.xp} xp e a carta ${ICONE[e.carta]} ${R.CARTA[e.carta].nome}. Se não fechar, o vizinho paga só o que chegou.</p>
       <ul>${linhas}</ul>`;
+    for (const b of box.querySelectorAll<HTMLButtonElement>('[data-plantar]'))
+      b.onclick = () => {
+        const id = b.dataset.plantar as R.CropId;
+        track('pedido_plantar', { crop: id, encomenda: 1 });
+        $('pedidos').hidden = true;
+        this.jogo.plantar(id);
+      };
     for (const b of box.querySelectorAll<HTMLButtonElement>('[data-levar]'))
       b.onclick = () => {
         const r = R.levarEncomenda(s, Number(b.dataset.levar), Date.now());

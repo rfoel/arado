@@ -831,6 +831,7 @@ const painel = new Painel({
   itemSvg: (id) => ITEM_SVG[id],
   corvo: () => (corvo.i >= 0 ? corvo.resta : null),
   abrirObras: () => tarefas.abrirObras(),
+  plantar: (id) => pacotes.get(id)?.click(),
   expoRanking: () => conta?.expoRanking() ?? null,
 });
 
@@ -845,6 +846,7 @@ const tarefas = new Tarefas({
   },
   aviso,
   icones,
+  plantar: (id) => pacotes.get(id)?.click(),
 });
 
 let objetivos: Objetivos | null = null;

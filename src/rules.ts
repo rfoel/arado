@@ -1661,6 +1661,9 @@ export function venderItem(s: Save, id: Guardado, now: number, n = temNo(s, id))
 }
 
 /** Quanto de cada cultura os pedidos abertos pedem, somados (o que vale guardar no celeiro em vez de vender). */
+/** Quantos pés vivos dessa cultura estão na horta (crescendo ou prontos para colher). */
+export const naHorta = (s: Save, id: CropId) => s.plots.reduce((n, p) => n + (p.k === 'plantado' && p.crop === id && !p.morta ? 1 : 0), 0);
+
 export function paraPedidos(s: Save, now: number): Partial<Record<CropId, number>> {
   const out: Partial<Record<CropId, number>> = {};
   for (const p of s.pedidos?.lista ?? []) {
@@ -2275,8 +2278,9 @@ export function procuradas(s: Save, now: number): Partial<Record<CropId, string[
   const por = (id: CropId, txt: string) => (out[id] ??= []).push(txt);
   const pedidos = paraPedidos(s, now);
   for (const c of CROPS) {
-    const falta = (pedidos[c.id] ?? 0) - temNo(s, c.id);
-    if (falta > 0) por(c.id, `Pedido: ${falta === 1 ? 'falta' : 'faltam'} ${quantas(c.id, falta)}`);
+    // o que já está crescendo conta: a bandeirinha some quando a horta cobre o pedido
+    const falta = (pedidos[c.id] ?? 0) - temNo(s, c.id) - naHorta(s, c.id);
+    if (falta > 0) por(c.id, `Pedido: plante mais ${quantas(c.id, falta)}`);
   }
   if (s.dia?.dia === chaveDoDia(now)) for (const t of s.dia.lista) if (t.tipo === 'colher' && t.crop && !tarefaFeita(t)) por(t.crop, `Tarefa do dia: colher mais ${t.alvo - t.p}`);
   const e = s.est;

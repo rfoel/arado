@@ -49,6 +49,8 @@ export interface Jogo {
   mudou(): void;
   aviso(txt: string, bom?: boolean): void;
   icones: Record<string, string>;
+  /** pega essa semente na bandeja (atalho de quando falta ingrediente) */
+  plantar(id: R.CropId): void;
 }
 
 type Bolha = { el: HTMLButtonElement; pos: [number, number, number]; ativa: boolean; html: string };
@@ -60,9 +62,8 @@ export class Tarefas {
   private casa: Bolha;
   private criacoes: Record<R.CriacaoId, Bolha>;
   private fabricas: Record<R.FabricaId, Bolha>;
-  /** a fábrica aberta na janela e a vaga escolhendo o que fazer (-1: nenhuma) */
+  /** a fábrica aberta na janela */
   private fab: R.FabricaId = 'moinho';
-  private escolhendoVaga = -1;
   /** fogão escolhendo receita (-1: nenhum) */
   private escolhendo = -1;
 
@@ -330,7 +331,6 @@ export class Tarefas {
   abrirFabrica(id: R.FabricaId) {
     som.clique();
     this.fab = id;
-    this.escolhendoVaga = -1;
     this.desenharFabrica(true);
     $('fabrica').hidden = false;
     track('fabrica_aberta', { fabrica: id });
@@ -343,7 +343,7 @@ export class Tarefas {
     const id = this.fab;
     const f = R.FABRICA[id];
     const v = s.fabrica[id] ?? [];
-    const chave = JSON.stringify([id, s.estoque, v, this.escolhendoVaga, v.map((l) => l && R.lotePronto(l, now))]);
+    const chave = JSON.stringify([id, s.estoque, v, R.nivelDe(s.xp).nivel, v.map((l) => l && R.lotePronto(l, now))]);
     if (!forcar && chave === this.ultimoFab) {
       // só o relógio
       v.forEach((l, k) => {
@@ -363,9 +363,7 @@ export class Tarefas {
       p.de.map(([c, n]) => `<span class="ing${conferir && R.temNo(s, c) >= n ? ' ok' : ''}"><img src="${this.jogo.icones[c]}" alt="">${n}</span>`).join('');
     $('fabrica-vagas').innerHTML = v
       .map((l, k) => {
-        if (!l)
-          return `<article class="fogao livre"><h3>Vaga ${k + 1}</h3><p class="sub">Parada</p>
-            <button class="botao pequeno" data-escolher="${k}">${this.escolhendoVaga === k ? 'Escolha abaixo' : 'Produzir'}</button></article>`;
+        if (!l) return `<article class="fogao livre"><h3>Vaga ${k + 1}</h3><p class="sub">Parada: escolha abaixo o que fazer</p></article>`;
         const pronto = R.lotePronto(l, now);
         const corpo = pronto
           ? `<button class="botao pequeno" data-recolher>Guardar no celeiro</button>`
@@ -373,31 +371,41 @@ export class Tarefas {
         return `<article class="fogao ${pronto ? 'pronta' : 'cozinhando'}"><h3>${ITEM_SVG[l.p]} ${R.ITEM[l.p].um.replace(/^./, (c) => c.toUpperCase())}</h3>${corpo}</article>`;
       })
       .join('');
+    // os produtos ficam sempre à vista: um toque põe na primeira vaga livre; faltando ingrediente, o toque leva a plantar
+    const livre = v.findIndex((l) => !l);
+    const nivel = R.nivelDe(s.xp).nivel;
     const lista = $('fabrica-produtos');
-    lista.hidden = this.escolhendoVaga < 0;
-    if (this.escolhendoVaga >= 0)
-      lista.innerHTML = R.PRODUTOS.filter((p) => p.fab === id)
-        .map((p) => {
-          const falta = p.de.some(([c, n]) => R.temNo(s, c) < n);
-          return `<button class="receita${falta ? ' falta' : ''}" data-produto="${p.id}"><b>${ITEM_SVG[p.id]} ${R.ITEM[p.id].um.replace(/^./, (c) => c.toUpperCase())}</b><span class="ings">${ing(p, true)}</span>
-            <span class="paga">${R.fmtTempo(p.tempo)} · vale ${MOEDA}${R.precoDe(p.id)}</span></button>`;
-        })
-        .join('');
+    lista.hidden = false;
+    lista.innerHTML = R.PRODUTOS.filter((p) => p.fab === id)
+      .map((p) => {
+        const falta = p.de.find(([c, n]) => R.temNo(s, c) < n);
+        const pode = falta ? nivel >= R.CROP[falta[0]].nivel : livre >= 0;
+        const acao = falta
+          ? pode
+            ? `<span class="acao plantar">${falta[1] - R.temNo(s, falta[0]) === 1 ? 'Falta' : 'Faltam'} ${R.quantas(falta[0], falta[1] - R.temNo(s, falta[0]))}: plantar</span>`
+            : `<span class="acao">${R.CROP[falta[0]].nome} libera no nível ${R.CROP[falta[0]].nivel}</span>`
+          : livre >= 0
+            ? `<span class="acao fazer">Fazer</span>`
+            : `<span class="acao">Vagas cheias</span>`;
+        return `<button class="receita${falta ? ' falta' : ''}${pode ? '' : ' trancada'}" data-produto="${p.id}" ${pode ? '' : 'disabled'}><b>${ITEM_SVG[p.id]} ${R.ITEM[p.id].um.replace(/^./, (c) => c.toUpperCase())}</b><span class="ings">${ing(p, true)}</span>
+          <span class="paga">${R.fmtTempo(p.tempo)} · vale ${MOEDA}${R.precoDe(p.id)}</span>${acao}</button>`;
+      })
+      .join('');
     this.desenharFabrica();
 
-    for (const b of document.querySelectorAll<HTMLButtonElement>('#fabrica [data-escolher]'))
-      b.onclick = () => {
-        som.clique();
-        this.escolhendoVaga = this.escolhendoVaga === Number(b.dataset.escolher) ? -1 : Number(b.dataset.escolher);
-        this.desenharFabrica(true);
-      };
     for (const b of document.querySelectorAll<HTMLButtonElement>('#fabrica [data-produto]'))
       b.onclick = () => {
         const p = b.dataset.produto as R.ProdutoId;
-        if (this.falhou(R.produzir(s, id, this.escolhendoVaga, p, Date.now()))) return;
+        const falta = R.PRODUTO[p].de.find(([c, n]) => R.temNo(s, c) < n);
+        if (falta) {
+          track('fabrica_plantar', { produto: p, crop: falta[0] });
+          $('fabrica').hidden = true;
+          this.jogo.plantar(falta[0]);
+          return;
+        }
+        if (this.falhou(R.produzir(s, id, (s.fabrica[id] ?? []).findIndex((l) => !l), p, Date.now()))) return;
         som.plantar();
         track('fabrica_produziu', { produto: p });
-        this.escolhendoVaga = -1;
         this.jogo.mudou();
         this.desenharFabrica(true);
       };

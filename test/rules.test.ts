@@ -294,9 +294,14 @@ test('procuradas: pedido que o celeiro não cobre, tarefa do dia e meta da esta�
   s.dia = { dia: R.chaveDoDia(VERAO), lista: [{ tipo: 'colher', crop: 'trigo', alvo: 6, p: 2, moedas: 1, xp: 1, pago: 0 }], bau: 0 };
   s.est = { id: R.semanaDe(VERAO), meta: { tipo: 'colher', crop: 'trigo', alvo: 16 }, prog: 0, feita: false };
   assert.deepEqual(R.procuradas(s, VERAO), {
-    milho: ['Pedido: faltam 3 espigas de milho'],
+    milho: ['Pedido: plante mais 3 espigas de milho'],
     trigo: ['Tarefa do dia: colher mais 4', 'Meta da estação: colher mais 16'],
   });
+  // o que está crescendo desconta; pé morto não conta
+  s.plots[0] = { k: 'plantado', crop: 'milho', t: VERAO };
+  s.plots[1] = { k: 'plantado', crop: 'milho', t: VERAO, morta: 1 };
+  assert.equal(R.naHorta(s, 'milho'), 1);
+  assert.deepEqual(R.procuradas(s, VERAO).milho, ['Pedido: plante mais 2 espigas de milho']);
   // pedido vencido e tarefa de outro dia não contam
   assert.deepEqual(R.procuradas(s, VERAO + 30 * HORA), { trigo: ['Meta da estação: colher mais 16'] });
 });

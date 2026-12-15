@@ -31,6 +31,10 @@ cores da paleta `COR` em `src/models.ts`, risquinhos com `risco()`.
 - Bandeja de sementes (`bandeja()` no `main.ts`, refeita em 2026-12-14): pacotinhos das liberadas, as duas próximas
   trancadas e o resto num "+N" que abre o caderno; `#ficha` é a ficha da semente (toque ou mouse em cima); a bandeirinha
   marca o que `procuradas()` devolve (pedido, tarefa do dia, meta da estação).
+  Atalho dos pedidos (2026-12-15, o Rafael queria saber o que plantar para entregar): o que falta no celeiro tem botão
+  "Plantar" nos pedidos e na encomenda (`Jogo.plantar` no `painel.ts` clica o pacotinho); o pedido mostra o que já
+  cresce (`naHorta`) e `procuradas()` desconta isso da bandeirinha. No mesmo dia, moinho e engenho: a janela `#fabrica` mostra os
+  produtos sempre (sem escolher vaga antes); o toque faz na primeira vaga livre ou, faltando ingrediente, vai plantar.
 - Tarefa tem que dizer o que fazer (2026-12-14: o Rafael não entendeu "Colha uma gigante ou dourada", achou que
   faltava dizer a planta): toda tarefa tem miniatura (`iconeTarefa` em `objetivos.ts`) e uma linha de como se faz
   (`dicaTarefa`); a de sorte diz que vale qualquer planta (`notaTarefa`).

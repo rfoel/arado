@@ -22,6 +22,16 @@ export const NEXT = 'next';
 /** Todas as entradas, a mais nova primeiro (incluindo a NEXT, para os scripts). */
 export const ENTRIES: Release[] = [
   {
+    version: NEXT,
+    date: '',
+    title: 'Atalhos para plantar e produzir',
+    changes: [
+      'Nos pedidos e na encomenda do vizinho, o que falta no celeiro tem um botão Plantar: ele pega a semente certa na bandeja e volta para a roça.',
+      'O pedido conta o que já está crescendo na horta ("2 na horta"), e a bandeirinha da semente some quando o que você plantou já cobre o pedido.',
+      'Moinho e engenho mais diretos: o que dá para fazer fica sempre à vista e um toque em Fazer já põe na primeira vaga livre. Se faltar trigo, milho ou cana no celeiro, o mesmo toque leva para plantar.',
+    ],
+  },
+  {
     version: '0.21.0',
     date: '2026-12-15',
     title: 'Depois do nível 10',
