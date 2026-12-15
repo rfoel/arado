@@ -352,9 +352,9 @@ export class Tarefas {
             const sobra = R.sobraDe(s, id, now, pedidos);
             const guarda = n - sobra;
             const vender = sobra
-              ? `<button class="link" data-vender="${id}" data-n="${sobra}">vender ${guarda ? `${sobra}: ` : ''}${sobra * agora}</button>`
-              : `<button class="link fraco" data-vender="${id}" data-n="${n}">vender mesmo assim</button>`;
-            return `<div class="item ${tom}${guarda ? ' pedido' : ''}">${guarda ? `<i class="marca-pedido" title="Os pedidos pedem ${guarda}">${BANDEIRA}</i>` : ''}${icone(id)}<b>${n}</b><span>${R.nomeDe(id, n).replace(/^\d+ /, '')}</span>
+              ? `<button class="link" data-vender="${id}" data-n="${sobra}">${guarda ? `<span>vender ${sobra}</span><small>por ${sobra * agora}</small>` : `vender ${sobra * agora}`}</button>`
+              : `<button class="link fraco" data-vender="${id}" data-n="${n}"><span>vender</span><small>mesmo assim</small></button>`;
+            return `<div class="item ${tom}${guarda ? ' reservado' : ''}">${guarda ? `<i class="marca-pedido" title="Os pedidos pedem ${guarda}">${BANDEIRA}</i>` : ''}${icone(id)}<b>${n}</b><span>${R.nomeDe(id, n).replace(/^\d+ /, '')}</span>
               <small class="preco">${seta}${agora} cada</small>
               ${guarda ? `<small class="guarda">${guarda === n ? 'tudo' : guarda} para pedido</small>` : ''}
               ${vender}</div>`;
@@ -369,7 +369,7 @@ export class Tarefas {
       (total && sobra === total ? `<button class="botao pequeno" data-vender-tudo>Vender tudo · ${MOEDA}${total}</button>` : '') +
       (pc === null ? '' : `<button class="botao pequeno claro" data-ampliar ${s.moedas < pc ? 'disabled' : ''}>Ampliar +${R.CELEIRO_MAIS} · ${MOEDA}${pc}</button>`);
     $('celeiro-guarda').hidden = sobra === total;
-    $('celeiro-guarda').innerHTML = `${BANDEIRA}<span>A bandeirinha marca o que os pedidos pedem: vender a sobra guarda isso no celeiro.</span>`;
+    $('celeiro-guarda').innerHTML = `<span>A bandeirinha ${BANDEIRA} marca o que os pedidos pedem: vender a sobra deixa isso guardado.</span>`;
 
 
     this.relogioMercado();

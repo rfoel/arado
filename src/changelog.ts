@@ -22,6 +22,12 @@ export const NEXT = 'next';
 /** Todas as entradas, a mais nova primeiro (incluindo a NEXT, para os scripts). */
 export const ENTRIES: Release[] = [
   {
+    version: NEXT,
+    date: '',
+    title: 'Celeiro arrumado',
+    changes: ['No celeiro, o "vender" das coisas guardadas para pedido saía para fora do cartão e aparecia uma bolinha vermelha em cima delas. Agora cabe certinho.'],
+  },
+  {
     version: '0.20.0',
     date: '2026-12-15',
     title: 'Celeiro que guarda para os pedidos',
