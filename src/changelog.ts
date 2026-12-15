@@ -22,8 +22,8 @@ export const NEXT = 'next';
 /** Todas as entradas, a mais nova primeiro (incluindo a NEXT, para os scripts). */
 export const ENTRIES: Release[] = [
   {
-    version: NEXT,
-    date: '',
+    version: '0.23.0',
+    date: '2026-12-15',
     title: 'Plante antes de sair, colha na volta',
     changes: [
       'Três sementes para plantar antes de sair: mandioca (nível 3, 8 horas, a praga não pega e a geada não para), café (nível 6, 12 horas, vende o dobro se colhido de manhã) e algodão (nível 9, 24 horas, vende o dobro se colhido até 2 horas depois de pronto). Cada uma traz uma receita nova na cozinha (bolo de mandioca e café com leite) e nenhuma aparece nos pedidos de uma hora.',

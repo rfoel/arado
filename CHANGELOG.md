@@ -2,6 +2,18 @@
 
 _Gerado de `src/changelog.ts`: não edite à mão._
 
+## 0.23.0 — 2026-12-15
+
+**Plante antes de sair, colha na volta**
+
+- Três sementes para plantar antes de sair: mandioca (nível 3, 8 horas, a praga não pega e a geada não para), café (nível 6, 12 horas, vende o dobro se colhido de manhã) e algodão (nível 9, 24 horas, vende o dobro se colhido até 2 horas depois de pronto). Cada uma traz uma receita nova na cozinha (bolo de mandioca e café com leite) e nenhuma aparece nos pedidos de uma hora.
+- Hora marcada: quando a roça demora para ficar pronta, uma plaquinha mostra a hora da próxima colheita e a hora em que tudo fica pronto.
+- Aviso no celular: ligue nos Ajustes (ou quando plantar algo demorado) e o celular avisa quando a roça ficar pronta, nunca de madrugada. No iPhone, funciona com o arado adicionado à Tela de Início.
+- Presente na volta: quem fica umas horas fora às vezes encontra um cesto do vizinho, umas moedas ou uma carta esperando na porteira.
+- Dias seguidos: as tarefas mostram a semana de visitas e quando vem a próxima carta. Faltar um dia por semana não quebra mais a sequência.
+- Tarefas do dia: a primeira, abrir a roça, já vem feita. Com as tarefas feitas, a etiqueta mostra o que está quase lá (meta da estação, encomenda ou a próxima estrela).
+- Quem chega pela primeira vez cai direto na roça, com três alfaces prontas para colher.
+
 ## 0.22.1 — 2026-12-15
 
 **Curral maior**
