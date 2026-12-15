@@ -741,7 +741,7 @@ export function colher(s: Save, i: number, now: number, rnd: () => number = Math
   feito(s, 'colher', 1, p.crop);
   if (sorte) feito(s, 'sorte');
   limparChuvas(s, now);
-  return { ok: true, moedas: venda, xp, info: { sorte, replantou, guardou: g.guardou, vendeu: mult - g.guardou, bonus: pv.bonus } };
+  return { ok: true, moedas: venda, xp, info: { sorte, replantou, guardou: g.guardou, vendeu: mult + extra - g.guardou, bonus: pv.bonus } };
 }
 
 export function limpar(s: Save, i: number): Resultado {

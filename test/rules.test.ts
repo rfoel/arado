@@ -1052,3 +1052,20 @@ test('proteções das obras: latas no espantalho afastam o corvo, joaninhas segu
   assert.ok(evitadas > pragas, `${evitadas} evitadas, ${pragas} pragas`);
   assert.ok(pragas > 0);
 });
+
+test('adubo: a colheita a mais vai para o celeiro e não conta como vendida por celeiro cheio', () => {
+  const s = sitio();
+  s.melhorias.adubo = 5; // 100% de chance
+  planta(s, 0, 'alface', VERAO);
+  const r = R.colher(s, 0, VERAO + HORA, () => 0.99);
+  assert.ok(r.ok && r.info);
+  assert.equal(r.info.guardou, 2);
+  assert.equal(r.info.vendeu, 0);
+  // com o celeiro cheio de verdade, as duas são vendidas
+  s.estoque.alface = R.capacidade(s);
+  planta(s, 0, 'alface', VERAO);
+  const c = R.colher(s, 0, VERAO + HORA, () => 0.99);
+  assert.ok(c.ok && c.info);
+  assert.equal(c.info.guardou, 0);
+  assert.equal(c.info.vendeu, 2);
+});
