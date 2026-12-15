@@ -7,8 +7,10 @@
 //   login       LOGIN#<email>          LOGIN    codeHash, attempts, sentAt, expiresAt (código de 10 min)
 //   sessão      SESSION#<hash>         SESSION  userId, expiresAt (o token em si fica só no navegador)
 //   sítio       SAVE#<userId>          SAVE     data (o Save de src/rules.ts em JSON), updatedAt
+//   exposição   EXPO#<semana>          EXPO     notas: { userId: quantas vezes o peso comum } (o ranking da semana;
+//                                               um item só por semana, cabe uns milhares de sítios)
 import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto';
-import { type Save, validar } from '../src/rules';
+import { PESO_KG, type Save, semanaDe, validar } from '../src/rules';
 
 export interface Item {
   pk: string;
@@ -50,7 +52,11 @@ const K = {
   login: (email: string) => ({ pk: `LOGIN#${email}`, sk: 'LOGIN' }),
   session: (hash: string) => ({ pk: `SESSION#${hash}`, sk: 'SESSION' }),
   save: (userId: string) => ({ pk: `SAVE#${userId}`, sk: 'SAVE' }),
+  expo: (sem: number) => ({ pk: `EXPO#${sem}`, sk: 'EXPO' }),
 };
+
+/** Nota da exposição: o recorde em vezes o peso comum da cultura (cada sítio tem a sua cultura na semana). */
+export const notaExpo = (s: Save) => (s.expo && s.expo.kg > 0 ? Math.min(12, Math.round((s.expo.kg / PESO_KG[s.expo.crop]) * 100) / 100) : 0);
 
 /** Sessão do navegador: "as_" + 32 bytes. */
 export const SESSION_RE = /^as_[\w-]{43}$/;
@@ -170,13 +176,37 @@ export function createApp(b: Backend) {
     const data = JSON.stringify(save);
     if (data.length > MAX_SAVE_BYTES) return { error: 'bad-save' };
     await store.put({ ...K.save(user.id), data, updatedAt: now() });
+    await notarExpo(user, save);
     return { ok: true };
+  }
+
+  /** Põe o recorde da exposição no ranking da semana (só sobe; semana do fuso de quem joga: aceita a vizinha). */
+  async function notarExpo(user: User, save: Save) {
+    const nota = notaExpo(save);
+    if (!nota || Math.abs(save.expo!.sem - semanaDe(now())) > 1) return;
+    const key = K.expo(save.expo!.sem);
+    const it = await store.get(key.pk, key.sk);
+    const notas = { ...((it?.notas as Record<string, number> | undefined) ?? {}) };
+    if ((notas[user.id] ?? 0) >= nota) return;
+    notas[user.id] = nota;
+    await store.put({ ...key, notas, expiresAt: ttl(now(), 60 * DAY) });
+  }
+
+  /** Onde o sítio está no ranking da exposição da semana dele. */
+  async function getExpo(user: User): Promise<{ sem: number; pos: number; total: number; nota: number; melhor: number } | null> {
+    const save = await getSave(user);
+    if (!save?.expo) return null;
+    const it = await store.get(K.expo(save.expo.sem).pk, 'EXPO');
+    const notas = Object.values((it?.notas as Record<string, number> | undefined) ?? {});
+    const nota = ((it?.notas as Record<string, number> | undefined) ?? {})[user.id] ?? 0;
+    if (!nota) return { sem: save.expo.sem, pos: 0, total: notas.length, nota: 0, melhor: Math.max(0, ...notas) };
+    return { sem: save.expo.sem, pos: 1 + notas.filter((x) => x > nota).length, total: notas.length, nota, melhor: Math.max(...notas) };
   }
 
   /** O que o site mostra da conta. */
   const profile = (user: User) => ({ email: user.email });
 
-  return { userOfSession, sendCode, login, logout, getSave, putSave, profile };
+  return { userOfSession, sendCode, login, logout, getSave, putSave, getExpo, profile };
 }
 
 export type App = ReturnType<typeof createApp>;

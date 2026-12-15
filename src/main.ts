@@ -8,8 +8,8 @@ import * as R from './rules';
 import { emailNoFeedback, iniciarAnalytics, track } from './analytics';
 import { Conta } from './conta';
 import { Cartas } from './cartas';
-import { BANDEIRA, Painel } from './painel';
-import { Tarefas } from './tarefas';
+import { BANDEIRA, estrelasHtml, Painel } from './painel';
+import { ITEM_SVG, Tarefas } from './tarefas';
 import { Objetivos } from './objetivos';
 import { ENTRIES, NEXT } from './changelog';
 import { VERSION } from './version';
@@ -75,20 +75,46 @@ function hud() {
 /** A janela do nível novo: o que liberou e o que vem no próximo. Espera a pessoa soltar a roça e fechar as janelas. */
 function festaDoNivel() {
   // nem no meio de uma leva de toques nos canteiros: a janela engoliria os próximos
-  if (!subiuPara || arrasto || serie.n || Date.now() - ultimaAcao < 1400 || document.querySelector('.overlay:not([hidden])')) return;
-  const nivel = subiuPara;
+  const pendentes = R.niveisParaReceber(save);
+  if ((!subiuPara && !pendentes.length) || arrasto || serie.n || Date.now() - ultimaAcao < 1400 || document.querySelector('.overlay:not([hidden])')) return;
+  const nivel = subiuPara || R.nivelDe(save.xp).nivel;
   subiuPara = 0;
-  const novas = R.novidadesDoNivel(nivel);
+  // quem pulou vários níveis de uma vez (ou chegou de um save antigo) vê tudo o que liberou desde o último prêmio
+  const niveis = pendentes.length > 1 ? pendentes : [nivel];
+  const novas = niveis.flatMap((n) => R.novidadesDoNivel(n)).filter((x) => !x.startsWith('Prêmio:'));
   const prox = R.proximaNovidade(nivel);
   $('subiu-selo').textContent = String(nivel);
   $('subiu-titulo').textContent = `Nível ${nivel}!`;
   $('subiu-lista').innerHTML = novas.map((x) => `<li>${x}</li>`).join('');
   $('subiu-lista').hidden = !novas.length;
+  // o prêmio de nível (do 11 em diante): só entra no toque
+  // a conta certa (carta que não cabe na mão vira moeda): recebe numa cópia
+  const previa = pendentes.length ? R.receberNivel(structuredClone(save)) : null;
+  const moedas = previa?.ok ? previa.moedas : 0;
+  const nCartas = previa?.ok ? previa.cartas.length : 0;
+  $('subiu-premio').hidden = $('subiu-receber').hidden = !pendentes.length;
+  $('subiu-fechar').hidden = pendentes.length > 0;
+  $('subiu-premio').innerHTML = pendentes.length
+    ? `<b>${pendentes.length > 1 ? `Prêmios dos níveis ${pendentes[0]} a ${pendentes[pendentes.length - 1]}` : 'Prêmio do nível'}</b><span>${MOEDA_SVG}${moedas.toLocaleString('pt-BR')}${nCartas ? ` e ${nCartas > 1 ? `${nCartas} cartas` : 'uma carta'}` : ''}</span>${nCartas < pendentes.length ? '<small>As cartas que não cabem na mão viram moedas.</small>' : ''}`
+    : '';
   // só o começo da lista: é para dar vontade, não para ler tudo
   const vem = prox ? prox.lista.slice(0, 2).map((x) => x.replace(/^./, (c) => c.toLowerCase())).join(' e ') + (prox.lista.length > 2 ? ' e mais' : '') : '';
   $('subiu-prox').textContent = prox ? `No nível ${prox.nivel}: ${vem}.` : 'Você já liberou tudo o que o sítio tem. Por enquanto.';
   $('subiu').hidden = false;
 }
+
+$('subiu-receber').onclick = () => {
+  const r = R.receberNivel(save);
+  if (!r.ok) return;
+  som.comprar();
+  track('nivel_premio', { moedas: r.moedas, cartas: r.cartas.length });
+  const txt = r.cartas.length ? ` e ${r.cartas.length > 1 ? `${r.cartas.length} cartas` : `a carta ${R.CARTA[r.cartas[0]].nome}`}` : '';
+  aviso(`+${r.moedas.toLocaleString('pt-BR')} moedas${txt}.`, true);
+  $('subiu').hidden = true;
+  salvar();
+  hud();
+  cartas.desenhar();
+};
 
 // ---------- colheita em série ----------
 
@@ -294,9 +320,13 @@ function desenharFicha() {
     if (est.vende.includes(c.id)) bons.push(`${est.nome}: vende 20% a mais`);
     if (R.mercado(save, R.horaDoMercado(now)).alta === c.id) bons.push('Em alta no mercado: paga o dobro até a hora virar');
     if (save.moedas < custo) bons.push(`Faltam ${custo - save.moedas} moedas para plantar`);
+    const e = R.estrelas(save, c.id);
+    if (e) bons.push(`${R.TEXTO_ESTRELA[e - 1]} (maestria)`);
+    if (e < 3) bons.push(`Próxima estrela: ${R.colhidas(save, c.id)} de ${R.metaEstrelas(c.id)[e]} colhidas`);
+    if (save.expo?.crop === c.id && R.expoAberta(save)) bons.push('É a cultura da exposição desta semana');
   }
   const html = `<img src="${icones[c.id]}" alt=""><div>
-    <p class="topo"><b>${c.nome}</b>${trancado ? `<span class="tranca">libera no nível ${c.nivel}</span>` : ''}</p>
+    <p class="topo"><b>${c.nome}</b>${trancado ? `<span class="tranca">libera no nível ${c.nivel}</span>` : estrelasHtml(R.estrelas(save, c.id))}</p>
     <p class="nums"><span>${custo ? `${MOEDA_SVG}${custo}` : 'grátis'}<small>planta</small></span><span>${MOEDA_SVG}${c.venda}<small>vende</small></span><span>${R.fmtTempo(c.tempo)}</span><span>+${c.xp} xp</span></p>
     <p class="dom">${c.dom}</p>
     ${motivos.map((m) => `<p class="quer">${BANDEIRA}${m}</p>`).join('')}${bons.map((m) => `<p class="bom">${m}</p>`).join('')}</div>`;
@@ -459,7 +489,18 @@ function colheitaEspecial(i: number, crop: R.CropId, info: R.InfoColheita) {
     for (let k = 0; k < 3; k++) setTimeout(() => fazenda.poeira(i, dourada ? [0xf2b632, 0xffe27a, 0xfff6c8] : [0xf2b632, 0xf28ab0, 0x8fd457], 16, 1.5), k * 110);
     track('colheita_sorte', { sorte: info.sorte, cultura: crop });
   }
-  if (info.replantou) flutua(i, 'semente extra!', 'xp', 380, -80);
+  if (info.replantou) flutua(i, crop === 'cana' ? 'rebrotou' : 'semente extra!', 'xp', 380, -80);
+  if (info.estrela) {
+    flutua(i, `${info.estrela}ª estrela!`, 'grande ouro', 520, -110);
+    aviso(`${R.CROP[crop].nome}: ${info.estrela}ª estrela de maestria! ${R.TEXTO_ESTRELA[info.estrela - 1]}.`, true, 5000);
+    track('estrela', { cultura: crop, n: info.estrela });
+  }
+  if (info.expo?.recorde) {
+    const f = R.fitaDe(crop, save.expo?.kg ?? 0);
+    flutua(i, `${info.expo.kg.toLocaleString('pt-BR')} kg`, 'xp', 600, -140);
+    if (!info.estrela) aviso(`Recorde na exposição: ${R.CROP[crop].nome.toLowerCase()} de ${info.expo.kg.toLocaleString('pt-BR')} kg${f ? ` (fita ${f})` : ''}.`, true, 4000);
+    track('expo_recorde', { cultura: crop, kg: info.expo.kg });
+  }
   if (info.guardou) flutua(i, `+${R.quantas(crop, info.guardou)} no celeiro`, 'guarda', 260, 56);
   if (info.vendeu && !celeiroCheioAvisado) {
     celeiroCheioAvisado = true;
@@ -787,8 +828,10 @@ const painel = new Painel({
   },
   aviso,
   icones,
+  itemSvg: (id) => ITEM_SVG[id],
   corvo: () => (corvo.i >= 0 ? corvo.resta : null),
   abrirObras: () => tarefas.abrirObras(),
+  expoRanking: () => conta?.expoRanking() ?? null,
 });
 
 const tarefas = new Tarefas({

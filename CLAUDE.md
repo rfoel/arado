@@ -23,7 +23,7 @@ cores da paleta `COR` em `src/models.ts`, risquinhos com `risco()`.
   eventos por janela de 3 h sorteados pela `sorte` (`atualizar`: praga em `plot.praga`, geada é uma chuva de mult 0,
   viajante em `visita`), estação semanal com meta e relíquias (`est`, `escolha`, `rel`), dias seguidos (`seq`) e
   almanaque (`col`, `vistos`). Interface disso em `src/painel.ts`. Notificação push ainda não existe.
-- Culturas (`CROPS`, na ordem em que liberam): 14. Em 2026-12-14 o Rafael pediu "mais sementes diferentes" e entraram
+- Culturas (`CROPS`, na ordem em que liberam): 15 (a cana entrou com o engenho, rebrota sozinha: `chanceSemente` 1). Em 2026-12-14 o Rafael pediu "mais sementes diferentes" e entraram
   rabanete, feijão, trigo, pimenta, abacaxi e uva, cada uma com um jeito próprio (`dom`): vizinhas diferentes, semente
   extra (`chanceSemente`), dourada fácil (`chanceDourada`), vale mais no pé (`PIMENTA_PASSO`), sem chuva, beirada
   (`naBeirada`). Cultura nova pede: linha em `CROPS`, modelo em `PLANTAS`/`LAYOUT` no `models.ts`, estação que a vende
@@ -88,6 +88,15 @@ cores da paleta `COR` em `src/models.ts`, risquinhos com `risco()`.
   por `pisarVaca` (joelho para a frente, jarrete para trás). O andar é `posarVaca` no `scene.ts`: quatro tempos
   (trás, frente do mesmo lado, depois o outro lado), casco parado no chão enquanto apoia (`VACA_PASSO`,
   `VACA_APOIO`; o ciclo avança pela distância andada, senão o casco patina).
+- Depois do nível 10 (2026-12-15, o Rafael no nível 20: "não tem mais nada pra desbloquear"; ele escolheu nível que
+  vale algo, fábricas/encomenda e enfeites/exposição): prêmio em todo nível de `NIVEL_PREMIO` em diante
+  (`premioDoNivel`, `receberNivel`, `Save.niv`; save antigo recebe do 11 até o atual, na janela `#subiu`), maestria
+  (`estrelas` pelo `col`, `metaEstrelas`, bônus em `bonusDe`/`adiantoPlantio`/`chanceDourada`), moinho e engenho
+  (`FABRICAS`, `PRODUTOS`, `Save.fabrica`; itens novos no `ITEM`, `Receita.itens`; janela `#fabrica` e bolinhas em
+  `tarefas.ts`, lugar em `FABRICA_LUGAR` no `scene.ts`), encomenda do vizinho (`Save.enc`, janela de
+  `ENCOMENDA_DIAS`, `levarEncomenda`; em cima dos pedidos), enfeites (`ENFEITES`, `Save.enf`, lugar fixo em
+  `ENFEITE_LUGAR`, modelos `enfeite*`) e exposição da semana (`Save.expo`, `PESO_KG`, `FITAS`; no caderno; ranking em
+  `/v1/expo` com a nota "vezes o peso comum", item `EXPO#semana` no servidor).
 - Sol: dia do jogo de 12 min (`horaDoJogo`), só enfeite; céu, luz e chuva em `src/ceu.ts`, interface das cartas em
   `src/cartas.ts`.
 - Não mude o `id` de uma cultura ou de uma carta nem o formato do save sem migrar (`validar` em `rules.ts`, chave `arado:v1`

@@ -44,6 +44,13 @@ export const REL_SVG: Record<R.RelId, string> = {
   colmeia: `<svg viewBox="0 0 24 24"><path d="M6 6.5h12M4.5 10.5h15M4.5 14.5h15M6 18.5h12" ${T} stroke-width="1.2"/><path d="M6 4.5c4-2 8-2 12 0 2 3 2 13 0 16-4 1.5-8 1.5-12 0-2-3-2-13 0-16z" fill="#e6bf5c" ${T}/><path d="M6 8.5h12M5 12.5h14M6 16.5h12" ${T} stroke-width="1.3"/><circle cx="12" cy="19" r="1.4" fill="#3a2a20"/></svg>`,
 };
 
+/** As estrelas de maestria (cheias e vazias). */
+export const estrelasHtml = (n: number) =>
+  `<span class="estrelas" aria-label="${n} de 3 estrelas">${[0, 1, 2].map((k) => `<svg viewBox="0 0 24 24" class="${k < n ? 'on' : ''}"><path d="m12 2.5 2.7 5.8 6.3.7-4.7 4.3 1.3 6.2L12 16.3l-5.6 3.2 1.3-6.2L3 9l6.3-.7z" ${T}/></svg>`).join('')}</span>`;
+const COR_FITA: Record<R.Fita, string> = { branca: '#fdf8ea', vermelha: '#cb4a31', azul: '#4f6ea8' };
+export const FITA_SVG = (f: R.Fita) =>
+  `<svg viewBox="0 0 24 24"><path d="M8 13 5 22l3.5-1.5L11 23l1.5-8.5M16 13l3 9-3.5-1.5L13 23l-1.5-8.5" fill="${COR_FITA[f]}" ${T}/><circle cx="12" cy="9" r="6.5" fill="${COR_FITA[f]}" ${T}/><circle cx="12" cy="9" r="3.5" fill="none" ${T} stroke-width="1.4"/></svg>`;
+
 export interface Jogo {
   save(): R.Save;
   /** salvar, redesenhar a roça e o topo */
@@ -51,9 +58,13 @@ export interface Jogo {
   aviso(txt: string, bom?: boolean): void;
   /** ícones (data url) das culturas */
   icones: Record<string, string>;
+  /** desenho (svg) de ovo, leite, farinha... */
+  itemSvg(id: R.ItemId): string;
   /** o corvo pousado agora: quanto falta para comer (ms), ou null */
   corvo(): number | null;
   abrirObras(): void;
+  /** a linha do ranking da exposição (da conta), se tiver */
+  expoRanking?(): string | null;
 }
 
 /** até quando o diário já foi lido (só neste aparelho) */
@@ -149,8 +160,46 @@ export class Painel {
         this.desenharPedidos();
       };
     }
+    this.desenharEncomenda();
     const prox = (q.rodada + 1) * R.RODADA - now;
     $('pedidos-rodada').textContent = `As colheitas saem do celeiro. Pedidos novos em ${R.fmtTempo(Math.ceil(prox / 1000))}.`;
+  }
+
+  /** A encomenda grande do vizinho, em cima dos pedidos. */
+  private desenharEncomenda() {
+    const s = this.jogo.save();
+    const now = Date.now();
+    const box = $('encomenda');
+    const e = R.encomendaDeAgora(s, now);
+    box.hidden = !e;
+    if (!e) return;
+    const icone = (g: R.Guardado) => (R.ehItem(g) ? this.jogo.itemSvg(g) : `<img src="${this.jogo.icones[g]}" alt="">`);
+    const linhas = e.itens
+      .map(([g, n], k) => {
+        const dado = e.dado[k];
+        const tem = R.temNo(s, g);
+        const falta = n - dado;
+        const nome = R.nomeDe(g, n).replace(/^\d+ /, '');
+        const botao = e.fim || !falta ? '' : `<button class="botao pequeno" data-levar="${k}" ${tem ? '' : 'disabled'}>${tem ? `Levar ${Math.min(tem, falta)}` : 'Falta no celeiro'}</button>`;
+        return `<li class="${!falta ? 'ok' : ''}">${icone(g)}<span><b>${dado}/${n}</b> ${nome}<i class="barra"><i style="width:${(dado / n) * 100}%"></i></i></span>${botao}</li>`;
+      })
+      .join('');
+    const resta = R.fimEncomenda(e.id) - now;
+    box.innerHTML = `<div class="topo"><h3>Encomenda de ${R.VIZINHOS[e.quem]}</h3><span>${e.fim ? 'Entregue!' : `vale por mais ${R.fmtTempo(Math.ceil(resta / 1000))}`}</span></div>
+      <p class="sub">Grande e sem pressa: leve aos poucos, do celeiro. Fechando tudo, paga ${MOEDA}<b>${R.pagaEncomenda(e).toLocaleString('pt-BR')}</b>, +${e.xp} xp e a carta ${ICONE[e.carta]} ${R.CARTA[e.carta].nome}. Se não fechar, o vizinho paga só o que chegou.</p>
+      <ul>${linhas}</ul>`;
+    for (const b of box.querySelectorAll<HTMLButtonElement>('[data-levar]'))
+      b.onclick = () => {
+        const r = R.levarEncomenda(s, Number(b.dataset.levar), Date.now());
+        if (this.falhou(r)) return;
+        som.colher();
+        if (r.fechou) {
+          track('encomenda_entregue', { moedas: r.moedas });
+          this.jogo.aviso(`Encomenda entregue: +${r.moedas.toLocaleString('pt-BR')} moedas, +${r.xp} xp${r.carta ? ` e a carta ${R.CARTA[r.carta].nome}` : ''}.`, true);
+        } else track('encomenda_levou', { n: r.n ?? 0 });
+        this.jogo.mudou();
+        this.desenharPedidos();
+      };
   }
 
   // ---------- caderno ----------
@@ -183,8 +232,11 @@ export class Painel {
     const culturas = R.CROPS.map((c) => {
       const [n, g, d] = s.col[c.id] ?? [0, 0, 0];
       const tranca = nivel < c.nivel;
-      return `<li class="${tranca ? 'falta' : ''}"><img src="${this.jogo.icones[c.id]}" alt=""><span><b>${c.nome}</b><small>${tranca ? `Libera no nível ${c.nivel}.` : c.dom}</small>
-        <em>${n} colhidas${g ? ` · ${g} gigante${g > 1 ? 's' : ''}` : ''}${d ? ` · ${d} dourada${d > 1 ? 's' : ''}` : ''}</em></span></li>`;
+      const e = R.estrelas(s, c.id);
+      const meta = R.metaEstrelas(c.id);
+      const prox = e < 3 ? ` · próxima estrela com ${meta[e]}` : '';
+      return `<li class="${tranca ? 'falta' : ''}"><img src="${this.jogo.icones[c.id]}" alt=""><span><b>${c.nome} ${tranca ? '' : estrelasHtml(e)}</b><small>${tranca ? `Libera no nível ${c.nivel}.` : c.dom}</small>
+        ${tranca ? '' : `<em>${n} colhidas${g ? ` · ${g} gigante${g > 1 ? 's' : ''}` : ''}${d ? ` · ${d} dourada${d > 1 ? 's' : ''}` : ''}${prox}</em>${e ? `<small class="mestre">${R.TEXTO_ESTRELA[e - 1]}.</small>` : ''}`}</span></li>`;
     }).join('');
     const VISTOS: [string, string, string][] = [
       ['gigante', 'Colheita gigante', 'Vale o triplo. Morango do lado dobra a chance.'],
@@ -205,7 +257,8 @@ export class Painel {
         <p class="meta-txt">${R.textoMeta(est.meta)}</p>${meta}${seq}
       </section>
       <h4>Ferramentas</h4><ul class="lista-caderno">${rel}</ul>
-      <h4>Culturas e vizinhança</h4><ul class="lista-caderno">${culturas}</ul>
+      ${this.expoHtml()}
+      <h4>Culturas e vizinhança <small>cada estrela vem colhendo muito da mesma</small></h4><ul class="lista-caderno">${culturas}</ul>
       <h4>Acontecimentos <button class="link" id="btn-diario">ver o diário da roça</button></h4><ul class="lista-caderno">${vistos}</ul>`;
     const b = document.getElementById('btn-escolher');
     if (b) b.onclick = () => this.abrirEscolha();
@@ -213,6 +266,29 @@ export class Painel {
       $('caderno').hidden = true;
       this.abrirDiario();
     };
+  }
+
+  /** A exposição da semana (no caderno, do NIVEL_EXPO em diante). */
+  private expoHtml(): string {
+    const s = this.jogo.save();
+    const now = Date.now();
+    const e = R.expoDeAgora(s, now);
+    if (!e) return '';
+    const c = R.CROP[e.crop];
+    const kg = (x: number) => `${x.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} kg`;
+    const fita = R.fitaDe(e.crop, e.kg);
+    const prox = R.proximaFita(e.crop, e.kg);
+    const premio = (f: R.Fita) => {
+      const p = R.PREMIO_FITA[f];
+      return `${MOEDA}${p.moedas!.toLocaleString('pt-BR')}${p.carta ? ` e ${R.CARTA[p.carta].nome.toLowerCase()}` : ''}`;
+    };
+    const fitas = R.FITAS.map(([f, x]) => `<li class="fita f-${f}${fita === f ? ' ganha' : ''}">${FITA_SVG(f)}<span><b>Fita ${f}</b><small>${kg(Math.round(R.PESO_KG[e.crop] * x * 100) / 100)} · ${premio(f)}</small></span></li>`).reverse().join('');
+    const dias = Math.ceil((R.fimDaSemana(e.sem) - now) / 86_400_000);
+    return `<section class="expo"><div class="estacao-topo"><img src="${this.jogo.icones[c.id]}" alt=""><div><h3>Exposição da semana: ${c.nome.toLowerCase()}</h3>
+      <small>Toda ${c.nome.toLowerCase()} colhida é pesada. Gigante pesa muito mais, e os bônus de venda (vizinhas, estação, estrelas) engordam.</small></div><span class="resta">${dias > 1 ? `mais ${dias} dias` : 'último dia'}</span></div>
+      <p class="meta-txt">${e.kg ? `Seu recorde: <b>${kg(e.kg)}</b>${fita ? ` · fita ${fita}` : ''}` : 'Nenhuma pesada ainda.'}${prox ? ` · fita ${prox.fita} com ${kg(prox.kg)}` : ''}</p>
+      <ul class="fitas">${fitas}</ul>
+      <p class="sub" id="expo-ranking">${this.jogo.expoRanking?.() ?? 'A fita paga quando a semana vira.'}</p></section>`;
   }
 
   // ---------- escolha de ferramenta ----------

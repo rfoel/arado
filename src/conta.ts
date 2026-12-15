@@ -48,6 +48,7 @@ export class Conta {
     }
     this.desenhar();
     if (this.email) await this.puxar();
+    void this.buscarExpo();
   }
 
   /** O sítio mudou (chamado a cada salvar). */
@@ -65,10 +66,34 @@ export class Conta {
     this.pendente = false;
     try {
       await api.guardarSitio(this.sitio(), keepalive);
+      if (!keepalive) void this.buscarExpo();
     } catch (e) {
       if (e instanceof ApiError && e.code === 'need-login') this.caiu();
       else this.pendente = true; // tenta de novo na próxima mudança
     }
+  }
+
+  private expo: { sem: number; pos: number; total: number; nota: number } | null = null;
+  private expoEm = 0;
+  /** Atualiza a posição no ranking da exposição (no máximo uma vez por minuto). */
+  private async buscarExpo() {
+    if (!this.email || !R.expoAberta(this.sitio()) || Date.now() - this.expoEm < 60_000) return;
+    this.expoEm = Date.now();
+    try {
+      this.expo = (await api.expo()).expo;
+    } catch {
+      /* sem ranking agora; fica o de antes */
+    }
+  }
+  /** A linha do ranking da exposição para o caderno. */
+  expoRanking(): string | null {
+    const s = this.sitio();
+    if (!this.online) return null;
+    if (!this.email) return 'Entre na conta para o seu recorde entrar no ranking dos sítios. A fita paga quando a semana vira.';
+    const e = this.expo;
+    if (!e || e.sem !== s.expo?.sem || !e.pos) return 'Seu recorde entra no ranking dos sítios. A fita paga quando a semana vira.';
+    const vezes = e.nota.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
+    return `Ranking dos sítios: ${e.pos}º de ${e.total} (${vezes} vezes o peso comum). A fita paga quando a semana vira.`;
   }
 
   /** Puxa o sítio da conta; troca se ele foi mexido depois do deste aparelho. */

@@ -477,6 +477,27 @@ const PLANTAS: Record<CropId, (g: THREE.Group, s: number) => void> = {
         g.add(c);
       }
   },
+  cana(g, s) {
+    // touceira: colmos com nós, folhas compridas que caem; madura, o colmo fica amarelo-arroxeado
+    const h = [0, 0.6, 1.1, 1.5][s];
+    const n = s === 1 ? 2 : 3;
+    for (let j = 0; j < n; j++) {
+      const piv = new THREE.Group();
+      piv.rotation.y = (j * 2 * Math.PI) / n + 0.4;
+      const colmo = new THREE.Group();
+      colmo.position.x = 0.05;
+      colmo.rotation.z = -0.08 - (j % 2) * 0.06;
+      piv.add(colmo);
+      const hj = h * (0.85 + (j % 2) * 0.15);
+      const cor = s === 3 ? (j % 2 ? 0xc9a14a : 0xb98a54) : 0x7fb04e;
+      p(colmo, GEO.cyl, cor, [0, hj / 2, 0], [0.038, hj, 0.038]);
+      // nós
+      for (let q = 1; q < Math.floor(hj / 0.22); q++) risco(colmo, s === 3 ? 0x8a5f3c : 0x5d8f3c, [0, q * 0.22, 0], [0.085, 0.016, 0.085]);
+      const m = s + 2;
+      for (let q = 0; q < m; q++) folha(colmo, q * 2.3 + j, 0.75 + (q % 2) * 0.2, 0.36 + 0.12 * (q / m), 0.07, hj * (0.45 + (q / m) * 0.55), q % 2 ? 0x6fb04a : 0x84c459, GEO.folhaLonga);
+      g.add(piv);
+    }
+  },
   melancia(g, s) {
     rama(g, s, [0, 3, 5, 6][s], 0.32, 0.28, [0x4f9e45, 0x5fae4c]);
     if (s === 2) p(g, GEO.sph, texMat(listras()), [0.04, 0.1, 0.12], [0.12, 0.1, 0.15], [0, 0.5, 0]);
@@ -558,6 +579,7 @@ const LAYOUT: Record<CropId, [number, number][]> = {
   abobora: [[0, 0]],
   melancia: [[0, 0]],
   uva: [[0, 0]],
+  cana: G2,
 };
 /** plantas que olham para a câmera (não giram à toa) */
 const DE_FRENTE: Partial<Record<CropId, boolean>> = { girassol: true, abobora: true, melancia: true, uva: true };
@@ -1997,4 +2019,235 @@ export function corvo(): Corvo3D {
       for (const [dx, dz] of [[0.3, -0.03], [0.26, -0.09]]) p(g, GEO.sph, PENA, [l * dx, 0, dz], [0.1, 0.018, 0.06], [0, -l * 0.4, 0]);
     });
   return { o, cabeca, asas: [asa(-1), asa(1)] };
+}
+
+// ---------- engenho e enfeites (2026-12-15) ----------
+
+/** Engenho: galpão aberto com a moenda de três rolos, o tacho no fogão de pedra e feixes de cana. Frente para +z. */
+export function engenho(): THREE.Object3D {
+  const g = new THREE.Group();
+  const L = 1.5;
+  const P = 1.1;
+  p(g, placa(2 * L + 0.4, 2 * P + 0.4, 0.12, 0.2), COR.pedra, [0, 0.06, 0], [1, 1, 1]);
+  for (const x of [-L, L]) for (const z of [-P, P]) p(g, GEO.box, COR.madeiraEscura, [x, 1.0, z], [0.16, 2.0, 0.16]);
+  p(g, GEO.box, COR.madeira, [0, 2.02, P], [2 * L + 0.2, 0.14, 0.14]);
+  p(g, GEO.box, COR.madeira, [0, 2.02, -P], [2 * L + 0.2, 0.14, 0.14]);
+  const telhado = new THREE.Group();
+  telhado.rotation.y = Math.PI / 2;
+  aguas(telhado, P + 0.4, 1.95, 0, 2.75, 0.1, 2 * L + 0.7, COR.barro, COR.barroEscuro, 2);
+  g.add(telhado);
+  // parede do fundo de tábuas
+  p(g, GEO.box, COR.madeiraClara, [0, 0.75, -P], [2 * L, 1.4, 0.1]);
+  for (let k = 0; k < 7; k++) risco(g, COR.madeira, [-L + 0.2 + k * 0.43, 0.75, -P + 0.06], [0.02, 1.3, 0.01]);
+  // moenda: três rolos de pé numa base, a almanjarra (vara) para girar
+  p(g, GEO.box, COR.madeiraEscura, [-0.6, 0.35, -0.1], [0.9, 0.5, 0.6]);
+  for (const x of [-0.85, -0.6, -0.35]) p(g, GEO.cyl16, COR.pedraEscura, [x, 0.85, -0.1], [0.12, 0.55, 0.12]);
+  p(g, GEO.box, COR.madeiraEscura, [-0.6, 1.17, -0.1], [0.9, 0.1, 0.5]);
+  p(g, GEO.cyl, COR.madeira, [-0.6, 1.3, 0.55], [0.05, 1.6, 0.05], [Math.PI / 2 - 0.15, 0, 0]);
+  // fogão de pedra e o tacho de cobre
+  p(g, GEO.cyl16, COR.pedra, [0.75, 0.32, 0.1], [0.5, 0.52, 0.5]);
+  for (let j = 0; j < 7; j++) {
+    const a = j * 0.9;
+    p(g, GEO.ico, j % 2 ? COR.pedraEscura : 0xcfc8b6, [0.75 + Math.sin(a) * 0.48, 0.14 + (j % 3) * 0.15, 0.1 + Math.cos(a) * 0.48], [0.13, 0.08, 0.07], [0, a, 0]);
+  }
+  p(g, torno([[0, 0], [0.3, 0.02], [0.48, 0.18], [0.5, 0.24]], 16), 0xc8743a, [0.75, 0.58, 0.1], [1, 1, 1]);
+  const melado = p(g, GEO.cyl16, 0xa8661c, [0.75, 0.8, 0.1], [0.44, 0.01, 0.44]);
+  melado.userData.noOutline = true;
+  p(g, GEO.box, 0x3a2a20, [0.75, 0.25, 0.58], [0.28, 0.18, 0.05]);
+  // feixes de cana encostados
+  for (let k = 0; k < 2; k++) {
+    const f = new THREE.Group();
+    f.position.set(L - 0.25 - k * 0.3, 0, -P + 0.35);
+    f.rotation.z = 0.25 + k * 0.1;
+    for (let j = 0; j < 5; j++) p(f, GEO.cyl, j % 2 ? 0xc9a14a : 0xb98a54, [(j - 2) * 0.06, 0.6, (j % 2) * 0.05], [0.035, 1.2, 0.035]);
+    p(f, GEO.cyl, COR.vermelho, [0, 0.55, 0.02], [0.17, 0.06, 0.12]);
+    g.add(f);
+  }
+  return bake(g, CONTORNO);
+}
+
+/** Canteirinho de flores de bordinha de pedra. */
+export function enfeiteFlores(): THREE.Object3D {
+  const g = new THREE.Group();
+  p(g, placa(2.2, 0.8, 0.14, 0.35), COR.terra, [0, 0.07, 0], [1, 1, 1]);
+  for (let j = 0; j < 12; j++) {
+    const x = -1.1 + (j / 11) * 2.2;
+    p(g, GEO.ico, j % 2 ? COR.pedraEscura : COR.pedra, [x, 0.08, 0.42], [0.11, 0.07, 0.07]);
+    p(g, GEO.ico, j % 2 ? COR.pedra : COR.pedraEscura, [x, 0.08, -0.42], [0.11, 0.07, 0.07]);
+  }
+  const cores = [0xe5412d, 0xf7d23e, 0xf29ab4, COR.branco, 0xb06ad0];
+  for (let j = 0; j < 14; j++) {
+    const x = -0.9 + (j % 7) * 0.3 + (j > 6 ? 0.15 : 0);
+    const z = j > 6 ? 0.15 : -0.15;
+    p(g, GEO.ico, j % 2 ? 0x5aa548 : 0x6fb04a, [x, 0.22, z], [0.14, 0.12, 0.13]);
+    florzinha(g, x + 0.02, 0.36, z + 0.03, cores[j % cores.length], 0.06);
+  }
+  return bake(g, CONTORNO_FINO);
+}
+
+export function enfeiteBanco(): THREE.Object3D {
+  const g = new THREE.Group();
+  for (const x of [-0.6, 0.6]) {
+    p(g, GEO.box, COR.madeiraEscura, [x, 0.22, 0.12], [0.1, 0.44, 0.1]);
+    p(g, GEO.box, COR.madeiraEscura, [x, 0.45, -0.15], [0.1, 0.9, 0.1]);
+  }
+  for (const z of [0, 0.22]) p(g, GEO.box, COR.madeira, [0, 0.46, z], [1.5, 0.07, 0.2]);
+  for (const y of [0.68, 0.86]) p(g, GEO.box, COR.madeira, [0, y, -0.16], [1.5, 0.14, 0.06]);
+  return bake(g, CONTORNO_FINO);
+}
+
+export function enfeiteVaral(): THREE.Object3D {
+  const g = new THREE.Group();
+  const W = 1.5;
+  for (const x of [-W, W]) {
+    p(g, GEO.cyl, COR.madeiraEscura, [x, 0.8, 0], [0.05, 1.6, 0.05]);
+    p(g, GEO.cyl, COR.madeiraEscura, [x, 1.55, 0], [0.035, 0.5, 0.035], [Math.PI / 2, 0, 0]);
+  }
+  for (const z of [-0.2, 0.2]) {
+    const fio = p(g, GEO.cyl, 0xe8dcc0, [0, 1.52, z], [0.01, 2 * W, 0.01], [0, 0, Math.PI / 2]);
+    fio.userData.noOutline = true;
+  }
+  // roupas penduradas no fio da frente
+  const roupas: [number, number, number, number][] = [[-1.0, 0.45, 0.55, 0xcb4a31], [-0.35, 0.5, 0.42, 0x7fb4d8], [0.25, 0.42, 0.62, 0xfdf8ea], [0.85, 0.5, 0.45, 0xf2b632]];
+  for (const [x, w, h, cor] of roupas) {
+    p(g, GEO.box, cor, [x, 1.5 - h / 2, 0.2], [w, h, 0.04]);
+    for (const l of [-1, 1]) p(g, GEO.box, COR.madeira, [x + (l * w) / 2.6, 1.53, 0.2], [0.04, 0.09, 0.05]);
+  }
+  p(g, GEO.box, 0x4f6ea8, [0.4, 1.25, -0.2], [0.5, 0.5, 0.04]);
+  return bake(g, CONTORNO_FINO);
+}
+
+export function enfeiteCasinha(): THREE.Object3D {
+  const g = new THREE.Group();
+  p(g, GEO.box, COR.madeiraEscura, [0, 0.9, 0], [0.1, 1.8, 0.1]);
+  p(g, GEO.box, COR.madeiraClara, [0, 1.95, 0], [0.5, 0.45, 0.42]);
+  const furo = p(g, GEO.cyl16, 0x3a2a20, [0, 2.0, 0.21], [0.08, 0.03, 0.08], [Math.PI / 2, 0, 0]);
+  furo.userData.noOutline = true;
+  p(g, GEO.cyl, COR.madeiraEscura, [0, 1.86, 0.28], [0.015, 0.14, 0.015], [Math.PI / 2, 0, 0]);
+  const t = new THREE.Group();
+  t.rotation.y = Math.PI / 2;
+  aguas(t, 0.34, 2.12, 0, 2.38, 0, 0.6, COR.vermelho, COR.vermelhoEscuro, 1);
+  g.add(t);
+  // passarinho no poleiro
+  p(g, GEO.sph, 0x7fb4d8, [0.12, 1.98, 0.38], [0.07, 0.06, 0.08]);
+  p(g, GEO.sph, 0x7fb4d8, [0.12, 2.06, 0.42], [0.045, 0.045, 0.045]);
+  p(g, GEO.cone, COR.bico, [0.12, 2.06, 0.48], [0.015, 0.04, 0.015], [Math.PI / 2, 0, 0]);
+  return bake(g, CONTORNO_FINO);
+}
+
+export function enfeiteCarrinho(): THREE.Object3D {
+  const g = new THREE.Group();
+  p(g, GEO.cyl16, COR.madeiraEscura, [0, 0.2, 0.62], [0.2, 0.08, 0.2], [0, 0, Math.PI / 2]);
+  p(g, torno([[0.3, 0], [0.45, 0.32], [0, 0.32]], 4), COR.vermelho, [0, 0.3, 0], [1.1, 1, 1.5], [0, Math.PI / 4, 0]);
+  for (const x of [-0.25, 0.25]) {
+    p(g, GEO.box, COR.madeira, [x, 0.38, -0.55], [0.06, 0.06, 0.9], [-0.25, 0, 0]);
+    p(g, GEO.box, COR.madeiraEscura, [x, 0.15, -0.25], [0.06, 0.3, 0.06]);
+  }
+  for (const [x, z, r] of [[-0.12, 0.1, 0.2], [0.15, -0.1, 0.18], [0.05, 0.3, 0.16]]) {
+    for (let j = 0; j < 6; j++) {
+      const a = (j * Math.PI) / 3;
+      p(g, GEO.sph, j % 2 ? 0xf2902a : 0xe9801f, [x + Math.cos(a) * r * 0.5, 0.66, z + Math.sin(a) * r * 0.5], [r * 0.6, r * 0.75, r * 0.6]);
+    }
+    p(g, GEO.cyl, 0x6f8a3a, [x, 0.66 + r * 0.8, z], [0.025, 0.08, 0.025]);
+  }
+  return bake(g, CONTORNO_FINO);
+}
+
+/** Pedras chatas espalhadas pelos pontos (x, z), relativas ao grupo. */
+export function enfeiteCaminho(pts: [number, number][]): THREE.Object3D {
+  const g = new THREE.Group();
+  pts.forEach(([x, z], j) => {
+    const s = 0.75 + ((j * 7) % 5) * 0.08;
+    p(g, mancha(0.32 * s, 0.24 * s, 0.07, 0.2), j % 3 ? COR.pedra : 0xcfc8b6, [x, 0.02, z], [1, 1, 1], [0, j * 1.3, 0]);
+  });
+  return bake(g, CONTORNO_FINO);
+}
+
+/** Bandeirinhas: mastros nos pontos e fios entre eles, cada fio com bandeirinhas de cor. */
+export function enfeiteBandeirinhas(pts: [number, number][], alto = 2.4): THREE.Object3D {
+  const g = new THREE.Group();
+  const cores = [0xcb4a31, 0xf2b632, 0x4b9a46, 0x7fb4d8, 0xf29ab4, 0xfdf8ea];
+  for (const [x, z] of pts) p(g, GEO.cyl, COR.madeiraEscura, [x, alto / 2, z], [0.06, alto, 0.06]);
+  let q = 0;
+  for (let k = 0; k + 1 < pts.length; k++) {
+    const [ax, az] = pts[k];
+    const [bx, bz] = pts[k + 1];
+    const len = Math.hypot(bx - ax, bz - az);
+    const ang = Math.atan2(bz - az, bx - ax);
+    const n = Math.floor(len / 0.4);
+    let px = ax;
+    let pz = az;
+    let py = alto - 0.1;
+    for (let j = 1; j <= n; j++) {
+      const t = j / n;
+      const x = ax + (bx - ax) * t;
+      const z = az + (bz - az) * t;
+      const y = alto - 0.1 - Math.sin(Math.PI * t) * 0.45;
+      const seg = Math.hypot(x - px, y - py, z - pz);
+      const fio = new THREE.Mesh(GEO.cyl, col(0x3a2a20));
+      fio.position.set((x + px) / 2, (y + py) / 2, (z + pz) / 2);
+      fio.scale.set(0.012, seg, 0.012);
+      fio.lookAt(x, y, z);
+      fio.rotateX(Math.PI / 2);
+      fio.userData.noOutline = true;
+      g.add(fio);
+      if (j < n) {
+        p(g, GEO.cone, cores[q++ % cores.length], [x, y - 0.14, z], [0.13, 0.24, 0.03], [Math.PI, -ang, 0]);
+      }
+      px = x;
+      py = y;
+      pz = z;
+    }
+  }
+  return bake(g, CONTORNO_FINO);
+}
+
+/** Fogueira de festa: lenha em pirâmide e o fogo (o fogo à parte, para tremer). */
+export function enfeiteFogueira(): { o: THREE.Group; fogo: THREE.Object3D } {
+  const o = new THREE.Group();
+  const g = new THREE.Group();
+  for (let j = 0; j < 8; j++) {
+    const a = j * 0.785;
+    p(g, GEO.ico, j % 2 ? COR.pedraEscura : COR.pedra, [Math.cos(a) * 0.75, 0.08, Math.sin(a) * 0.75], [0.16, 0.1, 0.13], [0, a, 0]);
+  }
+  for (let j = 0; j < 7; j++) {
+    const a = j * 0.9;
+    const tora = new THREE.Group();
+    tora.rotation.y = a;
+    tora.rotation.z = 0.55;
+    p(tora, GEO.cyl, j % 2 ? COR.tronco : COR.madeiraEscura, [0, 0.55, 0], [0.07, 1.25, 0.07]);
+    g.add(tora);
+  }
+  o.add(bake(g, CONTORNO_FINO));
+  const f = new THREE.Group();
+  p(f, GEO.cone, 0xe5412d, [0, 0.45, 0], [0.32, 0.9, 0.32]);
+  p(f, GEO.cone, 0xf2902a, [0.06, 0.4, 0.06], [0.22, 0.7, 0.22]);
+  p(f, GEO.cone, 0xf7d23e, [0, 0.32, 0.1], [0.12, 0.45, 0.12]);
+  const fogo = bake(f, CONTORNO_FINO);
+  fogo.position.y = 0.3;
+  o.add(fogo);
+  return { o, fogo };
+}
+
+/** Cata-vento: mastro alto com a cauda e o rotor (girando em z). */
+export function enfeiteCatavento(): { o: THREE.Group; rotor: THREE.Object3D } {
+  const o = new THREE.Group();
+  const g = new THREE.Group();
+  for (const [x, z] of [[-0.3, -0.3], [0.3, -0.3], [-0.3, 0.3], [0.3, 0.3]]) p(g, GEO.cyl, COR.madeiraEscura, [x * 0.5, 1.4, z * 0.5], [0.04, 2.8, 0.04], [z * 0.2, 0, -x * 0.2]);
+  for (const y of [0.7, 1.5, 2.2]) p(g, GEO.box, COR.madeira, [0, y, 0], [0.5 - y * 0.12, 0.05, 0.5 - y * 0.12]);
+  p(g, GEO.box, COR.madeiraEscura, [0, 2.95, -0.3], [0.06, 0.06, 0.9]);
+  p(g, GEO.box, COR.vermelho, [0, 3.0, -0.78], [0.04, 0.4, 0.35]);
+  o.add(bake(g, CONTORNO_FINO));
+  const r = new THREE.Group();
+  p(r, GEO.sph, COR.madeiraEscura, [0, 0, 0], [0.1, 0.1, 0.1]);
+  for (let k = 0; k < 6; k++) {
+    const pa = new THREE.Group();
+    pa.rotation.z = (k * Math.PI) / 3;
+    p(pa, GEO.box, k % 2 ? COR.branco : COR.vermelho, [0, 0.38, 0], [0.16, 0.6, 0.03], [0, 0.4, 0]);
+    r.add(pa);
+  }
+  const rotor = bake(r, CONTORNO_FINO, false);
+  rotor.position.set(0, 2.95, 0.2);
+  o.add(rotor);
+  return { o, rotor };
 }

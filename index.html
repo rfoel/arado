@@ -240,7 +240,8 @@
       <div class="cartao largo">
         <h2>Pedidos</h2>
         <p class="sub">Junte no celeiro o que pedem e entregue de uma vez: paga bem mais do que vender.</p>
-        <div id="pedidos-lista" class="pedidos-lista"></div>
+        <div id="encomenda" class="encomenda" hidden></div>
+                <div id="pedidos-lista" class="pedidos-lista"></div>
         <p id="pedidos-rodada" class="sub"></p>
         <button class="botao" data-fechar>Voltar para a roça</button>
       </div>
@@ -269,14 +270,29 @@
       </div>
     </div>
 
+    <div id="fabrica" class="overlay" hidden>
+      <div class="cartao largo">
+        <h2 id="fabrica-titulo"></h2>
+        <p id="fabrica-sub" class="sub"></p>
+        <div id="fabrica-vagas" class="fogoes"></div>
+        <div id="fabrica-produtos" class="receitas" hidden></div>
+        <button class="botao" data-fechar>Voltar para a roça</button>
+      </div>
+    </div>
+
     <div id="obras" class="overlay" hidden>
       <div class="cartao largo">
         <h2>Obras</h2>
         <p class="sub">Construa, compre bichos e melhore o sítio. Cada nível custa mais e rende mais.</p>
         <h3 class="secao">Criações</h3>
         <div id="criacoes" class="obras-lista"></div>
+        <h3 class="secao">Moinho e engenho</h3>
+        <div id="fabricas" class="obras-lista"></div>
         <h3 class="secao">Melhorias</h3>
         <div id="melhorias" class="obras-lista"></div>
+        <h3 class="secao">Enfeites</h3>
+        <p class="sub">Não rendem nada: só deixam o sítio do seu jeito.</p>
+        <div id="enfeites" class="obras-lista"></div>
         <button class="botao" data-fechar>Voltar para a roça</button>
       </div>
     </div>
@@ -305,7 +321,9 @@
         <h2 id="subiu-titulo"></h2>
         <ul id="subiu-lista" class="subiu-lista"></ul>
         <p id="subiu-prox" class="sub"></p>
-        <button class="botao" data-fechar>Continuar</button>
+        <div id="subiu-premio" class="subiu-premio" hidden></div>
+        <button id="subiu-receber" class="botao" hidden>Receber</button>
+        <button id="subiu-fechar" class="botao" data-fechar>Continuar</button>
       </div>
     </div>
 

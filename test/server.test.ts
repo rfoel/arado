@@ -65,3 +65,23 @@ test('o sítio fica guardado na conta', async () => {
   s.passar(60_000);
   assert.deepEqual((await entrar(s)).save, sitio);
 });
+
+test('exposição: o recorde entra no ranking da semana e só sobe', async () => {
+  const s = setup();
+  const sem = R.semanaDe(1_000_000);
+  const a = await entrar(s, 'a@x.com');
+  s.passar(60_000);
+  const b = await entrar(s, 'b@x.com');
+  const sitio = (kg: number) => ({ ...R.novoSitio(5), expo: { sem, crop: 'abobora' as R.CropId, kg } });
+  assert.equal((await s.call('GET', '/v1/expo')).status, 401);
+  await s.call('PUT', '/v1/save', { save: sitio(16) }, a.session);
+  await s.call('PUT', '/v1/save', { save: sitio(24) }, b.session);
+  let e = (await s.call('GET', '/v1/expo', undefined, a.session)).data.expo;
+  assert.deepEqual(e, { sem, pos: 2, total: 2, nota: 2, melhor: 3 });
+  // recorde menor não desce a nota
+  await s.call('PUT', '/v1/save', { save: sitio(8) }, b.session);
+  await s.call('PUT', '/v1/save', { save: sitio(40) }, a.session);
+  e = (await s.call('GET', '/v1/expo', undefined, a.session)).data.expo;
+  assert.equal(e.pos, 1);
+  assert.equal((await s.call('GET', '/v1/expo', undefined, b.session)).data.expo.nota, 3);
+});

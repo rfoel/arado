@@ -6,7 +6,7 @@ import { track } from './analytics';
 import { som } from './audio';
 import { BANDEIRA, DESENHO, MOEDA } from './painel';
 import * as R from './rules';
-import { APIARIO, CASA, CELEIRO, CURRAL, type Fazenda, LARANJEIRAS, NINHO } from './scene';
+import { APIARIO, CASA, CELEIRO, CURRAL, FABRICA_LUGAR, type Fazenda, LARANJEIRAS, NINHO } from './scene';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const T = 'stroke="#3a2a20" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"';
@@ -16,6 +16,10 @@ export const ITEM_SVG: Record<R.ItemId, string> = {
   mel: `<svg viewBox="0 0 24 24"><path d="M7 6.5h10l1 3v9a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3v-9z" fill="#f2b632" ${T}/><path d="M6.5 3.5h11v3h-11z" fill="#cb4a31" ${T}/><path d="M9.5 12.5c1 1.2 2 1.2 3 0s2-1.2 3 0" fill="none" stroke="#a8740f" stroke-width="1.6" stroke-linecap="round"/><path d="M9 10v3" stroke="#fff6d6" stroke-width="1.6" stroke-linecap="round"/></svg>`,
   ovo: `<svg viewBox="0 0 24 24"><path d="M12 3c4 0 7 6 7 11a7 7 0 0 1-14 0c0-5 3-11 7-11z" fill="#fdf8ea" ${T}/><path d="M9 9.5c.6-1.6 1.6-2.7 2.6-3" fill="none" stroke="#e9c9a0" stroke-width="2" stroke-linecap="round"/></svg>`,
   laranja: `<svg viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="7.5" fill="#f2902a" ${T}/><path d="M12 6c0-1.6.8-2.8 2-3.2" fill="none" ${T}/><path d="M12.5 5.8c1.6-1.8 4-2 5.2-1.2-1 1.6-3.4 2-5.2 1.2z" fill="#6cbb4f" ${T} stroke-width="1.6"/><circle cx="9.5" cy="11" r=".7" fill="#3a2a20"/><circle cx="14.5" cy="15.5" r=".7" fill="#3a2a20"/></svg>`,
+  farinha: `<svg viewBox="0 0 24 24"><path d="M6.5 7.5c-1 4-1.5 9 0 13.5h11c1.5-4.5 1-9.5 0-13.5z" fill="#fdf8ea" ${T}/><path d="M6.5 7.5c1.5-1.2 2.5-1.2 3.5-.2 1-1.4 3-1.4 4 0 1-1 2.5-1 3.5.2" fill="none" ${T}/><path d="M8.5 13.5h7M9 16.5h6" stroke="#cdb88e" stroke-width="1.6" stroke-linecap="round"/><path d="M10.5 4.5c.8.8 2.2.8 3 0" fill="none" ${T} stroke-width="1.5"/></svg>`,
+  fuba: `<svg viewBox="0 0 24 24"><path d="M6.5 7.5c-1 4-1.5 9 0 13.5h11c1.5-4.5 1-9.5 0-13.5z" fill="#f2c544" ${T}/><path d="M6.5 7.5c1.5-1.2 2.5-1.2 3.5-.2 1-1.4 3-1.4 4 0 1-1 2.5-1 3.5.2" fill="none" ${T}/><path d="M12 11.5c-1.6 0-2.4 1.6-2.4 3.5s.8 3.5 2.4 3.5 2.4-1.6 2.4-3.5-.8-3.5-2.4-3.5z" fill="#fff3c2" ${T} stroke-width="1.4"/></svg>`,
+  rapadura: `<svg viewBox="0 0 24 24"><path d="M3.5 11 9 6.5h11.5v7L15 18H3.5z" fill="#c8743a" ${T}/><path d="M3.5 11H15v7M15 11l5.5-4.5" fill="none" ${T}/><path d="M6 13.5l2 1.5M10 13l1.5 2" stroke="#8a4a1e" stroke-width="1.4" stroke-linecap="round"/></svg>`,
+  melado: `<svg viewBox="0 0 24 24"><path d="M10 2.5h4v4l2.5 3.5v10a1.5 1.5 0 0 1-1.5 1.5H9a1.5 1.5 0 0 1-1.5-1.5V10L10 6.5z" fill="#d79a3c" ${T}/><path d="M7.5 12h9v5h-9z" fill="#fbf1d8" ${T} stroke-width="1.5"/><path d="M10 2.5h4" ${T} stroke-width="2.6"/></svg>`,
 };
 export const GALINHEIRO_SVG = `<svg viewBox="0 0 24 24"><path d="M6 19v3M18 19v3" ${T}/><path d="M4 11.5 12 5l8 6.5" fill="none" ${T}/><path d="M5 11h14v8H5z" fill="#dcb078" ${T}/><path d="M3 12 12 4.5 21 12" fill="none" stroke="#cb4a31" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 19v-4h4v4" fill="#4a3a30" ${T}/><path d="M14 19l5 3" ${T}/></svg>`;
 export const CELEIRO_SVG = `<svg viewBox="0 0 24 24"><path d="M3.5 10.5 12 3.5l8.5 7v10h-17z" fill="#cb4a31" ${T}/><path d="M8.5 20.5v-7h7v7z" fill="#fbf1d8" ${T}/><path d="m8.5 13.5 7 7M15.5 13.5l-7 7" ${T} stroke-width="1.5"/></svg>`;
@@ -31,6 +35,11 @@ export const OBRA_SVG: Record<R.CriacaoId | R.MelhoriaId, string> = {
   panela: S(`<path d="M4 10h16v6.5a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z" fill="#59554f" ${T}/><path d="M3 10h18M1.5 12h2.5M20 12h2.5" ${T}/><path d="M10 8h4" ${T} stroke-width="2.4"/><path d="M7 14c1 1.2 2 1.5 3 1.5" fill="none" stroke="#979082" stroke-width="1.5" stroke-linecap="round"/>`),
   banca: S(`<path d="M4.5 11v9.5h15V11" fill="#fbf1d8" ${T}/><path d="M2.5 11 4 4.5h16l1.5 6.5z" fill="#cb4a31" ${T}/><path d="M8 4.5 7 11M12 4.5V11M16 4.5l1 6.5" ${T} stroke-width="1.6"/><path d="M7 15.5h10v5H7z" fill="#dcb078" ${T} stroke-width="1.6"/><circle cx="10" cy="14.3" r="1.3" fill="#f2902a" ${T} stroke-width="1.3"/><circle cx="13.5" cy="14.3" r="1.3" fill="#4b9a46" ${T} stroke-width="1.3"/>`),
 };
+export const FABRICA_SVG: Record<R.FabricaId, string> = {
+  moinho: S(`<path d="M8 21.5 9.5 9h5L16 21.5z" fill="#fbf1d8" ${T}/><path d="M8.8 9 12 5.5 15.2 9z" fill="#cb4a31" ${T}/><path d="M11 21.5v-3h2v3" fill="#a26f42" ${T} stroke-width="1.4"/><path d="M12 9.5 4 3.5M12 9.5l8-6M12 9.5l-7 7M12 9.5l7 7" stroke="#a26f42" stroke-width="2.4" stroke-linecap="round"/><path d="M12 9.5 4 3.5M12 9.5l8-6M12 9.5l-7 7M12 9.5l7 7" ${T} stroke-width="1"/><circle cx="12" cy="9.5" r="1.5" fill="#3a2a20"/>`),
+  engenho: S(`<path d="M2.5 10 12 4l9.5 6" fill="none" stroke="#d9703f" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M2.5 10 12 4l9.5 6" fill="none" ${T} stroke-width="1.2"/><path d="M5 10v11M19 10v11" ${T}/><path d="M13 16.5h7l-.8 3.5h-5.4z" fill="#c8743a" ${T}/><path d="M7 13.5v7M9 13.5v7M11 13.5v7" stroke="#b98a54" stroke-width="2.2" stroke-linecap="round"/><path d="M7 13.5v7M9 13.5v7M11 13.5v7" ${T} stroke-width=".8"/>`),
+};
+export const ENFEITE_SVG = S(`<path d="M12 21v-7" ${T}/><path d="M12 14c-3 0-4.5-2-4.5-4.5S9.5 5 12 5s4.5 2 4.5 4.5S15 14 12 14z" fill="#f29ab4" ${T}/><circle cx="12" cy="9.5" r="1.8" fill="#f2b632" ${T} stroke-width="1.3"/><path d="M12 18c-2-2-4-2-5.5-1 1.5 2 3.5 2 5.5 1zM12 17c2-2 4-2 5.5-1-1.5 2-3.5 2-5.5 1z" fill="#8fd457" ${T} stroke-width="1.3"/>`);
 export const PANELA_SVG = `<svg viewBox="0 0 24 24"><path d="M8 5.5c0-1 .8-1.5 1.5-2.5M12 5c0-1 .8-1.5 1.5-2.5M16 5.5c0-1 .8-1.5 1.5-2.5" fill="none" stroke="#857058" stroke-width="1.6" stroke-linecap="round"/><path d="M4 10h16v6.5a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z" fill="#cb4a31" ${T}/><path d="M3 10h18M1.5 12h2.5M20 12h2.5" ${T}/><path d="M10 8h4" ${T} stroke-width="2.4"/></svg>`;
 
 export interface Jogo {
@@ -50,6 +59,10 @@ export class Tarefas {
   private celeiro: Bolha;
   private casa: Bolha;
   private criacoes: Record<R.CriacaoId, Bolha>;
+  private fabricas: Record<R.FabricaId, Bolha>;
+  /** a fábrica aberta na janela e a vaga escolhendo o que fazer (-1: nenhuma) */
+  private fab: R.FabricaId = 'moinho';
+  private escolhendoVaga = -1;
   /** fogão escolhendo receita (-1: nenhum) */
   private escolhendo = -1;
 
@@ -81,6 +94,14 @@ export class Tarefas {
         return [c.id, b];
       }),
     ) as Record<R.CriacaoId, Bolha>;
+    this.fabricas = Object.fromEntries(
+      R.FABRICAS.map((f) => {
+        const [x, z] = FABRICA_LUGAR[f.id];
+        const b = bolha([x, f.id === 'moinho' ? 3.6 : 3.0, z], `b-fabrica`, () => this.tocarFabrica(f.id));
+        b.el.setAttribute('aria-label', f.nome);
+        return [f.id, b];
+      }),
+    ) as Record<R.FabricaId, Bolha>;
     $('btn-obras').onclick = () => this.abrirObras();
     $('btn-celeiro').onclick = () => this.abrirCeleiro();
     $('btn-cozinha').onclick = () => this.abrirCozinha();
@@ -176,6 +197,26 @@ export class Tarefas {
       b.el.classList.toggle('cheio', n > 0 && n >= R.cabeNaCriacao(s, c.id));
     }
 
+    // moinho e engenho: lotes prontos, ou o relógio do próximo
+    for (const f of R.FABRICAS) {
+      const b = this.fabricas[f.id];
+      const v = s.fabrica[f.id] ?? [];
+      const prontos = R.prontosNaFabrica(s, f.id, now);
+      const faltam = v.filter((l): l is R.Lote => !!l && !R.lotePronto(l, now)).map((l) => l.ini + R.PRODUTO[l.p].tempo * 1000 - now);
+      let h = '';
+      if (prontos) {
+        const l = v.find((l) => l && R.lotePronto(l, now))!;
+        h = `${ITEM_SVG[l.p]}<b>${prontos > 1 ? `${prontos} prontos` : 'pronto!'}</b>`;
+      } else if (faltam.length) {
+        const seg = Math.ceil(Math.min(...faltam) / 1000);
+        h = `${FABRICA_SVG[f.id]}<b>${Math.floor(seg / 60)}:${String(seg % 60).padStart(2, '0')}</b>`;
+      } else if (v.length) h = `${FABRICA_SVG[f.id]}<b>parado</b>`;
+      b.ativa = !!h;
+      b.el.classList.toggle('pronto', prontos > 0);
+      if (h) this.html(b, h);
+    }
+    if (!$('fabrica').hidden) this.desenharFabrica();
+
     // casa: pronto para servir, ou o relógio do que está no fogo
     const panelas = s.fogao.filter((p): p is R.Panela => !!p);
     const prontas = panelas.filter((p) => R.estadoPanela(p, now) === 'pronta').length;
@@ -246,12 +287,14 @@ export class Tarefas {
       vez('obras', R.nivelDe(s.xp).nivel >= 2, 'Abriram as obras (botão do martelo): melhorias para o sítio e, mais para a frente, galinheiro, curral e apiário.') ||
       vez('galinheiro', R.galinheiroAberto(s) && R.ninhoAberto(s) && !s.galinheiro, 'Já dá para construir um galinheiro (nas obras): mais galinhas, mais ovos.') ||
       vez('curral', R.criacaoAberta(s, 'vaca') && !R.bichos(s, 'vaca'), 'O curral liberou nas obras: vacas dão leite para vender e cozinhar.') ||
-      vez('apiario', R.criacaoAberta(s, 'abelha') && !R.bichos(s, 'abelha'), 'O apiário liberou nas obras: colmeias dão mel, que vale bem.');
+      vez('apiario', R.criacaoAberta(s, 'abelha') && !R.bichos(s, 'abelha'), 'O apiário liberou nas obras: colmeias dão mel, que vale bem.') ||
+      vez('moinho', R.fabricaAberta(s, 'moinho') && !R.temFabrica(s, 'moinho'), 'O moinho liberou nas obras: trigo vira farinha e milho vira fubá, para receitas novas.') ||
+      vez('engenho', R.fabricaAberta(s, 'engenho') && !R.temFabrica(s, 'engenho'), 'O engenho liberou nas obras: a cana vira rapadura e melado.');
   }
 
   /** As bolinhas seguem a câmera a cada quadro. */
   private posicionar() {
-    for (const b of [this.ninho, ...this.arvores, this.celeiro, this.casa, ...Object.values(this.criacoes)]) {
+    for (const b of [this.ninho, ...this.arvores, this.celeiro, this.casa, ...Object.values(this.criacoes), ...Object.values(this.fabricas)]) {
       if (!b.ativa) {
         if (!b.el.hidden) b.el.hidden = true;
         continue;
@@ -268,6 +311,105 @@ export class Tarefas {
       b.el.style.left = `${x}px`;
       b.el.style.top = `${y}px`;
     }
+  }
+
+  // ---------- moinho e engenho ----------
+
+  /** A bolinha da fábrica: recolhe o que estiver pronto; senão abre a janela. */
+  private tocarFabrica(id: R.FabricaId) {
+    const s = this.jogo.save();
+    if (!R.prontosNaFabrica(s, id, Date.now())) return this.abrirFabrica(id);
+    const r = R.recolherFabrica(s, id, Date.now());
+    if (this.falhou(r)) return;
+    som.colher();
+    this.flutua(this.fabricas[id], (r.itens ?? []).map(([p, n]) => `+${R.quantosItens(p, n)}`).join(' '), 'xp');
+    track('fabrica_recolhida', { fabrica: id, n: (r.itens ?? []).reduce((a, [, n]) => a + n, 0) });
+    this.jogo.mudou();
+  }
+
+  abrirFabrica(id: R.FabricaId) {
+    som.clique();
+    this.fab = id;
+    this.escolhendoVaga = -1;
+    this.desenharFabrica(true);
+    $('fabrica').hidden = false;
+    track('fabrica_aberta', { fabrica: id });
+  }
+
+  private ultimoFab = '';
+  private desenharFabrica(forcar = false) {
+    const s = this.jogo.save();
+    const now = Date.now();
+    const id = this.fab;
+    const f = R.FABRICA[id];
+    const v = s.fabrica[id] ?? [];
+    const chave = JSON.stringify([id, s.estoque, v, this.escolhendoVaga, v.map((l) => l && R.lotePronto(l, now))]);
+    if (!forcar && chave === this.ultimoFab) {
+      // só o relógio
+      v.forEach((l, k) => {
+        if (!l) return;
+        const total = R.PRODUTO[l.p].tempo * 1000;
+        const barra = document.querySelector<HTMLElement>(`#fabrica [data-barra="${k}"]`);
+        const txt = document.querySelector<HTMLElement>(`#fabrica [data-relogio="${k}"]`);
+        if (barra) barra.style.width = `${Math.min(1, (now - l.ini) / total) * 100}%`;
+        if (txt) txt.textContent = R.fmtTempo(Math.max(0, Math.ceil((l.ini + total - now) / 1000)));
+      });
+      return;
+    }
+    this.ultimoFab = chave;
+    $('fabrica-titulo').textContent = f.nome;
+    $('fabrica-sub').textContent = id === 'moinho' ? 'O trigo e o milho do celeiro viram farinha e fubá, que valem mais e vão em receitas novas.' : 'A cana do celeiro vira melado e rapadura, que valem bem mais.';
+    const ing = (p: R.Produto, conferir = false) =>
+      p.de.map(([c, n]) => `<span class="ing${conferir && R.temNo(s, c) >= n ? ' ok' : ''}"><img src="${this.jogo.icones[c]}" alt="">${n}</span>`).join('');
+    $('fabrica-vagas').innerHTML = v
+      .map((l, k) => {
+        if (!l)
+          return `<article class="fogao livre"><h3>Vaga ${k + 1}</h3><p class="sub">Parada</p>
+            <button class="botao pequeno" data-escolher="${k}">${this.escolhendoVaga === k ? 'Escolha abaixo' : 'Produzir'}</button></article>`;
+        const pronto = R.lotePronto(l, now);
+        const corpo = pronto
+          ? `<button class="botao pequeno" data-recolher>Guardar no celeiro</button>`
+          : `<div class="barra larga"><i data-barra="${k}"></i></div><p class="sub">Falta <span data-relogio="${k}"></span></p>`;
+        return `<article class="fogao ${pronto ? 'pronta' : 'cozinhando'}"><h3>${ITEM_SVG[l.p]} ${R.ITEM[l.p].um.replace(/^./, (c) => c.toUpperCase())}</h3>${corpo}</article>`;
+      })
+      .join('');
+    const lista = $('fabrica-produtos');
+    lista.hidden = this.escolhendoVaga < 0;
+    if (this.escolhendoVaga >= 0)
+      lista.innerHTML = R.PRODUTOS.filter((p) => p.fab === id)
+        .map((p) => {
+          const falta = p.de.some(([c, n]) => R.temNo(s, c) < n);
+          return `<button class="receita${falta ? ' falta' : ''}" data-produto="${p.id}"><b>${ITEM_SVG[p.id]} ${R.ITEM[p.id].um.replace(/^./, (c) => c.toUpperCase())}</b><span class="ings">${ing(p, true)}</span>
+            <span class="paga">${R.fmtTempo(p.tempo)} · vale ${MOEDA}${R.precoDe(p.id)}</span></button>`;
+        })
+        .join('');
+    this.desenharFabrica();
+
+    for (const b of document.querySelectorAll<HTMLButtonElement>('#fabrica [data-escolher]'))
+      b.onclick = () => {
+        som.clique();
+        this.escolhendoVaga = this.escolhendoVaga === Number(b.dataset.escolher) ? -1 : Number(b.dataset.escolher);
+        this.desenharFabrica(true);
+      };
+    for (const b of document.querySelectorAll<HTMLButtonElement>('#fabrica [data-produto]'))
+      b.onclick = () => {
+        const p = b.dataset.produto as R.ProdutoId;
+        if (this.falhou(R.produzir(s, id, this.escolhendoVaga, p, Date.now()))) return;
+        som.plantar();
+        track('fabrica_produziu', { produto: p });
+        this.escolhendoVaga = -1;
+        this.jogo.mudou();
+        this.desenharFabrica(true);
+      };
+    for (const b of document.querySelectorAll<HTMLButtonElement>('#fabrica [data-recolher]'))
+      b.onclick = () => {
+        const r = R.recolherFabrica(s, id, Date.now());
+        if (this.falhou(r)) return;
+        som.colher();
+        this.jogo.aviso(`Guardado no celeiro: ${(r.itens ?? []).map(([p, n]) => R.quantosItens(p, n)).join(' e ')}.`, true);
+        this.jogo.mudou();
+        this.desenharFabrica(true);
+      };
   }
 
   // ---------- cozinha ----------
@@ -336,7 +478,7 @@ export class Tarefas {
     const ocup = R.ocupado(s);
     $('lugares').className = `lugares${ocup >= cap ? ' cheio' : ''}`;
     $('lugares').innerHTML = `<div class="barra"><i style="width:${Math.min(1, ocup / cap) * 100}%"></i></div><span><b>${ocup}</b> de ${cap} lugares</span>`;
-    const ordem: R.Guardado[] = ['ovo', 'laranja', 'leite', 'mel', ...R.CROPS.map((c) => c.id)];
+    const ordem: R.Guardado[] = [...R.ITENS, ...R.CROPS.map((c) => c.id)];
     const guardados = ordem.filter((id) => R.temNo(s, id) > 0);
     $('estoque').innerHTML = guardados.length
       ? guardados
@@ -424,6 +566,11 @@ export class Tarefas {
       if (R.criacaoAberta(s, c.id) && p !== null && s.moedas >= p) out.push(`${c.id}${R.bichos(s, c.id)}`);
     }
     if (R.galinheiroAberto(s) && !s.galinheiro && s.moedas >= R.PRECO_GALINHEIRO) out.push('galinheiro');
+    for (const f of R.FABRICAS) {
+      const p = R.temFabrica(s, f.id) ? R.precoVaga(s, f.id) : f.preco;
+      if (R.fabricaAberta(s, f.id) && p !== null && s.moedas >= p) out.push(`${f.id}${s.fabrica[f.id]?.length ?? 0}`);
+    }
+    for (const e of R.ENFEITES) if (nivel >= e.nivel && !s.enf.includes(e.id) && s.moedas >= e.preco) out.push(e.id);
     return out;
   }
 
@@ -441,7 +588,7 @@ export class Tarefas {
     const nivel = R.nivelDe(s.xp).nivel;
     const pode = this.compraveis(s);
     for (const id of pode) this.vistosObras.add(id);
-    const chave = JSON.stringify([s.melhorias, s.criacao && R.CRIACOES.map((c) => R.bichos(s, c.id)), s.galinhas, s.galinheiro, R.dormindo(now), nivel, pode]);
+    const chave = JSON.stringify([s.melhorias, s.criacao && R.CRIACOES.map((c) => R.bichos(s, c.id)), s.galinhas, s.galinheiro, R.dormindo(now), nivel, pode, s.enf, R.FABRICAS.map((f) => s.fabrica[f.id]?.length ?? 0)]);
     if (!forcar && chave === this.ultimoObras) return;
     this.ultimoObras = chave;
 
@@ -495,12 +642,55 @@ export class Tarefas {
       return card(OBRA_SVG[m.id], titulo, txt, botao(`data-melhorar="${m.id}"`, preco, lv ? 'Melhorar' : 'Comprar'));
     }).join('');
 
+    $('fabricas').innerHTML = R.FABRICAS.map((f) => {
+      const v = s.fabrica[f.id];
+      const faz = R.PRODUTOS.filter((p) => p.fab === f.id)
+        .map((p) => `${p.de.map(([c, n]) => R.quantas(c, n)).join(' e ')} viram ${R.ITEM[p.id].um}`)
+        .join('; ');
+      if (!R.fabricaAberta(s, f.id)) return card(FABRICA_SVG[f.id], f.nome, `${faz.replace(/^./, (c) => c.toUpperCase())}.`, tranca(f.nivel), 'trancada');
+      if (!v) return card(FABRICA_SVG[f.id], f.nome, `${faz.replace(/^./, (c) => c.toUpperCase())}. Vem com uma vaga.`, botao(`data-fabrica="${f.id}"`, f.preco, 'Construir'));
+      const preco = R.precoVaga(s, f.id);
+      return card(
+        FABRICA_SVG[f.id],
+        `${f.nome} ${pips(v.length, f.vagas)}`,
+        `${v.length > 1 ? `${v.length} lotes` : 'Um lote'} por vez. Toque na bolinha em cima dele para usar.`,
+        preco === null ? '<span class="carimbo">No máximo</span>' : botao(`data-vaga="${f.id}"`, preco, 'Mais uma vaga'),
+      );
+    }).join('');
+
+    $('enfeites').innerHTML = R.ENFEITES.map((e) => {
+      if (s.enf.includes(e.id)) return card(ENFEITE_SVG, e.nome, e.texto, '<span class="carimbo">No sítio</span>', 'maxima');
+      if (nivel < e.nivel) return card(ENFEITE_SVG, e.nome, e.texto, tranca(e.nivel), 'trancada');
+      return card(ENFEITE_SVG, e.nome, e.texto, botao(`data-enfeite="${e.id}"`, e.preco, 'Comprar'));
+    }).join('');
+
     const depois = (msg: string) => {
       som.comprar();
       this.jogo.aviso(msg, true);
       this.jogo.mudou();
       this.desenharObras(true);
     };
+    for (const b of document.querySelectorAll<HTMLButtonElement>('#obras [data-fabrica]'))
+      b.onclick = () => {
+        const id = b.dataset.fabrica as R.FabricaId;
+        if (this.falhou(R.construirFabrica(s, id))) return;
+        track('fabrica_construida', { fabrica: id });
+        depois(`${R.FABRICA[id].nome} de pé! Toque na bolinha em cima dele para começar.`);
+      };
+    for (const b of document.querySelectorAll<HTMLButtonElement>('#obras [data-vaga]'))
+      b.onclick = () => {
+        const id = b.dataset.vaga as R.FabricaId;
+        if (this.falhou(R.comprarVaga(s, id))) return;
+        track('fabrica_vaga', { fabrica: id, vagas: s.fabrica[id]!.length });
+        depois(`${R.FABRICA[id].nome} com ${s.fabrica[id]!.length} vagas.`);
+      };
+    for (const b of document.querySelectorAll<HTMLButtonElement>('#obras [data-enfeite]'))
+      b.onclick = () => {
+        const id = b.dataset.enfeite as R.EnfeiteId;
+        if (this.falhou(R.comprarEnfeite(s, id))) return;
+        track('enfeite_comprado', { enfeite: id });
+        depois(`${R.ENFEITE[id].nome} no sítio!`);
+      };
     for (const b of document.querySelectorAll<HTMLButtonElement>('#obras [data-melhorar]'))
       b.onclick = () => {
         const id = b.dataset.melhorar as R.MelhoriaId;

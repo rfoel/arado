@@ -5,7 +5,8 @@
 //   POST /v1/login       {email,code} → { session, user, save }   save: o sítio guardado na conta (ou null)
 //   POST /v1/logout
 //   GET  /v1/save                     → { save }                  o sítio guardado (ou null)
-//   PUT  /v1/save        {save}       → { ok }                    guarda o sítio
+//   PUT  /v1/save        {save}       → { ok }                    guarda o sítio (e o recorde da exposição no ranking)
+//   GET  /v1/expo                     → { expo }                  { sem, pos, total, nota, melhor } ou null
 import type { App } from './app';
 
 export interface HttpIn {
@@ -81,6 +82,10 @@ export function createApi(app: App) {
       if (method === 'GET') return json(200, { save: await app.getSave(user) });
       const r = await app.putSave(user, body.save);
       return 'error' in r ? fail(r.error) : json(200, r);
+    }
+    if (method === 'GET' && path === '/v1/expo') {
+      if (!user) return fail('need-login');
+      return json(200, { expo: await app.getExpo(user) });
     }
     return json(404, { error: 'not-found' });
   }

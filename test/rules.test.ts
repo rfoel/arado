@@ -897,10 +897,11 @@ test('colheita em série, o que cada nível libera e o resumo de quem volta', ()
   assert.ok(R.novidadesDoNivel(2).some((x) => /milho/.test(x)));
   assert.ok(R.novidadesDoNivel(2).some((x) => /Cozinha/.test(x)));
   assert.ok(R.novidadesDoNivel(4).some((x) => /curral/.test(x)));
-  assert.deepEqual(R.novidadesDoNivel(40), []);
+  // do 11 em diante todo nível tem pelo menos o prêmio
+  assert.deepEqual(R.novidadesDoNivel(40), [`Prêmio: ${(6000).toLocaleString('pt-BR')} moedas e uma carta rara`]);
   assert.equal(R.proximaNovidade(6)!.nivel, 7);
   assert.ok(R.novidadesDoNivel(7).some((x) => /pimenta/.test(x)));
-  assert.equal(R.proximaNovidade(30), null);
+  assert.equal(R.proximaNovidade(30)!.nivel, 31);
   const v = sitio();
   v.plots[0] = { k: 'plantado', crop: 'alface', t: VERAO - MIN };
   v.plots[1] = { k: 'plantado', crop: 'melancia', t: VERAO - MIN };
@@ -1089,4 +1090,142 @@ test('adubo: a colheita a mais vai para o celeiro e não conta como vendida por 
   assert.ok(c.ok && c.info);
   assert.equal(c.info.guardou, 0);
   assert.equal(c.info.vendeu, 2);
+});
+
+// ---------- depois do nível 10 (2026-12-15) ----------
+
+test('maestria: estrelas pela quantidade colhida, com bônus de venda, de crescimento e de dourada', () => {
+  const s = sitio();
+  const [a, b, c] = R.metaEstrelas('alface');
+  assert.equal(R.estrelas(s, 'alface'), 0);
+  s.col.alface = [a - 1, 0, 0];
+  planta(s, 12, 'alface', VERAO);
+  const r = R.colher(s, 12, VERAO + 15_000, () => 0.99);
+  assert.ok(r.ok && r.info?.estrela === 1);
+  assert.equal(R.estrelas(s, 'alface'), 1);
+  assert.ok(R.bonusDe(s, 12, 'alface', VERAO).some((x) => x.txt === '1 estrela' && x.pct === 10));
+  assert.ok(!R.adiantoPlantio(s, 12, VERAO, 'alface').some((x) => x.txt === 'maestria'));
+  s.col.alface = [b, 0, 0];
+  assert.ok(R.adiantoPlantio(s, 12, VERAO, 'alface').some((x) => x.txt === 'maestria'));
+  assert.equal(R.chanceDourada('alface', s), R.DOURADA);
+  s.col.alface = [c, 0, 0];
+  assert.equal(R.estrelas(s, 'alface'), 3);
+  assert.equal(R.chanceDourada('alface', s), R.DOURADA * 2);
+});
+
+test('a cana rebrota sozinha depois de cortada', () => {
+  const s = sitio();
+  planta(s, 12, 'cana', VERAO);
+  const t = VERAO + R.CROP.cana.tempo * 1000;
+  const r = R.colher(s, 12, t, () => 0.99);
+  assert.ok(r.ok && r.info?.replantou);
+  const p = s.plots[12];
+  assert.ok(p.k === 'plantado' && p.crop === 'cana' && p.t === t);
+});
+
+test('prêmio de nível: do 11 em diante, e o save antigo recebe os que já passou', () => {
+  assert.equal(R.premioDoNivel(1, 10), null);
+  assert.ok(R.premioDoNivel(1, 11)?.carta);
+  assert.ok(R.novidadesDoNivel(11).length > 0);
+  assert.ok(R.novidadesDoNivel(20).length > 0);
+  const velho = JSON.parse(JSON.stringify(R.novoSitio(0)));
+  delete velho.niv;
+  velho.xp = [...Array(19)].reduce((a, _, k) => a + R.xpDoNivel(k + 1), 0); // nível 20
+  const s = R.validar(velho)!;
+  assert.equal(R.nivelDe(s.xp).nivel, 20);
+  assert.deepEqual(R.niveisParaReceber(s), [11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
+  const antes = s.moedas;
+  const r = R.receberNivel(s);
+  assert.ok(r.ok);
+  assert.ok(s.moedas > antes);
+  assert.equal(s.mao.length, R.maoMax(s));
+  assert.deepEqual(R.niveisParaReceber(s), []);
+  assert.equal(R.receberNivel(s).ok, false);
+  // sítio novo: só quando chegar no 11
+  assert.deepEqual(R.niveisParaReceber(R.novoSitio(0)), []);
+});
+
+test('moinho: constrói, mói o trigo e o saco de farinha vai para o celeiro', () => {
+  const s = sitio();
+  assert.equal(R.produzir(s, 'moinho', 0, 'farinha', VERAO).ok, false);
+  assert.ok(R.construirFabrica(s, 'moinho').ok);
+  assert.equal(R.construirFabrica(s, 'moinho').ok, false);
+  assert.equal(R.produzir(s, 'moinho', 0, 'farinha', VERAO).ok, false); // sem trigo
+  s.estoque.trigo = 5;
+  assert.equal(R.produzir(s, 'moinho', 0, 'rapadura', VERAO).ok, false); // rapadura é do engenho
+  assert.ok(R.produzir(s, 'moinho', 0, 'farinha', VERAO).ok);
+  assert.equal(R.temNo(s, 'trigo'), 3);
+  assert.equal(R.produzir(s, 'moinho', 0, 'farinha', VERAO).ok, false); // vaga ocupada
+  assert.ok(R.comprarVaga(s, 'moinho').ok);
+  assert.ok(R.produzir(s, 'moinho', 1, 'farinha', VERAO).ok);
+  assert.equal(R.recolherFabrica(s, 'moinho', VERAO + 1000).ok, false);
+  const t = VERAO + R.PRODUTO.farinha.tempo * 1000;
+  assert.equal(R.prontosNaFabrica(s, 'moinho', t), 2);
+  const r = R.recolherFabrica(s, 'moinho', t);
+  assert.ok(r.ok);
+  assert.equal(R.temNo(s, 'farinha'), 2);
+  assert.deepEqual(s.fabrica.moinho, [null, null]);
+  // a farinha entra na receita
+  s.estoque.morango = 3;
+  s.estoque.ovo = 2;
+  assert.ok(R.cozinhar(s, 0, 'torta', t).ok);
+  const v = R.validar(JSON.parse(JSON.stringify(s)))!;
+  assert.equal(v.fabrica.moinho?.length, 2);
+});
+
+test('encomenda do vizinho: leva aos poucos, fecha e paga; a vencida paga o que chegou', () => {
+  const s = sitio();
+  const e = R.encomendaDeAgora(s, VERAO)!;
+  assert.ok(e.itens.length >= 3);
+  assert.ok(e.itens.every(([g]) => R.precoDe(g) > 0));
+  const [g0, n0] = e.itens[0];
+  s.estoque[g0] = n0 - 1;
+  const r1 = R.levarEncomenda(s, 0, VERAO);
+  assert.ok(r1.ok && !r1.fechou);
+  assert.equal(e.dado[0], n0 - 1);
+  assert.equal(R.levarEncomenda(s, 0, VERAO).ok, false); // acabou no celeiro
+  for (const [g, n] of e.itens) s.estoque[g] = (s.estoque[g] ?? 0) + n;
+  for (let k = 1; k < e.itens.length; k++) assert.ok(R.levarEncomenda(s, k, VERAO).ok);
+  const antes = s.moedas;
+  const r = R.levarEncomenda(s, 0, VERAO);
+  assert.ok(r.ok && r.fechou);
+  assert.ok(s.moedas >= antes + R.pagaEncomenda(e));
+  assert.equal(R.levarEncomenda(s, 0, VERAO).ok, false);
+  // outra janela: encomenda nova; a velha (aberta, com algo levado) paga o que chegou
+  const depois = VERAO + R.ENCOMENDA_DIAS * 86_400_000;
+  const nova = R.encomendaDeAgora(s, depois)!;
+  assert.notEqual(nova.id, e.id);
+  const [g1] = nova.itens[0];
+  s.estoque[g1] = 1;
+  R.levarEncomenda(s, 0, depois);
+  const m = s.moedas;
+  R.encomendaDeAgora(s, depois + R.ENCOMENDA_DIAS * 86_400_000);
+  assert.equal(s.moedas, m + R.precoDe(g1));
+});
+
+test('enfeites: compra uma vez, com nível e moedas', () => {
+  const s = sitio();
+  assert.ok(R.comprarEnfeite(s, 'flores').ok);
+  assert.equal(R.comprarEnfeite(s, 'flores').ok, false);
+  const pobre = R.novoSitio(0);
+  assert.equal(R.comprarEnfeite(pobre, 'catavento').ok, false);
+  assert.deepEqual(R.validar(JSON.parse(JSON.stringify(s)))!.enf, ['flores']);
+});
+
+test('exposição: pesa a cultura da semana, guarda o recorde e paga a fita quando a semana vira', () => {
+  const s = sitio();
+  const e = R.expoDeAgora(s, VERAO)!;
+  const crop = e.crop;
+  planta(s, 12, crop, VERAO);
+  const t = VERAO + R.CROP[crop].tempo * 1000 + 1;
+  // gigante: x entre a chance de dourada e a de gigante
+  const seq = [R.chanceDourada(crop, s) + 0.001, 0.99, 0.99, 0.99];
+  const r = R.colher(s, 12, t, () => seq.shift() ?? 0.99);
+  assert.ok(r.ok && r.info?.sorte === 'gigante' && r.info.expo?.recorde);
+  assert.equal(s.expo!.kg, r.info!.expo!.kg);
+  assert.ok(R.fitaDe(crop, s.expo!.kg));
+  const antes = s.moedas;
+  R.expoDeAgora(s, VERAO + 7 * 86_400_000);
+  assert.ok(s.moedas > antes);
+  assert.equal(s.expo!.kg, 0);
 });

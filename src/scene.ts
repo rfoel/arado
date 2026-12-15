@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { col } from './toon';
-import { arvorePronta, bichos, cobertas, geando, COLS, type CriacaoId, dormindo, estagio, horaDoJogo, ACORDA, DORME, ovosNoNinho, ROWS, type CropId, type Save } from './rules';
+import { arvorePronta, bichos, cobertas, geando, COLS, type CriacaoId, dormindo, type EnfeiteId, ENFEITES, fabricaAberta, type FabricaId, estagio, horaDoJogo, ACORDA, DORME, ovosNoNinho, ROWS, type CropId, type Save } from './rules';
 import { Ceu } from './ceu';
 import * as M from './models';
 
@@ -115,6 +115,22 @@ export const CASA: [number, number] = [-9.5, -6];
 /** curral (centro do cercado) e apiário (a colmeia do meio); aparecem quando são construídos */
 export const CURRAL: [number, number] = [9.7, 7.2];
 export const APIARIO: [number, number] = [-8.3, 0.8];
+/** moinho e engenho do sítio (2026-12-15), nos gramados dos lados */
+export const FABRICA_LUGAR: Record<FabricaId, [number, number, number]> = { moinho: [15.6, -1.6, -0.8], engenho: [-15.2, -1.0, 0.85] };
+/** onde fica cada enfeite (x, z, giro) */
+const ENFEITE_LUGAR: Record<EnfeiteId, [number, number, number]> = {
+  flores: [-11.2, -3.0, 0.55],
+  banco: [-13.7, 4.4, Math.PI / 2],
+  varal: [-13.4, -8.3, 0.55],
+  casinha: [6.2, -10.4, -0.3],
+  carrinho: [6.9, -5.4, 2.2],
+  caminho: [0, 0, 0],
+  bandeirinhas: [0, 0, 0],
+  fogueira: [4.4, 6.9, 0],
+  catavento: [12.8, -10.4, -0.4],
+};
+const CAMINHO: [number, number][] = [[-8.3, -4.0], [-7.7, -3.6], [-7.1, -3.9], [-6.5, -3.5], [-5.9, -3.8]];
+const BANDEIRINHAS: [number, number][] = [[-7.2, -6.6], [0, -7.3], [7.0, -6.4]];
 /** tamanho da vaca no curral */
 const VACA = 0.86;
 const CURRAL_L = 3.3;
@@ -194,6 +210,13 @@ export class Fazenda {
   private placas = {} as Record<CriacaoId, THREE.Object3D>;
   private vacas: Vaca[] = [];
   private moinho!: M.Moinho3D;
+  /** o moinho e o engenho do sítio (escondidos até construir) e as placas que marcam o lugar */
+  private fabricas = {} as Record<FabricaId, THREE.Object3D>;
+  private placasFab = {} as Record<FabricaId, THREE.Object3D>;
+  private pasSitio!: THREE.Object3D;
+  private enfeites = {} as Record<EnfeiteId, THREE.Object3D>;
+  private rotor!: THREE.Object3D;
+  private fogo!: THREE.Object3D;
   private corvos: Corvo[] = [];
   private colmeias: THREE.Object3D[] = [];
   private abelhas: { o: THREE.Object3D; c: THREE.Vector3; fase: number; r: number; w: number }[] = [];
@@ -316,7 +339,7 @@ export class Fazenda {
 
     // gramados embaixo das construções e das árvores (o resto é palha)
     const gramados: [number, number, number, number][] = [
-      [-10, -6.5, 5.2, 3.6], [10.2, -6.5, 5.6, 3.8], [-10.5, 5.2, 5, 3.6], [10.6, 5.6, 5, 4.6], [0, -12.5, 9, 2.6], [-5.5, 13, 4.5, 3], [6, 14, 4.5, 3], [-17, -4, 3.5, 5], [17, -2, 3, 5],
+      [-10, -6.5, 5.2, 3.6], [10.2, -6.5, 5.6, 3.8], [-10.5, 5.2, 5, 3.6], [10.6, 5.6, 5, 4.6], [0, -12.5, 9, 2.6], [-5.5, 13, 4.5, 3], [6, 14, 4.5, 3], [-17, -4, 3.5, 5], [-15, -0.8, 3, 2.8], [17, -2, 3, 5],
     ];
     const naGrama = (x: number, z: number) => [...gramados, ...PASTOS].some(([gx, gz, rx, rz]) => ((x - gx) / rx) ** 2 + ((z - gz) / rz) ** 2 < 0.8);
     for (const [x, z, rx, rz] of gramados) por(M.gramado(rx, rz), x, z, 0, 0.03);
@@ -333,7 +356,7 @@ export class Fazenda {
       this.laranjeiras.push({ g, cheia: null });
     }
     const arvores: [number, number][] = [
-      [-14, -11], [-6, -12.5], [-2, -13.5], [3, -13], [14.5, -11.5], [16.5, -3], [15, 4], [14.9, 10.6], [-15, -2], [-16, 9], [-7, 11], [7, 12], [-4, 15], [5, 17], [-19, -9], [19, -8],
+      [-14, -11], [-6, -12.5], [-2, -13.5], [3, -13], [14.5, -11.5], [18.5, -5], [15, 4], [14.9, 10.6], [-17.5, -4.5], [-16, 9], [-7, 11], [7, 12], [-4, 15], [5, 17], [-19, -9], [19, -8],
     ];
     for (const [x, z] of arvores) por(M.arvore(), x, z, Math.random() * 6);
     for (const [x, z] of [[-6.5, -5], [6.2, -3.6], [-7, 7.5], [-12.6, -4.2], [12.5, 0], [3, 10], [-3, 10.5], [13, -3.6]]) por(M.arbusto(), x, z, Math.random() * 6);
@@ -409,6 +432,57 @@ export class Fazenda {
     this.curralG.visible = false;
     this.placas.vaca = por(M.placaObra(), CURRAL[0], CURRAL[1] + 0.3, -0.2);
     this.placas.abelha = por(M.placaObra(), APIARIO[0], APIARIO[1], 0.35);
+
+    // moinho e engenho do sítio (2026-12-15): placa até construir
+    const [mx, mz, mr] = FABRICA_LUGAR.moinho;
+    const moinho = M.moinho();
+    moinho.o.scale.setScalar(0.8);
+    this.pasSitio = moinho.pas;
+    this.fabricas.moinho = por(moinho.o, mx, mz, mr);
+    const [ex, ez, er] = FABRICA_LUGAR.engenho;
+    this.fabricas.engenho = por(M.engenho(), ex, ez, er);
+    for (const id of ['moinho', 'engenho'] as FabricaId[]) {
+      this.fabricas[id].visible = false;
+      const [x, z, r] = FABRICA_LUGAR[id];
+      this.placasFab[id] = por(M.placaObra(), x, z + 0.6, r * 0.4);
+    }
+    // enfeites, escondidos até comprar
+    const fog = M.enfeiteFogueira();
+    this.fogo = fog.fogo;
+    const cat = M.enfeiteCatavento();
+    this.rotor = cat.rotor;
+    const modelo: Record<EnfeiteId, () => THREE.Object3D> = {
+      flores: M.enfeiteFlores,
+      banco: M.enfeiteBanco,
+      varal: M.enfeiteVaral,
+      casinha: M.enfeiteCasinha,
+      carrinho: M.enfeiteCarrinho,
+      caminho: () => M.enfeiteCaminho(CAMINHO),
+      bandeirinhas: () => M.enfeiteBandeirinhas(BANDEIRINHAS),
+      fogueira: () => fog.o,
+      catavento: () => cat.o,
+    };
+    for (const e of ENFEITES) {
+      const [x, z, r] = ENFEITE_LUGAR[e.id];
+      this.enfeites[e.id] = por(modelo[e.id](), x, z, r);
+      this.enfeites[e.id].visible = false;
+    }
+  }
+
+  /** Moinho, engenho e enfeites: aparecem (com pulinho) quando entram no save. */
+  private syncObras(s: Save) {
+    for (const id of ['moinho', 'engenho'] as FabricaId[]) {
+      const tem = !!s.fabrica[id];
+      if (tem && !this.fabricas[id].visible && this.criacoesVistas) this.pulo(this.fabricas[id], 0.45);
+      this.fabricas[id].visible = tem;
+      this.placasFab[id].visible = !tem && fabricaAberta(s, id);
+    }
+    for (const e of ENFEITES) {
+      const tem = s.enf.includes(e.id);
+      const o = this.enfeites[e.id];
+      if (tem && !o.visible && this.criacoesVistas) this.pulo(o, 0.45);
+      o.visible = tem;
+    }
   }
 
   /**
@@ -960,6 +1034,7 @@ export class Fazenda {
    */
   sync(s: Save, now: number, anim = -1) {
     this.syncGalinhas(s);
+    this.syncObras(s);
     this.syncCriacoes(s);
     // ninho e laranjeiras
     const ovos = Math.min(6, ovosNoNinho(s, now));
@@ -1299,7 +1374,12 @@ export class Fazenda {
       }
       this.ciscar(dt, t);
       this.animarCriacoes(dt, t);
-      if (!this.reduzido) this.moinho.pas.rotation.z -= dt * 0.7;
+      if (!this.reduzido) {
+        this.moinho.pas.rotation.z -= dt * 0.7;
+        this.pasSitio.rotation.z -= dt * 0.9;
+        this.rotor.rotation.z -= dt * 3;
+        this.fogo.scale.set(1 + Math.sin(t * 13) * 0.06, 1 + Math.sin(t * 9 + 1) * 0.12, 1 + Math.cos(t * 11) * 0.06);
+      }
       // o corvo voa no relógio de verdade: em aparelho lento ele não pode chegar depois da hora de comer
       this.animarCorvos(Math.min(bruto, 0.3), t);
       for (const n of this.nuvens) {

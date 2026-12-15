@@ -69,6 +69,8 @@ export const api = {
   /** keepalive: o envio termina mesmo se a aba fechar (até 64 KB; um sítio tem uns 2). */
   guardarSitio: (save: Save, keepalive = false) => call<{ ok: true }>('PUT', '/v1/save', { save }, keepalive),
   esquecer: () => setSessao(null),
+  /** onde o sítio está no ranking da exposição da semana */
+  expo: () => call<{ expo: { sem: number; pos: number; total: number; nota: number; melhor: number } | null }>('GET', '/v1/expo'),
 };
 
 /** Mensagem para a pessoa a partir do código de erro da API. */

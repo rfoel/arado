@@ -18,7 +18,8 @@ export type CropId =
   | 'pimenta'
   | 'melancia'
   | 'abacaxi'
-  | 'uva';
+  | 'uva'
+  | 'cana';
 
 export interface Crop {
   id: CropId;
@@ -57,6 +58,8 @@ export const CROPS: Crop[] = [
   { id: 'melancia', nome: 'Melancia', nivel: 8, custo: 150, venda: 520, xp: 20, tempo: 2 * 3600, dom: 'Vende 30% a mais se pegou chuva enquanto crescia.', um: 'melancia', varios: 'melancias', g: 'a' },
   { id: 'abacaxi', nome: 'Abacaxi', nivel: 9, custo: 130, venda: 420, xp: 17, tempo: 75 * 60, dom: 'Gosta de sol: vende 30% a mais se não pegou chuva enquanto crescia.', um: 'abacaxi', varios: 'abacaxis', g: 'o' },
   { id: 'uva', nome: 'Uva', nivel: 10, custo: 200, venda: 760, xp: 28, tempo: 4 * 3600, dom: 'Sobe na cerca: vende 25% a mais nos canteiros da beirada da horta.', um: 'cacho de uva', varios: 'cachos de uva', g: 'a' },
+  // 2026-12-15, com o engenho (o Rafael chegou ao nível 20 sem nada para liberar): a única que não se replanta
+  { id: 'cana', nome: 'Cana', nivel: 12, custo: 300, venda: 300, xp: 14, tempo: 60 * 60, dom: 'Rebrota do toco: depois de cortada, cresce de novo sozinha no mesmo canteiro.', um: 'feixe de cana', varios: 'feixes de cana', g: 'a' },
 ];
 /** "1 alface", "3 alfaces", "2 espigas de milho" */
 export const quantas = (id: CropId, n: number) => `${n} ${n === 1 ? CROP[id].um : CROP[id].varios}`;
@@ -164,6 +167,16 @@ export interface Save {
   coberta?: { ini: number; fim: number } | null;
   /** diário da roça: o que aconteceu com as plantas (os últimos DIARIO_MAX), do mais antigo ao mais novo */
   diario?: Registro[];
+  /** até que nível o prêmio de nível já foi recebido (só do NIVEL_PREMIO em diante tem prêmio) */
+  niv: number;
+  /** moinho e engenho: um lugar por vaga (null: parada); sem a chave, não foi construído */
+  fabrica: Partial<Record<FabricaId, (Lote | null)[]>>;
+  /** a encomenda grande do vizinho */
+  enc: Encomenda | null;
+  /** enfeites comprados */
+  enf: EnfeiteId[];
+  /** a exposição desta semana: o melhor peso levado */
+  expo: Expo | null;
 }
 
 /**
@@ -226,6 +239,11 @@ export function novoSitio(now: number): Save {
     dia: null,
     coberta: null,
     diario: [],
+    niv: 1,
+    fabrica: {},
+    enc: null,
+    enf: [],
+    expo: null,
   };
 }
 
@@ -339,6 +357,20 @@ export function validar(x: unknown): Save | null {
     : [];
   const d0 = s.dia;
   s.dia = d0 && typeof d0.dia === 'string' && Array.isArray(d0.lista) && d0.lista.length > 0 && d0.lista.every(tarefaOk) ? { dia: d0.dia, lista: d0.lista, bau: d0.bau ? 1 : 0 } : null;
+  // prêmio de nível, moinho e engenho, encomenda, enfeites e exposição (2026-12-15): saves de antes recebem os
+  // prêmios dos níveis que já passaram do NIVEL_PREMIO
+  s.niv = typeof s.niv === 'number' && s.niv >= 1 ? Math.floor(s.niv) : NIVEL_PREMIO - 1;
+  const f0 = (s.fabrica ?? {}) as Record<string, unknown>;
+  s.fabrica = {};
+  for (const f of FABRICAS) {
+    const x = f0[f.id];
+    if (!Array.isArray(x) || !x.length) continue;
+    s.fabrica[f.id] = x.slice(0, f.vagas).map((l) => (l && PRODUTO[(l as Lote).p] && PRODUTO[(l as Lote).p].fab === f.id && typeof (l as Lote).ini === 'number' ? { p: (l as Lote).p, ini: (l as Lote).ini } : null));
+  }
+  s.enc = encomendaOk(s.enc) ? s.enc : null;
+  s.enf = Array.isArray(s.enf) ? [...new Set(s.enf.filter((e) => ENFEITE[e]))] : [];
+  const ex = s.expo;
+  s.expo = ex && typeof ex.sem === 'number' && CROP[ex.crop] && typeof ex.kg === 'number' ? { sem: ex.sem, crop: ex.crop, kg: ex.kg } : null;
   return s;
 }
 
@@ -516,6 +548,10 @@ export interface InfoColheita {
   /** quantas foram vendidas na hora porque o celeiro estava cheio */
   vendeu: number;
   bonus: Bonus[];
+  /** a cultura ganhou a estrela n de maestria (0: nenhuma) */
+  estrela: number;
+  /** era a cultura da exposição: o peso (kg) e se é o recorde da semana */
+  expo: { kg: number; recorde: boolean } | null;
 }
 
 export type Resultado = { ok: true; moedas: number; xp: number; info?: InfoColheita } | { ok: false; motivo: string };
@@ -535,17 +571,18 @@ export function arar(s: Save, i: number): Resultado {
 export const custoPlantio = (s: Save, id: CropId) => (s.efeitos.gratis > 0 ? 0 : CROP[id].custo);
 
 /** Quanto mais rápido (fração do tempo, ganha de uma vez) a planta cresce se for plantada em i agora. */
-export function adiantoPlantio(s: Save, i: number, now: number): Bonus[] {
+export function adiantoPlantio(s: Save, i: number, now: number, crop?: CropId): Bonus[] {
   const out: Bonus[] = [];
   const cen = vizinhos(i).filter((j) => plantaEm(s, j) === 'cenoura').length;
   if (cen) out.push({ txt: cen > 1 ? `${cen} cenouras do lado` : 'cenoura do lado', pct: 10 * cen });
   if (estacaoDe(now).id === 'primavera') out.push({ txt: 'primavera', pct: 10 });
   if (s.rel.includes('esterco')) out.push({ txt: 'esterco', pct: 10 });
+  if (crop && estrelas(s, crop) >= 2) out.push({ txt: 'maestria', pct: MAESTRIA_CRESCE });
   return out;
 }
 
 function plantarEm(s: Save, i: number, id: CropId, now: number) {
-  const pct = adiantoPlantio(s, i, now).reduce((a, b) => a + b.pct, 0);
+  const pct = adiantoPlantio(s, i, now, id).reduce((a, b) => a + b.pct, 0);
   const p: Plantado = { k: 'plantado', crop: id, t: now };
   if (pct) p.b = Math.round((CROP[id].tempo * 1000 * pct) / 100);
   const v = velocidadeRegador(s);
@@ -650,6 +687,8 @@ export function bonusDe(s: Save, i: number, crop: CropId, now: number): Bonus[] 
   }
   const est = estacaoDe(now);
   if (est.vende.includes(crop)) out.push({ txt: est.nome.toLowerCase(), pct: 20 });
+  const e = estrelas(s, crop);
+  if (e) out.push({ txt: e > 1 ? `${e} estrelas` : '1 estrela', pct: MAESTRIA_VENDA * e });
   return out;
 }
 
@@ -678,14 +717,33 @@ export function chanceGigante(s: Save, i: number, now: number): number {
 export const GIGANTE = 0.05;
 export const DOURADA = 0.015;
 export const SEMENTE_EXTRA = 0.08;
-/** Chance de a colheita sair dourada: o trigo tem o triplo. */
-export const chanceDourada = (crop: CropId) => DOURADA * (crop === 'trigo' ? 3 : 1);
+/** Chance de a colheita sair dourada: o trigo tem o triplo, e a cultura de três estrelas o dobro. */
+export const chanceDourada = (crop: CropId, s?: Save) => DOURADA * (crop === 'trigo' ? 3 : 1) * (s && estrelas(s, crop) >= 3 ? 2 : 1);
+
+// ---------- maestria ----------
+// Quem colhe muito de uma cultura fica mestre nela (2026-12-15: o Rafael chegou ao nível 20 e "não tem mais nada pra
+// desbloquear"). Três estrelas por cultura, contadas pelo almanaque (`col`): cada uma faz ela vender 10% a mais; com
+// duas, cresce 10% mais rápido; com três, sai dourada o dobro das vezes. As rápidas pedem mais colheitas.
+
+/** Quantas colheitas de cada estrela (a 1ª, a 2ª e a 3ª). */
+export function metaEstrelas(id: CropId): [number, number, number] {
+  const t = CROP[id].tempo;
+  const a = t <= 60 ? 60 : t <= 5 * 60 ? 40 : t <= 30 * 60 ? 20 : t <= 2 * 3600 ? 10 : 6;
+  return [a, a * 4, a * 12];
+}
+export const colhidas = (s: Save, id: CropId) => s.col[id]?.[0] ?? 0;
+/** Estrelas da cultura (0 a 3). */
+export const estrelas = (s: Save, id: CropId) => metaEstrelas(id).filter((n) => colhidas(s, id) >= n).length;
+export const MAESTRIA_VENDA = 10;
+export const MAESTRIA_CRESCE = 10;
+/** O que cada estrela dá, por extenso (para a ficha e o almanaque). */
+export const TEXTO_ESTRELA = ['Vende 10% a mais', 'Vende 20% a mais e cresce 10% mais rápido', 'Vende 30% a mais, cresce 10% mais rápido e sai dourada o dobro das vezes'];
 /** Chance de cair semente e o canteiro se plantar de novo: o feijão dá uma em quatro. */
-export const chanceSemente = (crop: CropId) => (crop === 'feijao' ? 0.25 : SEMENTE_EXTRA);
+export const chanceSemente = (crop: CropId) => (crop === 'cana' ? 1 : crop === 'feijao' ? 0.25 : SEMENTE_EXTRA);
 /** Chance de a planta em i sair gigante ou dourada se colhida agora (para a dica da tarefa de sorte). */
 export const chanceSorte = (s: Save, i: number, now: number) => {
   const c = plantaEm(s, i);
-  return c ? chanceDourada(c) + chanceGigante(s, i, now) : 0;
+  return c ? chanceDourada(c, s) + chanceGigante(s, i, now) : 0;
 };
 
 /** Quanto a planta pronta em i rende se colhida agora (sem a sorte). */
@@ -711,7 +769,7 @@ export function colher(s: Save, i: number, now: number, rnd: () => number = Math
   if (s.efeitos.venda > 0) s.efeitos.venda--;
   if (s.efeitos.xp > 0) s.efeitos.xp--;
   const x = rnd();
-  const dourada = chanceDourada(p.crop);
+  const dourada = chanceDourada(p.crop, s);
   const sorte = x < dourada ? 'dourada' : x < dourada + chanceGigante(s, i, now) ? 'gigante' : null;
   const mult = sorte === 'dourada' ? 5 : sorte === 'gigante' ? 3 : 1;
   const xp = pv.xp * (sorte === 'dourada' ? 3 : sorte === 'gigante' ? 2 : 1);
@@ -719,9 +777,11 @@ export function colher(s: Save, i: number, now: number, rnd: () => number = Math
   if (replantou) plantarEm(s, i, p.crop, now);
   else s.plots[i] = { k: 'grama' };
 
-  // almanaque
+  // almanaque (e a maestria, que conta por ele)
+  const estrelasAntes = estrelas(s, p.crop);
   const col = (s.col[p.crop] ??= [0, 0, 0]);
   col[0]++;
+  const estrela = estrelas(s, p.crop) > estrelasAntes ? estrelas(s, p.crop) : 0;
   if (sorte === 'gigante') col[1]++;
   if (sorte === 'dourada') col[2]++;
   if (sorte) visto(s, sorte);
@@ -741,7 +801,8 @@ export function colher(s: Save, i: number, now: number, rnd: () => number = Math
   feito(s, 'colher', 1, p.crop);
   if (sorte) feito(s, 'sorte');
   limparChuvas(s, now);
-  return { ok: true, moedas: venda, xp, info: { sorte, replantou, guardou: g.guardou, vendeu: mult + extra - g.guardou, bonus: pv.bonus } };
+  const expo = pesarNaExposicao(s, p.crop, sorte, pv.bonus, now, rnd);
+  return { ok: true, moedas: venda, xp, info: { sorte, replantou, guardou: g.guardou, vendeu: mult + extra - g.guardou, bonus: pv.bonus, estrela, expo } };
 }
 
 export function limpar(s: Save, i: number): Resultado {
@@ -1147,8 +1208,10 @@ function visto(s: Save, x: string) {
  */
 export function atualizar(s: Save, now: number): { novidades: Novidade[]; mudou: boolean } {
   const novidades: Novidade[] = [];
-  const antes = JSON.stringify([s.est?.id, s.pedidos?.rodada, s.ev, s.visita, s.plots, s.chuvas.length, s.moedas, s.dia?.dia, s.coberta]);
+  const antes = JSON.stringify([s.est?.id, s.pedidos?.rodada, s.ev, s.visita, s.plots, s.chuvas.length, s.moedas, s.dia?.dia, s.coberta, s.enc?.id, s.expo?.sem]);
   tarefasDeHoje(s, now);
+  encomendaDeAgora(s, now);
+  expoDeAgora(s, now);
   const est = s.est?.id;
   estacaoDeAgora(s, now);
   if (est !== undefined && est !== s.est!.id) novidades.push({ tipo: 'estacao', nome: estacaoDe(now).nome });
@@ -1233,7 +1296,7 @@ export function atualizar(s: Save, now: number): { novidades: Novidade[]; mudou:
     novidades.push({ tipo: 'morreu', i, crop: p.crop });
   });
   if (s.coberta && s.coberta.fim <= now) s.coberta = null;
-  const depois = JSON.stringify([s.est?.id, s.pedidos?.rodada, s.ev, s.visita, s.plots, s.chuvas.length, s.moedas, s.dia?.dia, s.coberta]);
+  const depois = JSON.stringify([s.est?.id, s.pedidos?.rodada, s.ev, s.visita, s.plots, s.chuvas.length, s.moedas, s.dia?.dia, s.coberta, s.enc?.id, s.expo?.sem]);
   return { novidades, mudou: novidades.length > 0 || antes !== depois };
 }
 
@@ -1331,7 +1394,7 @@ export interface InfoEstacao {
 }
 export const ESTACOES: InfoEstacao[] = [
   { id: 'verao', nome: 'Verão', texto: 'Tomate, morango, pimenta, melancia e abacaxi vendem 20% a mais.', vende: ['tomate', 'morango', 'pimenta', 'melancia', 'abacaxi'] },
-  { id: 'outono', nome: 'Outono', texto: 'Milho, trigo, abóbora, girassol e uva vendem 20% a mais, e sai mais colheita gigante.', vende: ['milho', 'trigo', 'abobora', 'girassol', 'uva'] },
+  { id: 'outono', nome: 'Outono', texto: 'Milho, trigo, abóbora, girassol, uva e cana vendem 20% a mais, e sai mais colheita gigante.', vende: ['milho', 'trigo', 'abobora', 'girassol', 'uva', 'cana'] },
   { id: 'inverno', nome: 'Inverno', texto: 'Geada mais vezes, mas toda colheita dá +1 xp.', vende: [] },
   { id: 'primavera', nome: 'Primavera', texto: 'Tudo o que se planta cresce 10% mais rápido.', vende: ['alface', 'cenoura', 'rabanete', 'feijao'] },
 ];
@@ -1491,13 +1554,19 @@ export function visitar(s: Save, now: number): Premio | null {
 // ninhoMax; mais galinhas com o galinheiro; de noite elas dormem e não botam), as laranjeiras dão fruta a cada FRUTA_TEMPO e a cozinha (1 fogão; os outros se compram) transforma colheitas, ovos e laranjas em pratos
 // que valem mais do que os ingredientes. A panela junta as colheitas sozinha, como um pedido.
 
-export type ItemId = 'ovo' | 'laranja' | 'leite' | 'mel';
+export type ItemId = 'ovo' | 'laranja' | 'leite' | 'mel' | 'farinha' | 'fuba' | 'rapadura' | 'melado';
 export const ITEM: Record<ItemId, { um: string; varios: string; venda: number }> = {
   ovo: { um: 'ovo', varios: 'ovos', venda: 8 },
   laranja: { um: 'laranja', varios: 'laranjas', venda: 10 },
   leite: { um: 'litro de leite', varios: 'litros de leite', venda: 30 },
   mel: { um: 'pote de mel', varios: 'potes de mel', venda: 60 },
+  // do moinho e do engenho (FABRICAS): valem mais do que o que entrou neles
+  farinha: { um: 'saco de farinha', varios: 'sacos de farinha', venda: 330 },
+  fuba: { um: 'saco de fubá', varios: 'sacos de fubá', venda: 220 },
+  rapadura: { um: 'rapadura', varios: 'rapaduras', venda: 1150 },
+  melado: { um: 'garrafa de melado', varios: 'garrafas de melado', venda: 760 },
 };
+export const ITENS = Object.keys(ITEM) as ItemId[];
 export const quantosItens = (id: ItemId, n: number) => plural(n, ITEM[id].um, ITEM[id].varios);
 
 /** o que cabe no celeiro: colheitas, ovos e laranjas */
@@ -1529,12 +1598,13 @@ function noMercado(s: Save): Guardado[] {
   if (ninhoAberto(s)) out.push('ovo');
   if (arvoresAbertas(s)) out.push('laranja');
   for (const c of CRIACOES) if (bichos(s, c.id)) out.push(c.item);
+  for (const f of FABRICAS) if (s.fabrica?.[f.id]) for (const pr of PRODUTOS) if (pr.fab === f.id) out.push(pr.id);
   return out;
 }
 /** O mercado da hora `h` (use horaDoMercado(now); h + 1 é a próxima). */
 export function mercado(s: Save, h: number): Mercado {
   const rnd = sorteador(s.sorte ^ hashTexto(`mercado#${h}`));
-  const ids: Guardado[] = [...CROPS.map((c) => c.id), 'ovo', 'laranja', 'leite', 'mel'];
+  const ids: Guardado[] = [...CROPS.map((c) => c.id), ...ITENS];
   const fator: Partial<Record<Guardado, number>> = {};
   // o resto: de 80% a 125%, de 5 em 5
   for (const id of ids) fator[id] = 0.8 + Math.floor(rnd() * 10) * 0.05;
@@ -1737,7 +1807,7 @@ export function colherArvore(s: Save, k: number, now: number): Resultado {
   return ok(g.moedas, 1);
 }
 
-export type ReceitaId = 'mexidos' | 'suco' | 'bolo' | 'pamonha' | 'molho' | 'geleia' | 'doce' | 'salada' | 'cha' | 'pudim' | 'mingau' | 'queijo' | 'bolo-mel' | 'tropeiro' | 'pao' | 'molho-pimenta' | 'doce-abacaxi' | 'suco-uva';
+export type ReceitaId = 'mexidos' | 'suco' | 'bolo' | 'pamonha' | 'molho' | 'geleia' | 'doce' | 'salada' | 'cha' | 'pudim' | 'mingau' | 'queijo' | 'bolo-mel' | 'tropeiro' | 'pao' | 'molho-pimenta' | 'doce-abacaxi' | 'suco-uva' | 'bolo-fuba' | 'torta' | 'broa' | 'doce-leite' | 'pao-mel';
 export interface Receita {
   id: ReceitaId;
   nome: string;
@@ -1746,6 +1816,8 @@ export interface Receita {
   laranja: number;
   leite?: number;
   mel?: number;
+  /** o que vem do moinho e do engenho */
+  itens?: [ItemId, number][];
   crops: [CropId, number][];
   /** segundos no fogo, depois de juntar tudo */
   tempo: number;
@@ -1773,6 +1845,12 @@ export const RECEITAS: Receita[] = [
   { id: 'molho-pimenta', nome: 'Molho de pimenta', nivel: 7, ovo: 0, laranja: 0, crops: [['pimenta', 2], ['tomate', 2]], tempo: 8 * 60, venda: 1000, xp: 34 },
   { id: 'doce-abacaxi', nome: 'Doce de abacaxi', nivel: 9, ovo: 0, laranja: 1, crops: [['abacaxi', 2]], tempo: 8 * 60, venda: 1200, xp: 42 },
   { id: 'suco-uva', nome: 'Suco de uva', nivel: 10, ovo: 0, laranja: 2, crops: [['uva', 2]], tempo: 10 * 60, venda: 2100, xp: 60 },
+  // com o moinho e o engenho (2026-12-15)
+  { id: 'bolo-fuba', nome: 'Bolo de fubá', nivel: 11, ovo: 2, laranja: 0, leite: 1, itens: [['fuba', 1]], crops: [], tempo: 6 * 60, venda: 420, xp: 18 },
+  { id: 'torta', nome: 'Torta de morango', nivel: 11, ovo: 2, laranja: 0, itens: [['farinha', 1]], crops: [['morango', 3]], tempo: 10 * 60, venda: 1250, xp: 44 },
+  { id: 'broa', nome: 'Broa de milho', nivel: 11, ovo: 1, laranja: 0, mel: 1, itens: [['fuba', 2]], crops: [], tempo: 8 * 60, venda: 720, xp: 28 },
+  { id: 'doce-leite', nome: 'Doce de leite', nivel: 12, ovo: 0, laranja: 0, leite: 4, itens: [['rapadura', 1]], crops: [], tempo: 12 * 60, venda: 1900, xp: 60 },
+  { id: 'pao-mel', nome: 'Pão de mel', nivel: 13, ovo: 1, laranja: 0, mel: 2, itens: [['farinha', 1], ['melado', 1]], crops: [], tempo: 14 * 60, venda: 1900, xp: 66 },
 ];
 export const RECEITA = Object.fromEntries(RECEITAS.map((r) => [r.id, r])) as Record<ReceitaId, Receita>;
 
@@ -1803,7 +1881,7 @@ export function ingredientes(r: Receita): [Guardado, number][] {
   if (r.laranja) out.push(['laranja', r.laranja]);
   if (r.leite) out.push(['leite', r.leite]);
   if (r.mel) out.push(['mel', r.mel]);
-  return out.concat(r.crops);
+  return out.concat(r.itens ?? [], r.crops);
 }
 
 /** O que falta no celeiro para a receita, por extenso ("2 cenouras"). */
@@ -2327,6 +2405,13 @@ export function novidadesDoNivel(n: number): string[] {
   if (rec.length) out.push(`${rec.length > 1 ? 'Receitas' : 'Receita'}: ${rec.join(', ')}`);
   const car = CARTAS.filter((c) => c.nivel === n && n > 1).map((c) => c.nome.toLowerCase());
   if (car.length) out.push(`Na feira: ${car.join(', ')}`);
+  for (const f of FABRICAS.filter((f) => f.nivel === n)) out.push(`${f.nome} (nas obras): ${PRODUTOS.filter((p) => p.fab === f.id).map((p) => ITEM[p.id].varios).join(' e ')}`);
+  if (n === NIVEL_ENCOMENDA) out.push('Encomenda do vizinho (nos pedidos): grande, de dois dias, com carta rara');
+  if (n === NIVEL_EXPO) out.push('Exposição da semana (no caderno): a colheita mais pesada ganha fita');
+  const enf = ENFEITES.filter((e) => e.nivel === n).map((e) => e.nome.toLowerCase());
+  if (enf.length) out.push(`${enf.length > 1 ? 'Enfeites' : 'Enfeite'} nas obras: ${enf.join(', ')}`);
+  const pr = premioDoNivel(0, n);
+  if (pr) out.push(`Prêmio: ${pr.moedas!.toLocaleString('pt-BR')} moedas e uma carta ${n % 5 === 0 ? 'rara' : 'boa'}`);
   return out;
 }
 
@@ -2353,8 +2438,10 @@ export interface Prontos {
   mel: number;
   /** pedidos que já dá para entregar */
   pedidos: number;
-  /** tarefas e objetivo com prêmio para receber */
+  /** tarefas, objetivo e níveis com prêmio para receber */
   premios: number;
+  /** lotes prontos no moinho e no engenho */
+  fabricas: number;
 }
 export function prontos(s: Save, now: number): Prontos {
   return {
@@ -2367,11 +2454,12 @@ export function prontos(s: Save, now: number): Prontos {
     leite: prontosNaCriacao(s, 'vaca', now),
     mel: prontosNaCriacao(s, 'abelha', now),
     pedidos: (s.pedidos?.lista ?? []).filter((p) => pedidoAberto(p, now) && podeEntregar(s, p)).length,
-    premios: tarefasParaReceber(s) + (objetivoFeito(s) ? 1 : 0),
+    premios: tarefasParaReceber(s) + (objetivoFeito(s) ? 1 : 0) + (niveisParaReceber(s).length ? 1 : 0),
+    fabricas: FABRICAS.reduce((a, f) => a + prontosNaFabrica(s, f.id, now), 0),
   };
 }
 /** Quantas coisas esperam um toque (para o título da aba). */
-export const totalProntos = (p: Prontos) => p.canteiros + p.pragas + (p.ovos ? 1 : 0) + p.arvores + p.pratos + (p.leite ? 1 : 0) + (p.mel ? 1 : 0) + p.pedidos + p.premios;
+export const totalProntos = (p: Prontos) => p.canteiros + p.pragas + (p.ovos ? 1 : 0) + p.arvores + p.pratos + (p.leite ? 1 : 0) + (p.mel ? 1 : 0) + p.pedidos + p.premios + p.fabricas;
 
 /** O resumo de quem volta, em frases curtas ("4 canteiros prontos", "6 ovos no ninho"). */
 export function resumoDaVolta(p: Prontos): string[] {
@@ -2386,5 +2474,374 @@ export function resumoDaVolta(p: Prontos): string[] {
   if (p.mel) out.push(quantosItens('mel', p.mel));
   if (p.pedidos) out.push(plural(p.pedidos, 'pedido para entregar', 'pedidos para entregar'));
   if (p.premios) out.push(plural(p.premios, 'prêmio para receber', 'prêmios para receber'));
+  if (p.fabricas) out.push(plural(p.fabricas, 'lote pronto no moinho ou no engenho', 'lotes prontos no moinho e no engenho'));
   return out;
+}
+
+// ---------- depois do nível 10 ----------
+// 2026-12-15, o Rafael no nível 20: "não tem mais nada pra desbloquear". Agora todo nível do NIVEL_PREMIO em diante
+// dá prêmio (moedas e carta), e do 11 ao 20 vão liberando o moinho, a cana e o engenho, a encomenda do vizinho, a
+// exposição da semana e os enfeites do sítio.
+
+export const NIVEL_PREMIO = 11;
+/** O prêmio do nível n (null antes do NIVEL_PREMIO): moedas e uma carta, rara a cada 5 níveis. */
+export function premioDoNivel(sorte: number, n: number): Recompensa | null {
+  if (n < NIVEL_PREMIO) return null;
+  const rnd = sorteador(sorte ^ hashTexto(`nivel#${n}`));
+  const pool = CARTAS.filter((c) => c.raridade === (n % 5 === 0 ? 'rara' : 'boa'));
+  return { moedas: Math.round((150 * n) / 50) * 50, carta: pool[Math.floor(rnd() * pool.length)].id };
+}
+/** Níveis com prêmio esperando o toque. */
+export function niveisParaReceber(s: Save): number[] {
+  const out: number[] = [];
+  for (let n = Math.max(s.niv + 1, NIVEL_PREMIO); n <= nivelDe(s.xp).nivel; n++) out.push(n);
+  return out;
+}
+/** Recebe o prêmio de todos os níveis que estão esperando (somados). */
+export function receberNivel(s: Save): { ok: true; moedas: number; cartas: CartaId[] } | { ok: false; motivo: string } {
+  const lista = niveisParaReceber(s);
+  if (!lista.length) return nao('Nenhum prêmio de nível esperando.');
+  let moedas = 0;
+  const cartas: CartaId[] = [];
+  for (const n of lista) {
+    const p = premiar(s, premioDoNivel(s.sorte, n)!);
+    moedas += p.moedas ?? 0;
+    if (p.carta) cartas.push(p.carta);
+  }
+  s.niv = nivelDe(s.xp).nivel;
+  return { ok: true, moedas, cartas };
+}
+
+// ---------- moinho e engenho ----------
+// Fábricas: o que se colhe vira outra coisa que vale mais e entra em receitas novas (trigo vira farinha, milho vira
+// fubá, cana vira rapadura e melado). Cada vaga faz um lote por vez; o lote pronto vai para o celeiro no toque.
+
+export type FabricaId = 'moinho' | 'engenho';
+export type ProdutoId = Extract<ItemId, 'farinha' | 'fuba' | 'rapadura' | 'melado'>;
+export interface Fabrica {
+  id: FabricaId;
+  nome: string;
+  nivel: number;
+  preco: number;
+  /** quantos lotes ao mesmo tempo, no máximo */
+  vagas: number;
+  /** preço da 2ª vaga, da 3ª */
+  precoVaga: number[];
+}
+export const FABRICAS: Fabrica[] = [
+  { id: 'moinho', nome: 'Moinho', nivel: 11, preco: 20000, vagas: 3, precoVaga: [12000, 30000] },
+  { id: 'engenho', nome: 'Engenho', nivel: 12, preco: 30000, vagas: 3, precoVaga: [18000, 45000] },
+];
+export const FABRICA = Object.fromEntries(FABRICAS.map((f) => [f.id, f])) as Record<FabricaId, Fabrica>;
+export interface Produto {
+  id: ProdutoId;
+  fab: FabricaId;
+  de: [CropId, number][];
+  /** segundos */
+  tempo: number;
+}
+export const PRODUTOS: Produto[] = [
+  { id: 'fuba', fab: 'moinho', de: [['milho', 3]], tempo: 3 * 60 },
+  { id: 'farinha', fab: 'moinho', de: [['trigo', 2]], tempo: 5 * 60 },
+  { id: 'melado', fab: 'engenho', de: [['cana', 2]], tempo: 5 * 60 },
+  { id: 'rapadura', fab: 'engenho', de: [['cana', 3]], tempo: 8 * 60 },
+];
+export const PRODUTO = Object.fromEntries(PRODUTOS.map((p) => [p.id, p])) as Record<ProdutoId, Produto>;
+/** Um lote na fábrica: começou em ini. */
+export interface Lote {
+  p: ProdutoId;
+  ini: number;
+}
+export const fabricaAberta = (s: Save, id: FabricaId) => nivelDe(s.xp).nivel >= FABRICA[id].nivel;
+export const temFabrica = (s: Save, id: FabricaId) => !!s.fabrica[id];
+export const lotePronto = (l: Lote, now: number) => now - l.ini >= PRODUTO[l.p].tempo * 1000;
+/** Preço da próxima vaga (null: já tem todas ou nem construiu). */
+export function precoVaga(s: Save, id: FabricaId): number | null {
+  const v = s.fabrica[id];
+  return v && v.length < FABRICA[id].vagas ? FABRICA[id].precoVaga[v.length - 1] : null;
+}
+/** Lotes prontos esperando o toque, na fábrica. */
+export const prontosNaFabrica = (s: Save, id: FabricaId, now: number) => (s.fabrica[id] ?? []).filter((l) => l && lotePronto(l, now)).length;
+
+export function construirFabrica(s: Save, id: FabricaId): Resultado {
+  const f = FABRICA[id];
+  if (temFabrica(s, id)) return nao(`O ${f.nome.toLowerCase()} já está de pé.`);
+  if (!fabricaAberta(s, id)) return nao(`${f.nome} libera no nível ${f.nivel}.`);
+  if (s.moedas < f.preco) return nao(`Faltam ${f.preco - s.moedas} moedas para o ${f.nome.toLowerCase()}.`);
+  s.moedas -= f.preco;
+  s.fabrica[id] = [null];
+  feito(s, 'obra');
+  return ok(-f.preco);
+}
+
+export function comprarVaga(s: Save, id: FabricaId): Resultado {
+  const preco = precoVaga(s, id);
+  if (preco === null) return nao(temFabrica(s, id) ? `O ${FABRICA[id].nome.toLowerCase()} já está no máximo.` : `Construa o ${FABRICA[id].nome.toLowerCase()} primeiro.`);
+  if (s.moedas < preco) return nao(`Faltam ${preco - s.moedas} moedas.`);
+  s.moedas -= preco;
+  s.fabrica[id]!.push(null);
+  feito(s, 'obra');
+  return ok(-preco);
+}
+
+/** Põe um lote na vaga k (os ingredientes saem do celeiro). */
+export function produzir(s: Save, id: FabricaId, k: number, p: ProdutoId, now: number): Resultado {
+  const v = s.fabrica[id];
+  const pr = PRODUTO[p];
+  if (!v) return nao(`Construa o ${FABRICA[id].nome.toLowerCase()} primeiro.`);
+  if (pr.fab !== id) return nao('Isso não se faz aqui.');
+  if (k < 0 || k >= v.length || v[k]) return nao('Essa vaga está ocupada.');
+  if (nivelDe(s.xp).nivel < CROP[pr.de[0][0]].nivel) return nao(`${CROP[pr.de[0][0]].nome} libera no nível ${CROP[pr.de[0][0]].nivel}.`);
+  const falta = pr.de.filter(([c, n]) => temNo(s, c) < n).map(([c, n]) => quantas(c, n - temNo(s, c)));
+  if (falta.length) return nao(`Faltam ${falta.join(' e ')} no celeiro.`);
+  for (const [c, n] of pr.de) tirar(s, c, n);
+  v[k] = { p, ini: now };
+  return ok();
+}
+
+/** Recolhe os lotes prontos da fábrica para o celeiro. */
+export function recolherFabrica(s: Save, id: FabricaId, now: number): Resultado & { itens?: [ProdutoId, number][] } {
+  const v = s.fabrica[id];
+  const prontos = (v ?? []).map((l, k) => [l, k] as const).filter(([l]) => l && lotePronto(l, now));
+  if (!v || !prontos.length) return nao('Nada pronto ainda.');
+  let moedas = 0;
+  const itens: [ProdutoId, number][] = [];
+  for (const [l, k] of prontos) {
+    v[k] = null;
+    moedas += guardar(s, l!.p, 1, now).moedas;
+    const j = itens.find(([p]) => p === l!.p);
+    if (j) j[1]++;
+    else itens.push([l!.p, 1]);
+  }
+  const xp = 3 * prontos.length;
+  s.xp += xp;
+  return { ok: true, moedas, xp, itens };
+}
+
+// ---------- encomenda do vizinho ----------
+// Um pedido grande, de dois dias, com um pouco de tudo (colheitas, bichos, fábricas). Vai levando aos poucos, do
+// celeiro; fechou tudo, paga bem mais que o mercado e vem carta rara. Não fechou no prazo: o vizinho paga o que chegou
+// pelo preço de tabela.
+
+export const NIVEL_ENCOMENDA = 11;
+export const ENCOMENDA_DIAS = 2;
+export const VIZINHOS = ['Seu Ditinho', 'Dona Zefa', 'o armazém da vila', 'a cooperativa', 'Dona Benta da venda', 'o Seu Tonico'];
+export interface Encomenda {
+  /** a janela de dois dias (diasDe(now) / ENCOMENDA_DIAS) */
+  id: number;
+  quem: number;
+  itens: [Guardado, number][];
+  /** quanto de cada já foi levado */
+  dado: number[];
+  moedas: number;
+  xp: number;
+  carta: CartaId;
+  fim: 0 | 1;
+}
+function encomendaOk(e: Encomenda | null | undefined): e is Encomenda {
+  return (
+    !!e &&
+    typeof e.id === 'number' &&
+    Array.isArray(e.itens) &&
+    e.itens.length > 0 &&
+    e.itens.every((x) => Array.isArray(x) && (CROP[x[0] as CropId] || ITEM[x[0] as ItemId]) && typeof x[1] === 'number') &&
+    Array.isArray(e.dado) &&
+    e.dado.length === e.itens.length &&
+    typeof e.moedas === 'number' &&
+    !!CARTA[e.carta]
+  );
+}
+/** Dias desde 1970 no fuso local. */
+const diasDe = (now: number) => {
+  const d = new Date(now);
+  return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86_400_000);
+};
+export const janelaEncomenda = (now: number) => Math.floor(diasDe(now) / ENCOMENDA_DIAS);
+/** Quando a encomenda da janela acaba (meia-noite local). */
+export function fimEncomenda(id: number): number {
+  const u = new Date((id + 1) * ENCOMENDA_DIAS * 86_400_000);
+  return new Date(u.getUTCFullYear(), u.getUTCMonth(), u.getUTCDate()).getTime();
+}
+export const encomendaAberta = (s: Save) => nivelDe(s.xp).nivel >= NIVEL_ENCOMENDA;
+
+/** Uma encomenda nova: 2 a 3 culturas e 1 a 2 coisas dos bichos ou das fábricas, do que o sítio já tem. */
+export function gerarEncomenda(s: Save, id: number): Encomenda {
+  const rnd = sorteador(s.sorte ^ hashTexto(`enc#${id}`));
+  const pode = noMercado(s);
+  const crops = pode.filter((x): x is CropId => !ehItem(x));
+  const itens = pode.filter((x): x is ItemId => ehItem(x));
+  const escolhe = <T,>(l: T[], n: number) => {
+    const out: T[] = [];
+    while (out.length < n && out.length < l.length) {
+      const livres = l.filter((x) => !out.includes(x));
+      out.push(livres[Math.floor(rnd() * livres.length)]);
+    }
+    return out;
+  };
+  const lista: [Guardado, number][] = [];
+  for (const c of escolhe(crops, 2 + Math.floor(rnd() * 2))) {
+    const t = CROP[c].tempo;
+    const base = t <= 5 * 60 ? 30 : t <= 30 * 60 ? 14 : t <= 2 * 3600 ? 8 : 5;
+    lista.push([c, base + Math.floor(rnd() * base * 0.5)]);
+  }
+  for (const it of escolhe(itens, 1 + Math.floor(rnd() * 2))) {
+    const base = ITEM[it].venda < 50 ? 20 : ITEM[it].venda < 500 ? 5 : 3;
+    lista.push([it, base + Math.floor(rnd() * base * 0.5)]);
+  }
+  const valor = lista.reduce((a, [g, n]) => a + precoDe(g) * n, 0);
+  const pool = CARTAS.filter((c) => c.raridade === 'rara');
+  return {
+    id,
+    quem: Math.floor(rnd() * VIZINHOS.length),
+    itens: lista,
+    dado: lista.map(() => 0),
+    moedas: Math.round((valor * 2) / 50) * 50,
+    xp: Math.round(valor / 40),
+    carta: pool[Math.floor(rnd() * pool.length)].id,
+    fim: 0,
+  };
+}
+
+/** A encomenda de agora (null antes do NIVEL_ENCOMENDA). Virou a janela: a velha paga o que chegou e vem outra. */
+export function encomendaDeAgora(s: Save, now: number): Encomenda | null {
+  if (!encomendaAberta(s)) return null;
+  const id = janelaEncomenda(now);
+  if (!s.enc || s.enc.id !== id) {
+    const velha = s.enc;
+    if (velha && !velha.fim) {
+      const v = velha.itens.reduce((a, [g], k) => a + precoDe(g) * velha.dado[k], 0);
+      s.moedas += v;
+    }
+    s.enc = gerarEncomenda(s, id);
+  }
+  return s.enc;
+}
+export const encomendaCompleta = (e: Encomenda) => e.itens.every(([, n], k) => e.dado[k] >= n);
+/** Quanto a encomenda vai pagar ao todo (o valor de tabela do que pede mais o prêmio). */
+export const pagaEncomenda = (e: Encomenda) => e.itens.reduce((a, [g, n]) => a + precoDe(g) * n, 0) + e.moedas;
+
+/** Leva do celeiro o que tiver da linha k (até o que falta). Fechou tudo: paga. */
+export function levarEncomenda(s: Save, k: number, now: number): Resultado & { fechou?: boolean; carta?: CartaId | null; n?: number } {
+  const e = encomendaDeAgora(s, now);
+  if (!e) return nao(`A encomenda do vizinho abre no nível ${NIVEL_ENCOMENDA}.`);
+  if (e.fim) return nao('Essa encomenda já foi entregue.');
+  const it = e.itens[k];
+  if (!it) return nao('Isso não está na encomenda.');
+  const [g, quer] = it;
+  const n = Math.min(quer - e.dado[k], temNo(s, g));
+  if (quer - e.dado[k] <= 0) return nao('Isso já foi todo.');
+  if (n <= 0) return nao(`Não tem ${nomeDe(g, 2).replace(/^\d+ /, '')} no celeiro.`);
+  tirar(s, g, n);
+  e.dado[k] += n;
+  if (!encomendaCompleta(e)) return { ok: true, moedas: 0, xp: 0, n };
+  e.fim = 1;
+  const moedas = pagaEncomenda(e);
+  let carta: CartaId | null = null;
+  const p = premiar(s, { moedas, xp: e.xp, carta: e.carta });
+  carta = p.carta ?? null;
+  avancarMeta(s, 'vender', moedas);
+  feito(s, 'pedido');
+  return { ok: true, moedas: p.moedas ?? 0, xp: e.xp, fechou: true, carta, n };
+}
+
+// ---------- enfeites ----------
+// Para onde vai a moeda que sobra: coisas que só deixam o sítio mais bonito, cada uma com o seu lugar fixo na cena
+// (scene.ts, ENFEITES_LUGAR). Liberam aos poucos, do nível 5 ao 20.
+
+export type EnfeiteId = 'flores' | 'banco' | 'varal' | 'casinha' | 'carrinho' | 'caminho' | 'bandeirinhas' | 'fogueira' | 'catavento';
+export interface Enfeite {
+  id: EnfeiteId;
+  nome: string;
+  texto: string;
+  nivel: number;
+  preco: number;
+}
+export const ENFEITES: Enfeite[] = [
+  { id: 'flores', nome: 'Canteiro de flores', texto: 'Flores na frente da casa.', nivel: 5, preco: 2500 },
+  { id: 'banco', nome: 'Banco do lago', texto: 'Um banco de madeira na beira do lago.', nivel: 7, preco: 5000 },
+  { id: 'varal', nome: 'Varal', texto: 'Roupa secando do lado da casa.', nivel: 9, preco: 9000 },
+  { id: 'casinha', nome: 'Casinha de passarinho', texto: 'No alto de um mourão, perto das laranjeiras.', nivel: 11, preco: 14000 },
+  { id: 'carrinho', nome: 'Carrinho de mão', texto: 'Cheio de abóboras, encostado no celeiro.', nivel: 13, preco: 20000 },
+  { id: 'caminho', nome: 'Caminho de pedras', texto: 'Da porta da casa até a horta.', nivel: 15, preco: 28000 },
+  { id: 'bandeirinhas', nome: 'Bandeirinhas', texto: 'Festa no terreiro: bandeirinhas coloridas.', nivel: 17, preco: 40000 },
+  { id: 'fogueira', nome: 'Fogueira', texto: 'Fogueira de festa, com lenha empilhada e fogo aceso.', nivel: 19, preco: 55000 },
+  { id: 'catavento', nome: 'Cata-vento', texto: 'Gira com o vento, no meio do sítio.', nivel: 20, preco: 80000 },
+];
+export const ENFEITE = Object.fromEntries(ENFEITES.map((e) => [e.id, e])) as Record<EnfeiteId, Enfeite>;
+
+export function comprarEnfeite(s: Save, id: EnfeiteId): Resultado {
+  const e = ENFEITE[id];
+  if (!e) return nao('Esse enfeite não existe.');
+  if (s.enf.includes(id)) return nao(`${e.nome} já está no sítio.`);
+  if (nivelDe(s.xp).nivel < e.nivel) return nao(`${e.nome} libera no nível ${e.nivel}.`);
+  if (s.moedas < e.preco) return nao(`Faltam ${e.preco - s.moedas} moedas.`);
+  s.moedas -= e.preco;
+  s.enf.push(id);
+  feito(s, 'obra');
+  return ok(-e.preco);
+}
+
+// ---------- exposição da semana ----------
+// Toda semana a exposição da vila quer uma cultura. Cada colheita dela é pesada: gigante pesa muito mais, e as
+// vizinhas e a estação (os bônus de venda) engordam. O melhor peso da semana ganha fita: branca, vermelha ou azul. A
+// fita paga quando a semana vira (ou no toque, se a conta mandar ao ranking: ver server/app.ts, /v1/expo).
+
+export const NIVEL_EXPO = 14;
+export interface Expo {
+  sem: number;
+  crop: CropId;
+  /** o melhor peso da semana (kg) */
+  kg: number;
+}
+/** Peso de uma colheita comum (kg), por cultura. */
+export const PESO_KG: Record<CropId, number> = {
+  alface: 0.4, cenoura: 0.2, rabanete: 0.1, milho: 0.3, feijao: 0.5, tomate: 0.2, morango: 0.03, trigo: 1, abobora: 8, girassol: 0.6, pimenta: 0.05, melancia: 10, abacaxi: 1.5, uva: 0.5, cana: 3,
+};
+export type Fita = 'branca' | 'vermelha' | 'azul';
+/** A partir de quantas vezes o peso comum cada fita vem. */
+export const FITAS: [Fita, number][] = [
+  ['azul', 3.4],
+  ['vermelha', 2.2],
+  ['branca', 1.1],
+];
+export const PREMIO_FITA: Record<Fita, Recompensa> = {
+  branca: { moedas: 2000, xp: 20 },
+  vermelha: { moedas: 6000, xp: 60, carta: 'temporal' },
+  azul: { moedas: 15000, xp: 150, carta: 'arco-iris' },
+};
+export const expoAberta = (s: Save) => nivelDe(s.xp).nivel >= NIVEL_EXPO;
+/** A cultura da exposição na semana (sorteada pelo sítio entre as liberadas). */
+export function culturaDaExpo(s: Save, sem: number): CropId {
+  const pode = CROPS.filter((c) => c.nivel <= nivelDe(s.xp).nivel);
+  return pode[Math.floor(sorteador(s.sorte ^ hashTexto(`expo#${sem}`))() * pode.length)].id;
+}
+export const fitaDe = (crop: CropId, kg: number): Fita | null => FITAS.find(([, x]) => kg >= PESO_KG[crop] * x)?.[0] ?? null;
+/** Peso na fita seguinte (null: já é a azul). */
+export function proximaFita(crop: CropId, kg: number): { fita: Fita; kg: number } | null {
+  const f = [...FITAS].reverse().find(([, x]) => kg < PESO_KG[crop] * x);
+  return f ? { fita: f[0], kg: Math.round(PESO_KG[crop] * f[1] * 100) / 100 } : null;
+}
+
+/** A exposição desta semana (null antes do NIVEL_EXPO). Virou a semana: a fita da passada paga sozinha. */
+export function expoDeAgora(s: Save, now: number): Expo | null {
+  if (!expoAberta(s)) return null;
+  const sem = semanaDe(now);
+  if (!s.expo || s.expo.sem !== sem) {
+    const velha = s.expo;
+    const f = velha && fitaDe(velha.crop, velha.kg);
+    if (f) premiar(s, PREMIO_FITA[f]);
+    s.expo = { sem, crop: culturaDaExpo(s, sem), kg: 0 };
+  }
+  return s.expo;
+}
+
+/** Pesa a colheita se for a cultura da exposição. */
+function pesarNaExposicao(s: Save, crop: CropId, sorte: InfoColheita['sorte'], bonus: Bonus[], now: number, rnd: () => number): InfoColheita['expo'] {
+  const e = expoDeAgora(s, now);
+  if (!e || e.crop !== crop) return null;
+  const pct = bonus.reduce((a, b) => a + b.pct, 0);
+  const kg = Math.round(PESO_KG[crop] * (0.85 + 0.3 * rnd()) * (sorte === 'gigante' ? 2.5 : sorte === 'dourada' ? 1.3 : 1) * (1 + pct / 200) * 100) / 100;
+  const recorde = kg > e.kg;
+  if (recorde) e.kg = kg;
+  return { kg, recorde };
 }
