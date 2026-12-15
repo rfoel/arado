@@ -2,6 +2,12 @@
 
 _Gerado de `src/changelog.ts`: não edite à mão._
 
+## 0.19.0 — 2026-12-15
+
+**Vaca gordinha**
+
+- A vaca foi redesenhada de novo: gordinha, de cabeça grande com a cara para a frente, focinho rosa, coleira com sino e pernas grossas que dobram sem emenda. E cada uma procura um canto livre do curral, em vez de se amontoar com as outras.
+
 ## 0.18.0 — 2026-12-15
 
 **Vaca nova e botões maiores**

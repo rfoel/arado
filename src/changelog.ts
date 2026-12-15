@@ -22,8 +22,8 @@ export const NEXT = 'next';
 /** Todas as entradas, a mais nova primeiro (incluindo a NEXT, para os scripts). */
 export const ENTRIES: Release[] = [
   {
-    version: NEXT,
-    date: '',
+    version: '0.19.0',
+    date: '2026-12-15',
     title: 'Vaca gordinha',
     changes: ['A vaca foi redesenhada de novo: gordinha, de cabeça grande com a cara para a frente, focinho rosa, coleira com sino e pernas grossas que dobram sem emenda. E cada uma procura um canto livre do curral, em vez de se amontoar com as outras.'],
   },
