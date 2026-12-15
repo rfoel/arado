@@ -113,7 +113,7 @@ export const LARANJEIRAS: [number, number][] = [[-3.6, -8.6], [0.2, -9.3], [3.9,
 export const CELEIRO: [number, number] = [9.3, -6.8];
 export const CASA: [number, number] = [-9.5, -6];
 /** curral (centro do cercado) e apiário (a colmeia do meio); aparecem quando são construídos */
-export const CURRAL: [number, number] = [9.7, 7.2];
+export const CURRAL: [number, number] = [9.45, 8.4];
 export const APIARIO: [number, number] = [-8.3, 0.8];
 /** moinho e engenho do sítio (2026-12-15), nos gramados dos lados */
 export const FABRICA_LUGAR: Record<FabricaId, [number, number, number]> = { moinho: [15.6, -1.6, -0.8], engenho: [-15.2, -1.0, 0.85] };
@@ -133,8 +133,9 @@ const CAMINHO: [number, number][] = [[-8.3, -4.0], [-7.7, -3.6], [-7.1, -3.9], [
 const BANDEIRINHAS: [number, number][] = [[-7.2, -6.6], [0, -7.3], [7.0, -6.4]];
 /** tamanho da vaca no curral */
 const VACA = 0.86;
-const CURRAL_L = 3.3;
-const CURRAL_P = 2.4;
+// curral maior (2026-12-15, o Rafael: "as vacas estão num espaço muito pequeno"): cinco vacas pastando sem se amontoar
+const CURRAL_L = 4.3;
+const CURRAL_P = 3.1;
 /** passo da vaca, nas medidas do modelo: quanto o casco fica para trás enquanto apoia, a parte da passada em que ele
  * está no chão (andando devagar, sempre três cascos apoiados) e quanto sobe no ar */
 const VACA_PASSO = 0.34;
@@ -339,7 +340,7 @@ export class Fazenda {
 
     // gramados embaixo das construções e das árvores (o resto é palha)
     const gramados: [number, number, number, number][] = [
-      [-10, -6.5, 5.2, 3.6], [10.2, -6.5, 5.6, 3.8], [-10.5, 5.2, 5, 3.6], [10.6, 5.6, 5, 4.6], [0, -12.5, 9, 2.6], [-5.5, 13, 4.5, 3], [6, 14, 4.5, 3], [-17, -4, 3.5, 5], [-15, -0.8, 3, 2.8], [17, -2, 3, 5],
+      [-10, -6.5, 5.2, 3.6], [10.2, -6.5, 5.6, 3.8], [-10.5, 5.2, 5, 3.6], [10.6, 5.6, 5, 4.6], [9.2, 9.5, 6.6, 4.4], [0, -12.5, 9, 2.6], [-5.5, 13, 4.5, 3], [6, 14, 4.5, 3], [-17, -4, 3.5, 5], [-15, -0.8, 3, 2.8], [17, -2, 3, 5],
     ];
     const naGrama = (x: number, z: number) => [...gramados, ...PASTOS].some(([gx, gz, rx, rz]) => ((x - gx) / rx) ** 2 + ((z - gz) / rz) ** 2 < 0.8);
     for (const [x, z, rx, rz] of gramados) por(M.gramado(rx, rz), x, z, 0, 0.03);
@@ -356,7 +357,7 @@ export class Fazenda {
       this.laranjeiras.push({ g, cheia: null });
     }
     const arvores: [number, number][] = [
-      [-14, -11], [-6, -12.5], [-2, -13.5], [3, -13], [14.5, -11.5], [18.5, -5], [15, 4], [14.9, 10.6], [-17.5, -4.5], [-16, 9], [-7, 11], [7, 12], [-4, 15], [5, 17], [-19, -9], [19, -8],
+      [-14, -11], [-6, -12.5], [-2, -13.5], [3, -13], [14.5, -11.5], [18.5, -5], [15, 4], [15.8, 11.8], [-17.5, -4.5], [-16, 9], [-7, 11], [7.4, 13.6], [-4, 15], [5, 17], [-19, -9], [19, -8],
     ];
     for (const [x, z] of arvores) por(M.arvore(), x, z, Math.random() * 6);
     for (const [x, z] of [[-6.5, -5], [6.2, -3.6], [-7, 7.5], [-12.6, -4.2], [12.5, 0], [3, 10], [-3, 10.5], [13, -3.6]]) por(M.arbusto(), x, z, Math.random() * 6);

@@ -83,7 +83,7 @@ cores da paleta `COR` em `src/models.ts`, risquinhos com `risco()`.
   fixo (sorteio com semente): `ESTRADA` (sai da porteira e some na direção `SAIDA`, onde os morros abrem), `CAMPOS`,
   `PASTOS`, mata instanciada (`M.mata`, árvores de poucas faces), casa do vizinho, moinho e duas fileiras de morros
   (`M.serra`; névoa de 45 a 130). Tudo de longe vai numa malha só por tipo e não faz sombra. No mesmo dia: vaca
-  remodelada e maior (`VACA`, curral `CURRAL_L`/`CURRAL_P`) e galinhas menores (`TAM_GALINHA`).
+  remodelada e maior (`VACA`, curral `CURRAL_L`/`CURRAL_P`) (curral aumentado no mesmo dia, o Rafael: "as vacas estão num espaço muito pequeno") e galinhas menores (`TAM_GALINHA`).
 - Vaca (refeita duas vezes em 2026-12-15; o Rafael: "as pernas estão estranhas", "a vaca é outro bicho" que a galinha,
   e depois "ainda está muito feia" para a versão de proporção realista): tem que ser gordinha e simples como a
   galinha, de cabeça grande com a cara para a frente, formas redondas (forma quadrada faz a sombra chapada cair em
