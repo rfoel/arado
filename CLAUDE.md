@@ -68,6 +68,13 @@ cores da paleta `COR` em `src/models.ts`, risquinhos com `risco()`.
   save; pousa em planta crescida e come em `CORVO_COME` se ninguém tocar. Enxada (pedido dele: plantou tudo igual e
   chegou pedido urgente): primeira da bandeja, `acaoPara(..., enxada)` vira `arrancar` (sem devolver a semente; larga
   sozinha em `ENXADA_LARGA`). Quem some por horas perde umas plantas, nunca a roça inteira.
+- Ver e prevenir (2026-12-15, o Rafael: "plantações sumindo sem razão aparente", geada e cobrir "sem indicação
+  visual"; pediu análise pelas heurísticas de Nielsen): toda ameaça tem plaquinha, marca na cena, linha no diário e
+  um jeito de evitar. Diário da roça (`Save.diario`, `Registro`, `anotar`; janela `#diario` no `painel.ts`, plaquinha
+  "perdeu N plantas"). Geada na cena (`geando`: `Ceu.gear`, `M.gelo`, `#geada-tela`) e cobertura (`Save.coberta`,
+  `cobertas`, `M.palha`). Corvo só vem com gesto recente (`CORVO_PARADO` no `main.ts`) e deixa `M.penas`. Proteções
+  nas obras: `joaninha` (`pragaMata`, `JOANINHA_EVITA`) e `latas` (`tempoDoCorvo`, `esperaDoCorvo`). Ameaça nova
+  tem que seguir o mesmo molde. Nos testes, `sitio()` tem semente fixa.
 - Arredores (2026-12-15, o Rafael: "parece que o mundo acaba muito abrupto"): `arredores()` no `scene.ts`, com lugar
   fixo (sorteio com semente): `ESTRADA` (sai da porteira e some na direção `SAIDA`, onde os morros abrem), `CAMPOS`,
   `PASTOS`, mata instanciada (`M.mata`, árvores de poucas faces), casa do vizinho, moinho e duas fileiras de morros

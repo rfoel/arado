@@ -4,7 +4,7 @@
 // melhorias com níveis). Regras em src/rules.ts.
 import { track } from './analytics';
 import { som } from './audio';
-import { MOEDA } from './painel';
+import { DESENHO, MOEDA } from './painel';
 import * as R from './rules';
 import { APIARIO, CASA, CELEIRO, CURRAL, type Fazenda, LARANJEIRAS, NINHO } from './scene';
 
@@ -21,6 +21,8 @@ export const GALINHEIRO_SVG = `<svg viewBox="0 0 24 24"><path d="M6 19v3M18 19v3
 export const CELEIRO_SVG = `<svg viewBox="0 0 24 24"><path d="M3.5 10.5 12 3.5l8.5 7v10h-17z" fill="#cb4a31" ${T}/><path d="M8.5 20.5v-7h7v7z" fill="#fbf1d8" ${T}/><path d="m8.5 13.5 7 7M15.5 13.5l-7 7" ${T} stroke-width="1.5"/></svg>`;
 const S = (d: string) => `<svg viewBox="0 0 24 24">${d}</svg>`;
 export const OBRA_SVG: Record<R.CriacaoId | R.MelhoriaId, string> = {
+  joaninha: DESENHO.joaninha,
+  latas: DESENHO.latas,
   vaca: S(`<path d="M4 7 2 4.5M20 7l2-2.5" ${T}/><path d="M5 8c0-2.5 3-4 7-4s7 1.5 7 4v6c0 3.5-3 6.5-7 6.5S5 17.5 5 14z" fill="#fdf8ea" ${T}/><path d="M13.5 5c2 .5 4 1.5 4.5 4.5-2 0-4-1.5-4.5-4.5z" fill="#3a2a20"/><path d="M7.5 15h9v2.5a3 3 0 0 1-3 3h-3a3 3 0 0 1-3-3z" fill="#f2b8c2" ${T}/><circle cx="10.5" cy="17.3" r=".8" fill="#3a2a20"/><circle cx="13.5" cy="17.3" r=".8" fill="#3a2a20"/><circle cx="9" cy="11" r="1" fill="#3a2a20"/><circle cx="15" cy="11" r="1" fill="#3a2a20"/>`),
   abelha: S(`<path d="M12 3.5c4 0 7 2 7 4.5H5c0-2.5 3-4.5 7-4.5z" fill="#f2b632" ${T}/><path d="M4.5 8h15l-1 4.5h-13zM5.5 12.5h13l-1 4.5h-11zM6.5 17h11l-1 3.5h-9z" fill="#f2b632" ${T}/><path d="M10.5 20.5v-2.5h3v2.5" fill="#3a2a20" ${T} stroke-width="1.4"/><ellipse cx="19" cy="4" rx="1.6" ry="1.2" fill="#f2b632" ${T} stroke-width="1.4"/><path d="M19 2.8c.6-1 1.6-1 2-.4" fill="none" ${T} stroke-width="1.2"/>`),
   regador: S(`<path d="M5 9.5h10v9a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z" fill="#7fb4d8" ${T}/><path d="M15 12l5-5 1.5 1.5" fill="none" ${T}/><path d="M7 9.5c0-3 1.5-4.5 3-4.5s3 1.5 3 4.5" fill="none" ${T}/><path d="M21 4.5l.5 1M22 7.5h1M19.5 3l.2 1" ${T} stroke-width="1.5"/>`),

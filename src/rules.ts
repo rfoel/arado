@@ -160,6 +160,27 @@ export interface Save {
   guia: { k: number; p: number };
   /** as tarefas de hoje (só depois do guia) */
   dia: TarefasDoDia | null;
+  /** plantas cobertas com palha: a geada de `ini` a `fim` não pega (fica até a geada acabar, para a tela mostrar) */
+  coberta?: { ini: number; fim: number } | null;
+  /** diário da roça: o que aconteceu com as plantas (os últimos DIARIO_MAX), do mais antigo ao mais novo */
+  diario?: Registro[];
+}
+
+/**
+ * Uma linha do diário da roça (2026-12-15, o Rafael: "minhas plantações estão sumindo sem razão aparente"): tudo o
+ * que tira ou ameaça planta fica anotado com a hora, para a tela poder dizer o que foi.
+ */
+export interface Registro {
+  t: number;
+  k: 'corvo' | 'praga' | 'espalhou' | 'morreu' | 'joaninha' | 'geada' | 'cobriu';
+  crop?: CropId;
+}
+export const DIARIO_MAX = 14;
+const REGISTROS: Registro['k'][] = ['corvo', 'praga', 'espalhou', 'morreu', 'joaninha', 'geada', 'cobriu'];
+/** registros em que se perdeu uma planta */
+export const perdeu = (r: Registro) => r.k === 'corvo' || r.k === 'morreu';
+function anotar(s: Save, r: Registro) {
+  s.diario = [...(s.diario ?? []), r].sort((a, b) => a.t - b.t).slice(-DIARIO_MAX);
 }
 
 /** canteiros liberados no começo: as duas fileiras da frente, no meio */
@@ -203,6 +224,8 @@ export function novoSitio(now: number): Save {
     criacao: {},
     guia: { k: 0, p: 0 },
     dia: null,
+    coberta: null,
+    diario: [],
   };
 }
 
@@ -309,6 +332,11 @@ export function validar(x: unknown): Save | null {
   const g0 = s.guia as Partial<Save['guia']> | undefined;
   if (g0 && typeof g0.k === 'number' && g0.k >= 0) s.guia = { k: Math.min(OBJETIVOS.length, Math.floor(g0.k)), p: n(g0.p) };
   else s.guia = { k: nivelDe(s.xp).nivel >= 4 ? OBJETIVOS.length : 0, p: 0 };
+  const cb = s.coberta;
+  s.coberta = cb && typeof cb.ini === 'number' && typeof cb.fim === 'number' ? { ini: cb.ini, fim: cb.fim } : null;
+  s.diario = Array.isArray(s.diario)
+    ? s.diario.filter((r) => r && typeof r.t === 'number' && REGISTROS.includes(r.k) && (r.crop === undefined || !!CROP[r.crop])).map((r) => (r.crop ? { t: r.t, k: r.k, crop: r.crop } : { t: r.t, k: r.k })).slice(-DIARIO_MAX)
+    : [];
   const d0 = s.dia;
   s.dia = d0 && typeof d0.dia === 'string' && Array.isArray(d0.lista) && d0.lista.length > 0 && d0.lista.every(tarefaOk) ? { dia: d0.dia, lista: d0.lista, bau: d0.bau ? 1 : 0 } : null;
   return s;
@@ -420,6 +448,16 @@ export function progresso(p: Plot, now: number, chuvas: Chuva[] = []): number {
 /** A chuva de agora (se estiver chovendo). */
 export function chovendo(s: Save, now: number): Chuva | null {
   return s.chuvas.find((c) => !c.geada && c.ini <= now && now < c.fim) ?? null;
+}
+
+/** As plantas estão cobertas com palha (até a geada passar)? */
+export const cobertas = (s: Save, now: number) => (s.coberta && s.coberta.fim > now ? s.coberta : null);
+/** Está geando agora (mesmo com as plantas cobertas)? Volta até quando. */
+export function geando(s: Save, now: number): number | null {
+  const g = s.chuvas.find((c) => c.geada && c.ini <= now && now < c.fim);
+  if (g) return g.fim;
+  const c = cobertas(s, now);
+  return c && c.ini <= now ? c.fim : null;
 }
 
 /** A geada de agora, ou a próxima que já foi anunciada. */
@@ -1085,12 +1123,14 @@ export type Novidade =
   | { tipo: 'praga'; i: number }
   | { tipo: 'espalhou'; i: number }
   | { tipo: 'morreu'; i: number; crop: CropId }
+  | { tipo: 'joaninha' }
   | { tipo: 'geada'; ini: number }
   | { tipo: 'visita'; carta: CartaId }
   | { tipo: 'estacao'; nome: string }
   | { tipo: 'pedidos-novos' };
 
-const protegida = (s: Save, i: number) => vizinhos(i).some((j) => plantaEm(s, j) === 'milho');
+/** Milho do lado: a praga não pega neste canteiro. */
+export const protegida = (s: Save, i: number) => vizinhos(i).some((j) => plantaEm(s, j) === 'milho');
 
 function podePraga(s: Save, i: number, quando: number): boolean {
   const p = s.plots[i];
@@ -1107,7 +1147,7 @@ function visto(s: Save, x: string) {
  */
 export function atualizar(s: Save, now: number): { novidades: Novidade[]; mudou: boolean } {
   const novidades: Novidade[] = [];
-  const antes = JSON.stringify([s.est?.id, s.pedidos?.rodada, s.ev, s.visita, s.plots, s.chuvas.length, s.moedas, s.dia?.dia]);
+  const antes = JSON.stringify([s.est?.id, s.pedidos?.rodada, s.ev, s.visita, s.plots, s.chuvas.length, s.moedas, s.dia?.dia, s.coberta]);
   tarefasDeHoje(s, now);
   const est = s.est?.id;
   estacaoDeAgora(s, now);
@@ -1128,6 +1168,7 @@ export function atualizar(s: Save, now: number): { novidades: Novidade[]; mudou:
       if (!s.rel.includes('estufa')) {
         s.chuvas.push({ ini: ev.quando, fim: ev.quando + GEADA_DURA, mult: 0, geada: 1 });
         visto(s, 'geada');
+        anotar(s, { t: ev.quando, k: 'geada' });
         novidades.push({ tipo: 'geada', ini: ev.quando });
       }
     } else if (ev) {
@@ -1135,13 +1176,20 @@ export function atualizar(s: Save, now: number): { novidades: Novidade[]; mudou:
       if (ev.tipo === 'praga') {
         const rnd = sorteador(s.sorte ^ hashTexto(`praga#${w}`));
         const quantas = s.plots.filter((p) => p.k === 'plantado' && !p.morta).length >= PRAGA_DUPLA ? 2 : 1;
-        for (let k = 0; k < quantas; k++) {
+        // as joaninhas comem a praga antes de ela chegar (se tinha em que chegar)
+        const evitada = sorteador(s.sorte ^ hashTexto(`joaninha#${w}`))() < JOANINHA_EVITA * nivelMelhoria(s, 'joaninha');
+        if (evitada && s.plots.some((_, i) => podePraga(s, i, ev.quando))) {
+          anotar(s, { t: ev.quando, k: 'joaninha' });
+          novidades.push({ tipo: 'joaninha' });
+        }
+        for (let k = 0; k < (evitada ? 0 : quantas); k++) {
           const cand = s.plots.map((_, i) => i).filter((i) => podePraga(s, i, ev.quando));
           if (!cand.length) break;
           const i = cand[Math.floor(rnd() * cand.length)];
           const p = s.plots[i] as Plantado;
           p.praga = ev.quando;
           visto(s, 'praga');
+          anotar(s, { t: ev.quando, k: 'praga', crop: p.crop });
           novidades.push({ tipo: 'praga', i });
         }
       } else if (ev.quando + VISITA_DURA > now) {
@@ -1171,6 +1219,7 @@ export function atualizar(s: Save, now: number): { novidades: Novidade[]; mudou:
         const q = s.plots[j] as Plantado;
         q.praga = quando;
         q.pe = 1;
+        anotar(s, { t: quando, k: 'espalhou', crop: q.crop });
         novidades.push({ tipo: 'espalhou', i: j });
         passou = true;
       });
@@ -1178,11 +1227,13 @@ export function atualizar(s: Save, now: number): { novidades: Novidade[]; mudou:
   }
   // e mata a planta que ficou tempo demais com ela
   s.plots.forEach((p, i) => {
-    if (p.k !== 'plantado' || p.praga === undefined || p.morta || now - p.praga < PRAGA_MATA) return;
+    if (p.k !== 'plantado' || p.praga === undefined || p.morta || now - p.praga < pragaMata(s)) return;
     p.morta = 1;
+    anotar(s, { t: p.praga + pragaMata(s), k: 'morreu', crop: p.crop });
     novidades.push({ tipo: 'morreu', i, crop: p.crop });
   });
-  const depois = JSON.stringify([s.est?.id, s.pedidos?.rodada, s.ev, s.visita, s.plots, s.chuvas.length, s.moedas, s.dia?.dia]);
+  if (s.coberta && s.coberta.fim <= now) s.coberta = null;
+  const depois = JSON.stringify([s.est?.id, s.pedidos?.rodada, s.ev, s.visita, s.plots, s.chuvas.length, s.moedas, s.dia?.dia, s.coberta]);
   return { novidades, mudou: novidades.length > 0 || antes !== depois };
 }
 
@@ -1199,7 +1250,12 @@ export const XP_CORVO = 2;
 export const corvosAbertos = (s: Save) => nivelDe(s.xp).nivel >= NIVEL_CORVO;
 
 /** Quanto falta para o próximo corvo (ms): de 1 a 3 minutos; com o espantalho, o dobro. */
-export const esperaDoCorvo = (s: Save, rnd: () => number = Math.random) => Math.round((60_000 + rnd() * 120_000) * (s.rel.includes('espantalho') ? 2 : 1));
+export const esperaDoCorvo = (s: Save, rnd: () => number = Math.random) =>
+  Math.round((60_000 + rnd() * 120_000) * (s.rel.includes('espantalho') ? 2 : 1) * (1 + LATAS_ESPERA * nivelMelhoria(s, 'latas')));
+/** Quanto o corvo demora para comer depois de pousar (ms): as latas no espantalho dão mais tempo. */
+export const tempoDoCorvo = (s: Save) => CORVO_COME + LATAS_TEMPO * nivelMelhoria(s, 'latas');
+/** Quanto a praga demora para matar a planta (ms): as joaninhas seguram. */
+export const pragaMata = (s: Save) => PRAGA_MATA + JOANINHA_TEMPO * nivelMelhoria(s, 'joaninha');
 
 /** Dá para o corvo pousar aqui: planta viva, sem praga, já grande ou pronta. */
 export function corvoQuer(s: Save, i: number, now: number): boolean {
@@ -1225,6 +1281,7 @@ export function espantar(s: Save): Resultado {
 /** Ninguém espantou: o corvo come a planta e o canteiro fica arado, vazio. */
 export function corvoComeu(s: Save, i: number, now: number): Resultado {
   if (!corvoQuer(s, i, now)) return nao('O corvo não achou nada para comer.');
+  anotar(s, { t: now, k: 'corvo', crop: (s.plots[i] as Plantado).crop });
   s.plots[i] = { k: 'arado' };
   limparChuvas(s, now);
   return ok();
@@ -1240,6 +1297,8 @@ export function cobrir(s: Save, now: number): Resultado {
   const preco = precoCobrir(s);
   if (s.moedas < preco) return nao(`Faltam ${preco - s.moedas} moedas para cobrir as plantas.`);
   s.moedas -= preco;
+  s.coberta = { ini: g.ini, fim: g.fim };
+  anotar(s, { t: now, k: 'cobriu' });
   for (const c of s.chuvas) if (c.geada && c.fim > now) c.fim = Math.max(c.ini, now);
   s.chuvas = s.chuvas.filter((c) => !c.geada || c.fim > c.ini);
   return ok(-preco);
@@ -1788,7 +1847,7 @@ export function servir(s: Save, k: number, now: number): Resultado {
 // que fazer"): melhorias com níveis, cada vez mais caras, que deixam o sítio mais forte, e criações novas que mudam o
 // mapa (curral com vacas que dão leite, apiário com colmeias que dão mel), cada uma com o seu relógio.
 
-export type MelhoriaId = 'regador' | 'adubo' | 'trato' | 'panela' | 'banca';
+export type MelhoriaId = 'regador' | 'adubo' | 'trato' | 'panela' | 'banca' | 'latas' | 'joaninha';
 export interface Melhoria {
   id: MelhoriaId;
   nome: string;
@@ -1809,12 +1868,21 @@ export const PANELA_TEMPO = 0.1;
 export const PANELA_VALOR = 0.1;
 /** banca na feira: +5% em tudo o que se vende do celeiro, por nível */
 export const BANCA = 0.05;
+/** latas no espantalho: os corvos demoram 40% mais para voltar e 4 s a mais para comer, por nível */
+export const LATAS_ESPERA = 0.4;
+export const LATAS_TEMPO = 4000;
+/** joaninhas: por nível, a praga demora 10 min a mais para matar e 12% das vezes nem chega */
+export const JOANINHA_TEMPO = 10 * 60_000;
+export const JOANINHA_EVITA = 0.12;
 export const MELHORIAS: Melhoria[] = [
   { id: 'regador', nome: 'Regador', nivel: 2, efeito: (n) => `As plantas crescem ${Math.round(REGADOR * n * 100)}% mais rápido`, precos: [800, 2500, 6000, 14000, 30000] },
   { id: 'adubo', nome: 'Adubo', nivel: 3, efeito: (n) => `${Math.round(CHANCE_ADUBO * n * 100)}% de chance de colher uma a mais`, precos: [1200, 3500, 8000, 18000, 40000] },
   { id: 'trato', nome: 'Trato dos bichos', nivel: 3, efeito: (n) => `Galinhas, vacas e abelhas produzem ${Math.round(TRATO * n * 100)}% mais rápido`, precos: [1000, 3000, 7000, 15000, 32000] },
   { id: 'panela', nome: 'Panelas de ferro', nivel: 2, efeito: (n) => `Pratos ficam prontos ${Math.round(PANELA_TEMPO * n * 100)}% mais rápido e valem ${Math.round(PANELA_VALOR * n * 100)}% a mais`, precos: [1500, 4000, 9000, 20000, 45000] },
   { id: 'banca', nome: 'Banca na feira', nivel: 4, efeito: (n) => `Tudo o que você vende do celeiro paga ${Math.round(BANCA * n * 100)}% a mais`, precos: [2500, 6000, 13000, 28000, 60000] },
+  // proteção (2026-12-15, o Rafael: "deveria ter alguma forma de prevenir"): baratas no começo, para dar para comprar logo
+  { id: 'joaninha', nome: 'Joaninhas', nivel: 3, efeito: (n) => `A praga nem chega ${Math.round(JOANINHA_EVITA * n * 100)}% das vezes e demora ${Math.round((PRAGA_MATA + JOANINHA_TEMPO * n) / 60_000)} min para matar`, precos: [500, 1500, 4000, 9000, 20000] },
+  { id: 'latas', nome: 'Latas no espantalho', nivel: 4, efeito: (n) => `Os corvos vêm ${Math.round(100 - 100 / (1 + LATAS_ESPERA * n))}% menos e demoram ${(CORVO_COME + LATAS_TEMPO * n) / 1000} s para comer`, precos: [500, 1500, 4000, 9000, 20000] },
 ];
 export const MELHORIA = Object.fromEntries(MELHORIAS.map((m) => [m.id, m])) as Record<MelhoriaId, Melhoria>;
 export const nivelMelhoria = (s: Save, id: MelhoriaId) => s.melhorias[id] ?? 0;

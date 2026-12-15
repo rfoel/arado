@@ -178,6 +178,7 @@ const SEM_SORTE = () => 0.99;
 
 function sitio(now = VERAO) {
   const s = R.novoSitio(now);
+  s.sorte = 11; // fixa: com semente ao acaso, alguns testes de sorteio falhavam de vez em quando
   s.xp = 100_000; // tudo liberado
   s.moedas = 100_000;
   for (let i = 0; i < s.plots.length; i++) s.plots[i] = { k: 'grama' };
@@ -978,4 +979,76 @@ test('corvo: só no nível certo, pousa em planta crescida, espantar dá xp, sen
   const semEle = R.esperaDoCorvo(s, () => 0.5);
   s.rel.push('espantalho');
   assert.equal(R.esperaDoCorvo(s, () => 0.5), semEle * 2);
+});
+
+test('diário da roça: corvo, praga morta e geada coberta ficam anotados; coberta dura até a geada passar', () => {
+  const s = sitio();
+  s.ev = Math.floor((VERAO + 10 * HORA) / R.JANELA_EV);
+  s.moedas = 1000;
+  planta(s, 3, 'melancia', VERAO);
+  planta(s, 0, 'milho', VERAO);
+  const t = VERAO + 1.5 * HORA;
+  assert.ok(R.corvoComeu(s, 3, t).ok);
+  assert.deepEqual(s.diario, [{ t, k: 'corvo', crop: 'melancia' }]);
+  (s.plots[0] as { praga?: number }).praga = t;
+  R.atualizar(s, t + R.PRAGA_MATA + 1);
+  assert.deepEqual(s.diario!.at(-1), { t: t + R.PRAGA_MATA, k: 'morreu', crop: 'milho' });
+  assert.equal(s.diario!.filter(R.perdeu).length, 2);
+  // geada anunciada: cobrir tira a geada do crescimento, mas a tela ainda sabe que está geando e coberto
+  const ini = t + 3 * HORA;
+  s.chuvas.push({ ini, fim: ini + R.GEADA_DURA, mult: 0, geada: 1 });
+  assert.equal(R.cobertas(s, ini - 1000), null);
+  assert.ok(R.cobrir(s, ini - 1000).ok);
+  assert.equal(R.geada(s, ini - 1000), null);
+  assert.deepEqual(R.cobertas(s, ini - 1000), { ini, fim: ini + R.GEADA_DURA });
+  assert.equal(R.geando(s, ini - 1000), null);
+  assert.equal(R.geando(s, ini + 1000), ini + R.GEADA_DURA);
+  assert.equal(s.diario!.at(-1)!.k, 'cobriu');
+  R.atualizar(s, ini + R.GEADA_DURA + 1);
+  assert.equal(s.coberta, null);
+  assert.equal(R.geando(s, ini + R.GEADA_DURA + 1), null);
+  // passa pela validação (vai e volta da nuvem)
+  const v = R.validar(JSON.parse(JSON.stringify(s)))!;
+  assert.deepEqual(v.diario, s.diario);
+  // o diário não cresce sem fim
+  for (let k = 0; k < 40; k++) {
+    s.plots[3] = { k: 'plantado', crop: 'melancia', t: VERAO };
+    R.corvoComeu(s, 3, ini + k);
+  }
+  assert.equal(s.diario!.length, R.DIARIO_MAX);
+});
+
+test('proteções das obras: latas no espantalho afastam o corvo, joaninhas seguram a praga', () => {
+  const s = sitio();
+  const espera = R.esperaDoCorvo(s, () => 0.5);
+  assert.equal(R.tempoDoCorvo(s), R.CORVO_COME);
+  assert.equal(R.pragaMata(s), R.PRAGA_MATA);
+  s.melhorias.latas = 2;
+  assert.equal(R.esperaDoCorvo(s, () => 0.5), Math.round(espera * (1 + 2 * R.LATAS_ESPERA)));
+  assert.equal(R.tempoDoCorvo(s), R.CORVO_COME + 2 * R.LATAS_TEMPO);
+  s.melhorias.joaninha = 3;
+  assert.equal(R.pragaMata(s), R.PRAGA_MATA + 3 * R.JOANINHA_TEMPO);
+  // com joaninhas a planta com praga dura mais
+  s.rel.push('espantalho');
+  s.ev = Math.floor((VERAO + 10 * HORA) / R.JANELA_EV);
+  planta(s, 0, 'milho', VERAO);
+  (s.plots[0] as { praga?: number }).praga = VERAO;
+  assert.deepEqual(R.atualizar(s, VERAO + R.PRAGA_MATA + 1000).novidades, []);
+  assert.equal(R.atualizar(s, VERAO + R.pragaMata(s) + 1000).novidades[0].tipo, 'morreu');
+  // e, no máximo, barra mais da metade das pragas sorteadas
+  const com = R.novoSitio(VERAO);
+  com.xp = 99999;
+  com.melhorias.joaninha = 5;
+  let pragas = 0;
+  let evitadas = 0;
+  for (let w = 0; w < 400; w++) {
+    const jan = Math.floor(VERAO / R.JANELA_EV) + w;
+    com.plots[0] = { k: 'plantado', crop: 'alface', t: jan * R.JANELA_EV - 5 * HORA };
+    com.ev = jan - 1;
+    const { novidades } = R.atualizar(com, (jan + 1) * R.JANELA_EV - 1);
+    pragas += novidades.filter((n) => n.tipo === 'praga').length;
+    evitadas += novidades.filter((n) => n.tipo === 'joaninha').length;
+  }
+  assert.ok(evitadas > pragas, `${evitadas} evitadas, ${pragas} pragas`);
+  assert.ok(pragas > 0);
 });

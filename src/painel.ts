@@ -18,6 +18,9 @@ export const DESENHO = {
   visita: `<svg viewBox="0 0 24 24"><path d="M3 15.5c2-1.6 16-1.6 18 0-2 1.6-16 1.6-18 0z" fill="#dcb078" ${T}/><path d="M7 15c0-5 1.5-8 5-8s5 3 5 8" fill="#e6bf5c" ${T}/><path d="M7.4 12.6c3 .8 6.2.8 9.2 0" fill="none" stroke="#cb4a31" stroke-width="2.4"/><path d="M7.4 12.6c3 .8 6.2.8 9.2 0" fill="none" ${T} stroke-width="1"/></svg>`,
   gigante: `<svg viewBox="0 0 24 24"><path d="m12 2.5 2.7 5.8 6.3.7-4.7 4.3 1.3 6.2L12 16.3l-5.6 3.2 1.3-6.2L3 9l6.3-.7z" fill="#f2b632" ${T}/></svg>`,
   dourada: `<svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="7.5" fill="#f2b632" ${T}/><path d="M12 5.5c0-2 1.5-3 3-3" fill="none" ${T}/><path d="M8.5 11c.6-1.6 2-2.4 3.5-2.4" fill="none" stroke="#fff6c8" stroke-width="2" stroke-linecap="round"/></svg>`,
+  joaninha: `<svg viewBox="0 0 24 24"><path d="M9.5 6 8 3.5M14.5 6 16 3.5" ${T} stroke-width="1.4"/><circle cx="12" cy="13.5" r="7.5" fill="#cb4a31" ${T}/><path d="M6.2 8.8a7.5 7.5 0 0 1 11.6 0z" fill="#3a2a20" ${T}/><path d="M12 8.6V21" ${T} stroke-width="1.4"/><circle cx="8.6" cy="13" r="1.4" fill="#3a2a20"/><circle cx="15.4" cy="13" r="1.4" fill="#3a2a20"/><circle cx="9.4" cy="17.4" r="1.2" fill="#3a2a20"/><circle cx="14.6" cy="17.4" r="1.2" fill="#3a2a20"/></svg>`,
+  latas: `<svg viewBox="0 0 24 24"><path d="M2.5 4.5h19" ${T}/><path d="M8 4.5v4M16 4.5v6" ${T} stroke-width="1.4"/><path d="M5 8.5h6v7H5z" fill="#9aa7b8" ${T}/><path d="M13 10.5h6v8h-6z" fill="#bdb6a6" ${T}/><path d="M5 11h6M13 13.5h6" ${T} stroke-width="1.2"/></svg>`,
+  palha: `<svg viewBox="0 0 24 24"><path d="M12 9V4.5m0 0c-.5-1.6-2-2.2-3.2-2 .2 1.5 1.6 2.2 3.2 2zm0 0c.5-1.6 2-2.2 3.2-2-.2 1.5-1.6 2.2-3.2 2z" fill="#8fd457" ${T} stroke-width="1.4"/><path d="M3 20c1-7 5-11 9-11s8 4 9 11z" fill="#e6bf5c" ${T}/><path d="M8 19l1.5-5M12 19v-6M16 19l-1.5-5" ${T} stroke-width="1.3"/></svg>`,
   semana: `<svg viewBox="0 0 24 24"><path d="M4 6h16v14H4z" fill="#fffaf0" ${T}/><path d="M4 6h16v4H4z" fill="#cb4a31" ${T}/><path d="M8 4v4M16 4v4" ${T}/><path d="m8.5 15 2.3 2.3 4.7-4.8" fill="none" stroke="#3f8f3a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
 };
 
@@ -46,7 +49,14 @@ export interface Jogo {
   aviso(txt: string, bom?: boolean): void;
   /** ícones (data url) das culturas */
   icones: Record<string, string>;
+  /** o corvo pousado agora: quanto falta para comer (ms), ou null */
+  corvo(): number | null;
+  abrirObras(): void;
 }
+
+/** até quando o diário já foi lido (só neste aparelho) */
+const DIARIO_VISTO = 'arado:diario-visto';
+const diarioVisto = () => Number(localStorage.getItem(DIARIO_VISTO)) || 0;
 
 const hora = (ms: number) => new Date(ms).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 const relogio = (ms: number) => {
@@ -54,14 +64,27 @@ const relogio = (ms: number) => {
   return seg >= 3600 ? R.fmtTempo(seg) : `${Math.floor(seg / 60)}:${String(seg % 60).padStart(2, '0')}`;
 };
 
+/** "agora", "há 5 min", "14:32" ou "ontem 14:32" */
+function quando(t: number, now: number): string {
+  const min = Math.round((now - t) / 60_000);
+  if (t > now) return `às ${hora(t)}`;
+  if (min < 1) return 'agora';
+  if (min < 60) return `há ${min} min`;
+  return new Date(t).toDateString() === new Date(now).toDateString() ? hora(t) : `${new Date(t).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} ${hora(t)}`;
+}
+
 export class Painel {
   /** o evento aberto na janela de evento */
-  private evento: 'geada' | 'visita' | null = null;
+  private evento: 'geada' | 'visita' | 'coberta' | null = null;
 
   constructor(private jogo: Jogo) {
     $('btn-pedidos').onclick = () => this.abrirPedidos();
     $('btn-caderno').onclick = () => this.abrirCaderno();
     $('btn-evento').onclick = () => this.confirmarEvento();
+    $('btn-diario-obras').onclick = () => {
+      $('diario').hidden = true;
+      this.jogo.abrirObras();
+    };
   }
 
   private falhou(r: R.Resultado): r is { ok: false; motivo: string } {
@@ -164,9 +187,9 @@ export class Painel {
     const VISTOS: [string, string, string][] = [
       ['gigante', 'Colheita gigante', 'Vale o triplo. Morango do lado dobra a chance.'],
       ['dourada', 'Colheita dourada', 'Rara: vale cinco vezes.'],
-      ['praga', 'Praga', 'Toque na planta para tirar: em uma hora ela mata a planta. Milho do lado protege.'],
-      ['corvo', 'Corvo', 'Pousa numa planta crescida enquanto você joga. Toque nele para espantar antes que coma.'],
-      ['geada', 'Geada', 'Para tudo por uma hora. Dá para cobrir as plantas.'],
+      ['praga', 'Praga', `Toque na planta para tirar: em ${Math.round(R.pragaMata(s) / 60_000)} min ela mata a planta. Milho do lado e joaninhas (nas obras) protegem.`],
+      ['corvo', 'Corvo', `Pousa numa planta crescida enquanto você joga. Toque nele em ${R.tempoDoCorvo(s) / 1000} s para espantar. Latas no espantalho (nas obras) afastam.`],
+      ['geada', 'Geada', 'Nada cresce por meia hora. Toque na plaquinha da geada para cobrir as plantas com palha.'],
       ['visita', 'Viajante', 'Passa na porteira com uma carta barata.'],
     ];
     const vistos = VISTOS.map(([id, nome, txt]) => {
@@ -181,9 +204,13 @@ export class Painel {
       </section>
       <h4>Ferramentas</h4><ul class="lista-caderno">${rel}</ul>
       <h4>Culturas e vizinhança</h4><ul class="lista-caderno">${culturas}</ul>
-      <h4>Acontecimentos</h4><ul class="lista-caderno">${vistos}</ul>`;
+      <h4>Acontecimentos <button class="link" id="btn-diario">ver o diário da roça</button></h4><ul class="lista-caderno">${vistos}</ul>`;
     const b = document.getElementById('btn-escolher');
     if (b) b.onclick = () => this.abrirEscolha();
+    $('btn-diario').onclick = () => {
+      $('caderno').hidden = true;
+      this.abrirDiario();
+    };
   }
 
   // ---------- escolha de ferramenta ----------
@@ -213,22 +240,76 @@ export class Painel {
     $('escolha').hidden = false;
   }
 
+  // ---------- diário da roça ----------
+
+  /** O que aconteceu com as plantas (corvo, praga, geada) e como se proteger de cada coisa. */
+  abrirDiario() {
+    som.clique();
+    const s = this.jogo.save();
+    const now = Date.now();
+    const visto = diarioVisto();
+    const nome = (r: R.Registro) => (r.crop ? `${R.CROP[r.crop].g} ${R.CROP[r.crop].nome.toLowerCase()}` : 'uma planta');
+    const linhas = [...(s.diario ?? [])]
+      .filter((r) => r.t <= now || r.k === 'geada')
+      .reverse()
+      .slice(0, 6)
+      .map((r) => {
+        const [svg, titulo, txt] = (
+          {
+            corvo: [DESENHO.corvo, `Um corvo comeu ${nome(r)}`, 'Ninguém tocou nele a tempo. O canteiro ficou arado: é só plantar de novo.'],
+            praga: [DESENHO.praga, `Praga n${nome(r)}`, 'Tocar na planta tira a praga.'],
+            espalhou: [DESENHO.praga, `A praga passou para ${nome(r)}`, 'Ficou meia hora sem ninguém tirar da planta do lado.'],
+            morreu: [DESENHO.praga, `A praga matou ${nome(r)}`, 'Ficou tempo demais com praga. A planta seca fica no canteiro até você arrancar.'],
+            joaninha: [DESENHO.joaninha, 'As joaninhas comeram uma praga', 'Ela nem chegou nas plantas.'],
+            geada: [DESENHO.geada, r.t > now ? 'Vem geada' : 'Geada', r.t > now ? 'Dá para cobrir as plantas antes.' : 'Enquanto ela dura nada cresce, mas nenhuma planta morre.'],
+            cobriu: [DESENHO.palha, 'Você cobriu as plantas com palha', 'A geada não pegou.'],
+          } as Record<R.Registro['k'], [string, string, string]>
+        )[r.k];
+        return `<li class="${R.perdeu(r) ? 'perda' : ''}${r.t > visto ? ' nova' : ''}">${svg}<span><time>${quando(r.t, now)}</time><b>${titulo}</b><small>${txt}</small></span></li>`;
+      })
+      .join('');
+    const lv = (id: R.MelhoriaId) => {
+      const n = R.nivelMelhoria(s, id);
+      const m = R.MELHORIA[id];
+      if (R.nivelDe(s.xp).nivel < m.nivel) return `${m.nome}: libera no nível ${m.nivel}.`;
+      return n ? `${m.nome} no nível ${n}: ${m.efeito(n).replace(/^./, (c) => c.toLowerCase())}.` : `Você ainda não tem ${m.nome.toLowerCase()} (nas obras).`;
+    };
+    const estufa = s.rel.includes('estufa');
+    const protecao = `
+      <li>${DESENHO.corvo}<span><b>Corvo</b><small>Só vem enquanto você está mexendo no jogo. Pousa numa planta crescida e come em ${R.tempoDoCorvo(s) / 1000} s: toque nele para espantar. ${lv('latas')}</small></span></li>
+      <li>${DESENHO.praga}<span><b>Praga</b><small>Toque na planta para tirar. Em 30 min passa para uma vizinha e em ${Math.round(R.pragaMata(s) / 60_000)} min mata. Planta com milho do lado nunca pega. ${lv('joaninha')}</small></span></li>
+      <li>${DESENHO.geada}<span><b>Geada</b><small>${estufa ? 'Com a estufinha, a geada não pega no seu sítio.' : 'É avisada antes numa plaquinha azul: toque nela para cobrir as plantas com palha. Sem cobrir, nada cresce por meia hora, mas nenhuma planta morre.'}</small></span></li>`;
+    $('diario-corpo').innerHTML = `
+      ${linhas ? `<ul class="lista-caderno diario-lista">${linhas}</ul>` : '<p class="diario-vazio">Nada aconteceu com as suas plantas por enquanto.</p>'}
+      <h4>Como se proteger</h4><ul class="lista-caderno diario-lista">${protecao}</ul>`;
+    localStorage.setItem(DIARIO_VISTO, String(now));
+    $('diario').hidden = false;
+    track('diario_aberto');
+    this.desenhar();
+  }
+
   // ---------- acontecimentos ----------
 
-  private abrirEvento(qual: 'geada' | 'visita') {
+  private abrirEvento(qual: 'geada' | 'visita' | 'coberta') {
     const s = this.jogo.save();
     const now = Date.now();
     this.evento = qual;
     som.clique();
     const corpo = $('evento-corpo');
     const btn = $<HTMLButtonElement>('btn-evento');
-    if (qual === 'geada') {
+    btn.hidden = qual === 'coberta';
+    if (qual === 'coberta') {
+      const c = R.cobertas(s, now);
+      if (!c) return;
+      corpo.innerHTML = `<div class="evento-arte">${DESENHO.palha}</div><h2>Plantas cobertas</h2>
+        <p>${c.ini > now ? `A geada chega às ${hora(c.ini)} e vai até as ${hora(c.fim)}` : `A geada vai até as ${hora(c.fim)}`}, mas a palha protege: tudo continua crescendo. Ela sai sozinha quando a geada passar.</p>`;
+    } else if (qual === 'geada') {
       const g = R.geada(s, now);
       if (!g) return;
       const preco = R.precoCobrir(s);
       const agora = g.ini <= now;
       corpo.innerHTML = `<div class="evento-arte">${DESENHO.geada}</div><h2>${agora ? 'Geada!' : `Geada às ${hora(g.ini)}`}</h2>
-        <p>${agora ? `Até as ${hora(g.fim)} nada cresce.` : `Das ${hora(g.ini)} às ${hora(g.fim)} nada vai crescer.`} Cobrindo as plantas com palha, a geada não pega.</p>`;
+        <p>${agora ? `Até as ${hora(g.fim)} nada cresce.` : `Das ${hora(g.ini)} às ${hora(g.fim)} nada vai crescer.`} Nenhuma planta morre de geada: ela só para o crescimento. Cobrindo as plantas com palha, a geada não pega.</p>`;
       btn.innerHTML = `Cobrir · ${MOEDA}${preco}`;
       btn.disabled = s.moedas < preco;
     } else {
@@ -251,7 +332,7 @@ export class Painel {
       if (this.falhou(R.cobrir(s, now))) return;
       som.comprar();
       track('geada_coberta', { preco });
-      this.jogo.aviso('Plantas cobertas: a geada não vai pegar.', true);
+      this.jogo.aviso('Plantas cobertas com palha: a geada não vai pegar.', true);
     } else if (this.evento === 'visita') {
       const carta = s.visita?.carta;
       if (this.falhou(R.comprarVisita(s, now))) return;
@@ -268,14 +349,21 @@ export class Painel {
     const s = this.jogo.save();
     const now = Date.now();
     const chips: { k: string; svg: string; txt: string; tipo: string; acao?: () => void }[] = [];
+    // o que tem menos tempo vem primeiro: o corvo
+    const resta = this.jogo.corvo();
+    if (resta !== null) chips.push({ k: 'corvo', svg: DESENHO.corvo, tipo: 'ruim pulsa', txt: `corvo na roça · ${Math.max(0, Math.ceil(resta / 1000))} s`, acao: () => this.abrirDiario() });
+    const perdas = (s.diario ?? []).filter((r) => R.perdeu(r) && r.t > diarioVisto() && r.t <= now).length;
+    if (perdas) chips.push({ k: 'diario', svg: DESENHO.corvo, tipo: 'ruim', txt: `${perdas === 1 ? 'perdeu 1 planta' : `perdeu ${perdas} plantas`} · ver por quê`, acao: () => this.abrirDiario() });
+    const cob = R.cobertas(s, now);
+    if (cob) chips.push({ k: 'coberta', svg: DESENHO.palha, tipo: 'bom', txt: cob.ini > now ? `cobertas · geada às ${hora(cob.ini)}` : `cobertas · geada ${relogio(cob.fim - now)}`, acao: () => this.abrirEvento('coberta') });
     const g = R.geada(s, now);
-    if (g) chips.push({ k: 'geada', svg: DESENHO.geada, tipo: 'frio', txt: g.ini <= now ? `geada · ${relogio(g.fim - now)}` : `geada às ${hora(g.ini)}`, acao: () => this.abrirEvento('geada') });
+    if (g) chips.push({ k: 'geada', svg: DESENHO.geada, tipo: 'frio', txt: g.ini <= now ? `geada · ${relogio(g.fim - now)} · cobrir` : `geada às ${hora(g.ini)} · cobrir`, acao: () => this.abrirEvento('geada') });
     if (s.visita && s.visita.fim > now) chips.push({ k: 'visita', svg: DESENHO.visita, tipo: '', txt: `viajante · ${relogio(s.visita.fim - now)}`, acao: () => this.abrirEvento('visita') });
     const comPraga = s.plots.filter((p): p is Extract<R.Plot, { k: 'plantado' }> => p.k === 'plantado' && p.praga !== undefined && !p.morta);
     const pragas = comPraga.length;
     // quanto falta para a primeira morrer: é o que dá pressa
-    const mata = Math.max(0, Math.min(...comPraga.map((p) => p.praga! + R.PRAGA_MATA - now)));
-    if (pragas) chips.push({ k: 'praga', svg: DESENHO.praga, tipo: 'ruim', txt: `${pragas === 1 ? 'praga' : `praga em ${pragas}`} · mata em ${relogio(mata)}` });
+    const mata = Math.max(0, Math.min(...comPraga.map((p) => p.praga! + R.pragaMata(s) - now)));
+    if (pragas) chips.push({ k: 'praga', svg: DESENHO.praga, tipo: 'ruim', txt: `${pragas === 1 ? 'praga' : `praga em ${pragas}`} · mata em ${relogio(mata)}`, acao: () => this.abrirDiario() });
     if (s.escolha) chips.push({ k: 'escolha', svg: DESENHO.semana, tipo: 'bom', txt: 'escolher ferramenta', acao: () => this.abrirEscolha() });
     const box = $('avisos-roca');
     const chaves = chips.map((c) => c.k).join(',');

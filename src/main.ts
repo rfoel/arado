@@ -312,7 +312,8 @@ function desenharFicha() {
 // ---------- avisos e efeitos ----------
 
 let avisoTimer = 0;
-function aviso(txt: string, bom = false) {
+/** `fica`: quanto tempo na tela (ms); perda de planta fica mais, para dar tempo de ler. */
+function aviso(txt: string, bom = false, fica = bom ? 3200 : 2600) {
   const el = $('aviso');
   el.textContent = txt;
   el.classList.toggle('bom', bom);
@@ -321,7 +322,7 @@ function aviso(txt: string, bom = false) {
   void el.offsetWidth;
   el.style.animation = '';
   clearTimeout(avisoTimer);
-  avisoTimer = window.setTimeout(() => (el.hidden = true), bom ? 3200 : 2200);
+  avisoTimer = window.setTimeout(() => (el.hidden = true), fica);
 }
 
 function flutua(i: number, txt: string, cls: string, atraso = 0, dy = 0) {
@@ -575,7 +576,9 @@ function desenharDica() {
     case 'plantar': {
       const bonus = R.bonusDe(save, dicaDe, save.semente, now);
       const adianto = R.adiantoPlantio(save, dicaDe, now);
-      html = `Plantar ${R.CROP[save.semente].nome.toLowerCase()} <span class="apagado">· ${R.custoPlantio(save, save.semente) || 'grátis'}</span>${linhaBonus(bonus, 'na venda')}${linhaBonus(adianto, 'mais rápido')}`;
+      const comeu = comidos.get(dicaDe);
+      const rastro = comeu && now - comeu.t < RASTRO ? `<small class="bonus ruim">um corvo comeu ${R.CROP[comeu.crop].g} ${R.CROP[comeu.crop].nome.toLowerCase()} daqui</small>` : '';
+      html = `Plantar ${R.CROP[save.semente].nome.toLowerCase()} <span class="apagado">· ${R.custoPlantio(save, save.semente) || 'grátis'}</span>${linhaBonus(bonus, 'na venda')}${linhaBonus(adianto, 'mais rápido')}${rastro}`;
       break;
     }
     case 'colher':
@@ -587,7 +590,7 @@ function desenharDica() {
       break;
     case 'tratar':
       if (p.k === 'plantado') {
-        const resta = Math.max(1, Math.ceil(((p.praga ?? now) + R.PRAGA_MATA - now) / 1000));
+        const resta = Math.max(1, Math.ceil(((p.praga ?? now) + R.pragaMata(save) - now) / 1000));
         html = `Praga n${R.CROP[p.crop].g} ${R.CROP[p.crop].nome.toLowerCase()}! <span class="apagado">· toque para tirar</span><small class="bonus ruim">mata a planta em ${R.fmtTempo(resta)}</small>`;
       }
       break;
@@ -601,7 +604,8 @@ function desenharDica() {
       if (p.k === 'plantado') {
         const g = R.geada(save, now);
         const parada = g && g.ini <= now;
-        html = `${R.CROP[p.crop].nome} <span class="apagado">· ${parada ? 'parada pela geada' : `falta ${R.fmtTempo(R.falta(p, now, save.chuvas))}`}</span><div class="barrinha"><i style="width:${R.progresso(p, now, save.chuvas) * 100}%"></i></div>`;
+        const notas = [R.cobertas(save, now) ? 'coberta com palha: a geada não pega' : parada ? 'toque na plaquinha da geada para cobrir' : '', R.protegida(save, dicaDe) ? 'milho do lado: a praga não pega' : ''].filter(Boolean);
+        html = `${R.CROP[p.crop].nome} <span class="apagado">· ${parada ? 'parada pela geada' : `falta ${R.fmtTempo(R.falta(p, now, save.chuvas))}`}</span><div class="barrinha"><i style="width:${R.progresso(p, now, save.chuvas) * 100}%"></i></div>${notas.map((n) => `<small class="bonus${n.startsWith('toque') ? ' ruim' : ''}">${n}</small>`).join('')}`;
       }
       break;
   }
@@ -732,6 +736,8 @@ $('btn-recomecar').onclick = () => {
 /** Troca o sítio inteiro (recomeçar, ou o da conta ao entrar ou vindo de outro aparelho). */
 function trocarSitio(novo: R.Save) {
   save = novo;
+  for (const i of comidos.keys()) fazenda.penas(i, false);
+  comidos.clear();
   esconderFicha();
   som.ligar(save.som);
   salvar();
@@ -782,6 +788,8 @@ const painel = new Painel({
   },
   aviso,
   icones,
+  corvo: () => (corvo.i >= 0 ? corvo.resta : null),
+  abrirObras: () => tarefas.abrirObras(),
 });
 
 const tarefas = new Tarefas({
@@ -838,11 +846,16 @@ function contar(ns: R.Novidade[]) {
       case 'espalhou':
         txt.push('A praga passou para a planta do lado.');
         break;
+      case 'joaninha':
+        txt.push('As joaninhas comeram uma praga antes de ela chegar.');
+        bom = true;
+        break;
       case 'morreu':
         mortas.push(n.crop);
         break;
       case 'geada':
-        txt.push(n.ini > Date.now() ? `Vem geada às ${new Date(n.ini).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}. Dá para cobrir as plantas.` : 'Geada! Nada cresce por um tempo.');
+        // a que já começou é contada pelo clima()
+        if (n.ini > Date.now()) txt.push(`Vem geada às ${new Date(n.ini).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}. Toque na plaquinha azul para cobrir as plantas.`);
         break;
       case 'visita':
         txt.push('Um viajante parou na porteira com uma carta.');
@@ -862,14 +875,24 @@ function contar(ns: R.Novidade[]) {
     bom = false;
     som.erro();
   }
-  if (txt.length) aviso(txt.join(' '), bom);
+  if (txt.length) aviso(txt.join(' '), bom, mortas.length ? 6000 : undefined);
 }
 
 // ---------- corvos ----------
 
 // Só com o jogo aberto e a roça na tela: um corvo pousa numa planta crescida e, se ninguém tocar nele em
 // R.CORVO_COME, come. O relógio dele para com janela aberta (ninguém perde planta lendo o caderno).
-const corvo = { i: -1, resta: 0, proximo: Date.now() + R.esperaDoCorvo(save) };
+const corvo = { i: -1, resta: 0, total: R.CORVO_COME, proximo: Date.now() + R.esperaDoCorvo(save) };
+/** onde o corvo comeu há pouco (para a dica do canteiro e as penas): só enquanto o jogo está aberto */
+const comidos = new Map<number, { t: number; crop: R.CropId }>();
+const RASTRO = 10 * 60_000;
+/**
+ * Último gesto de quem joga. Sem ninguém mexendo há CORVO_PARADO, o corvo não vem: deixar o jogo aberto e sair de
+ * perto não pode custar a roça (era o que fazia planta "sumir sem razão").
+ */
+let ultimoGesto = Date.now();
+const CORVO_PARADO = 45_000;
+for (const ev of ['pointerdown', 'pointermove', 'keydown', 'wheel'] as const) addEventListener(ev, () => (ultimoGesto = Date.now()), { passive: true, capture: true });
 const corvoEl = $('corvo');
 function corvoSai() {
   corvo.i = -1;
@@ -904,10 +927,13 @@ function corvos(dt: number) {
     corvoSai();
     if (p.k !== 'plantado' || !R.corvoComeu(save, i, now).ok) return;
     const c = R.CROP[p.crop];
-    aviso(`O corvo comeu ${c.g} ${c.nome.toLowerCase()}. Da próxima, toque nele para espantar.`);
+    aviso(`Um corvo comeu ${c.g} ${c.nome.toLowerCase()}. Da próxima, toque nele para espantar.`, false, 6000);
     som.erro();
     fazenda.poeira(i, [0x34303c, 0x7fae3c, 0x9a6a40], 14, 1.1);
     fazenda.sync(save, now, i);
+    comidos.set(i, { t: now, crop: p.crop });
+    fazenda.penas(i, true);
+    painel.desenhar();
     track('corvo_comeu', { cultura: p.crop });
     salvar();
     hud();
@@ -920,6 +946,11 @@ function corvos(dt: number) {
     return;
   }
   if (arrasto || now < corvo.proximo) return;
+  // ninguém mexendo: o corvo espera a pessoa voltar
+  if (now - ultimoGesto > CORVO_PARADO) {
+    corvo.proximo = now + 10_000;
+    return;
+  }
   const i = R.pousarCorvo(save, now);
   if (i < 0) {
     corvo.proximo = now + 15_000;
@@ -928,7 +959,7 @@ function corvos(dt: number) {
   const p = save.plots[i] as Extract<R.Plot, { k: 'plantado' }>;
   const c = R.CROP[p.crop];
   corvo.i = i;
-  corvo.resta = R.CORVO_COME;
+  corvo.resta = corvo.total = R.tempoDoCorvo(save);
   fazenda.corvoVem(i);
   som.corvo();
   if (dicaDe === i) esconderDica();
@@ -944,8 +975,8 @@ function corvos(dt: number) {
     if (p) {
       corvoEl.style.left = `${p.x}px`;
       corvoEl.style.top = `${p.y}px`;
-      corvoEl.querySelector<HTMLElement>('i')!.style.width = `${Math.max(0, (corvo.resta / R.CORVO_COME) * 100)}%`;
-      corvoEl.classList.toggle('acabando', corvo.resta < R.CORVO_COME * 0.35);
+      corvoEl.querySelector<HTMLElement>('i')!.style.width = `${Math.max(0, (corvo.resta / corvo.total) * 100)}%`;
+      corvoEl.classList.toggle('acabando', corvo.resta < corvo.total * 0.35);
     }
   }
   requestAnimationFrame(seguirCorvo);
@@ -957,6 +988,30 @@ function clima() {
   const forca = ch ? (ch.mult >= 3 ? 1 : 0.6) : 0;
   fazenda.ceu.chover(forca);
   som.chuva(forca);
+  geada();
+}
+
+/** A geada na cena (céu frio, flocos, beirada da tela branca) e o aviso de quando ela chega e de quando passa. */
+let geava: boolean | null = null;
+function geada() {
+  const now = Date.now();
+  const ate = R.geando(save, now);
+  const geando = ate !== null;
+  fazenda.ceu.gear(geando ? 1 : 0);
+  document.body.classList.toggle('geando', geando);
+  // as penas do corvo não ficam para sempre
+  for (const [i, c] of comidos)
+    if (now - c.t > RASTRO) {
+      comidos.delete(i);
+      fazenda.penas(i, false);
+    }
+  if (geava !== null && geava !== geando && $('abertura').hidden) {
+    const hora = (ms: number) => new Date(ms).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    if (!geando) aviso('A geada passou: as plantas voltaram a crescer.', true);
+    else if (R.cobertas(save, now)) aviso(`A geada chegou, mas as plantas estão cobertas: tudo continua crescendo.`, true, 4500);
+    else aviso(`A geada chegou: nada cresce até as ${hora(ate)}. Toque na plaquinha azul para cobrir as plantas.`, false, 6000);
+  }
+  geava = geando;
 }
 for (const el of document.querySelectorAll<HTMLElement>('.overlay')) {
   // click, não pointerdown: arrastar o dedo para rolar a janela não pode fechá-la

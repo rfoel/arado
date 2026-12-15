@@ -1461,6 +1461,60 @@ export function laranjeira(frutas: boolean): THREE.Object3D {
   });
 }
 
+/** Geada no canteiro: placas brancas de gelo na terra e cristais espetados. */
+export function gelo(): THREE.Object3D {
+  return proto('gelo', 3, () => {
+    const g = new THREE.Group();
+    const branco = 0xf2fafe;
+    const azul = 0xbfe0f2;
+    for (let k = 0; k < 6; k++) {
+      const a = k * 1.05 + rnd(-0.3, 0.3);
+      const d = rnd(0.28, 0.6);
+      const r = rnd(0.16, 0.27);
+      p(g, GEO.sph, k % 2 ? branco : azul, [Math.cos(a) * d, SOLO + 0.01, Math.sin(a) * d], [r, 0.035, r * rnd(0.7, 1)]);
+    }
+    for (let k = 0; k < 5; k++) {
+      const a = k * 1.26 + rnd(-0.3, 0.3);
+      const d = rnd(0.42, 0.66);
+      const h = rnd(0.16, 0.3);
+      p(g, GEO.cone, k % 2 ? azul : branco, [Math.cos(a) * d, SOLO + h / 2, Math.sin(a) * d], [0.05, h, 0.05], [rnd(-0.25, 0.25), 0, rnd(-0.25, 0.25)]);
+    }
+    return bake(g, CONTORNO_FINO, false);
+  });
+}
+
+/** Planta coberta para a geada: palha forrando o canteiro e feixes amarrados em volta do pé. */
+export function palha(): THREE.Object3D {
+  return proto('palha', 3, () => {
+    const g = new THREE.Group();
+    p(g, placa(1.3, 1.3, 0.07, 0.4), COR.palha, [0, SOLO + 0.02, 0], [1, 1, 1]);
+    for (let k = 0; k < 12; k++) risco(g, COR.palhaEscura, [rnd(-0.5, 0.5), SOLO + 0.062, rnd(-0.5, 0.5)], [rnd(0.2, 0.34), 0.016, 0.022], [0, rnd(0, 3.1), 0]);
+    for (let k = 0; k < 4; k++) {
+      const a = k * 1.57 + 0.6;
+      const x = Math.cos(a) * 0.5;
+      const z = Math.sin(a) * 0.5;
+      // feixe inclinado para o pé da planta, com a amarra
+      const incl: V3 = [Math.sin(a) * -0.35, 0, Math.cos(a) * 0.35];
+      p(g, GEO.cone, COR.palha, [x, SOLO + 0.2, z], [0.13, 0.4, 0.13], incl);
+      p(g, GEO.cyl, COR.vermelho, [x * 0.97, SOLO + 0.24, z * 0.97], [0.075, 0.035, 0.075], incl).userData.noOutline = true;
+    }
+    return bake(g, CONTORNO_FINO, false);
+  });
+}
+
+/** Penas pretas no canteiro: o corvo comeu a planta daqui. */
+export function penas(): THREE.Object3D {
+  const g = new THREE.Group();
+  for (const [x, z, a] of [[-0.25, 0.1, 0.4], [0.2, -0.15, 2.1], [0.05, 0.3, 4]]) {
+    const f = new THREE.Group();
+    f.position.set(x, SOLO + 0.04, z);
+    f.rotation.set(-1.35, a, 0);
+    p(f, GEO.folhaReta, 0x4b4658, [0, 0, 0], [0.2, 0.42, 0.42]);
+    g.add(f);
+  }
+  return bake(g, CONTORNO_FINO, false);
+}
+
 /** Lagartas verdes em cima da planta com praga (e uma nuvenzinha de mosquitos). */
 export function bichos(): THREE.Object3D {
   const g = new THREE.Group();

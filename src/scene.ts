@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { col } from './toon';
-import { arvorePronta, bichos, COLS, type CriacaoId, dormindo, estagio, horaDoJogo, ACORDA, DORME, ovosNoNinho, ROWS, type CropId, type Save } from './rules';
+import { arvorePronta, bichos, cobertas, geando, COLS, type CriacaoId, dormindo, estagio, horaDoJogo, ACORDA, DORME, ovosNoNinho, ROWS, type CropId, type Save } from './rules';
 import { Ceu } from './ceu';
 import * as M from './models';
 
@@ -18,6 +18,11 @@ interface Vista {
   pronta: boolean;
   brilho?: THREE.Object3D;
   bichos?: THREE.Object3D;
+  /** por cima do canteiro plantado: gelo da geada ou palha de quando está coberto */
+  capa?: THREE.Object3D;
+  capaKey?: string;
+  /** penas que o corvo deixou */
+  penas?: THREE.Object3D;
   fase: number;
 }
 
@@ -907,6 +912,8 @@ export class Fazenda {
       l.g.add(o);
       if (antes !== null) this.pulo(o, 0.4);
     });
+    const coberto = !!cobertas(s, now);
+    const frio = geando(s, now) !== null;
     for (let i = 0; i < this.vistas.length; i++) {
       const v = this.vistas[i];
       const p = s.plots[i];
@@ -949,6 +956,20 @@ export class Fazenda {
           v.bichos = undefined;
         }
       }
+      // geada: palha nas cobertas, gelo nas outras (a morta fica como está)
+      const capaKey = p.k === 'plantado' && !morta ? (coberto ? 'palha' : frio ? 'gelo' : '') : '';
+      if (capaKey !== (v.capaKey ?? '')) {
+        if (v.capa) v.g.remove(v.capa);
+        v.capa = capaKey ? (capaKey === 'palha' ? M.palha() : M.gelo()) : undefined;
+        if (v.capa) {
+          v.capa.rotation.y = Math.floor(v.fase) * (Math.PI / 2);
+          v.g.add(v.capa);
+          if (!primeira) this.pulo(v.capa, 0.4);
+        }
+        v.capaKey = capaKey;
+      }
+      // plantou de novo onde o corvo comeu: as penas somem
+      if (v.penas && p.k === 'plantado') this.penas(i, false);
       const pronta = est === 3 && !praga && !morta;
       if (pronta !== v.pronta) {
         v.pronta = pronta;
@@ -961,6 +982,14 @@ export class Fazenda {
         }
       }
     }
+  }
+
+  /** Penas no canteiro em que o corvo comeu (somem quando se planta de novo, ou com `on` falso). */
+  penas(i: number, on: boolean) {
+    const v = this.vistas[i];
+    if (v.penas) v.g.remove(v.penas);
+    v.penas = on ? M.penas() : undefined;
+    if (v.penas) v.g.add(v.penas);
   }
 
   /** Índice do canteiro sob o ponto da tela, ou -1. */

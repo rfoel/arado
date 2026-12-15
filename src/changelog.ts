@@ -22,6 +22,19 @@ export const NEXT = 'next';
 /** Todas as entradas, a mais nova primeiro (incluindo a NEXT, para os scripts). */
 export const ENTRIES: Release[] = [
   {
+    version: NEXT,
+    date: '',
+    title: 'Dá para ver a geada, saber o que comeu a planta e se proteger',
+    changes: [
+      'Planta não some mais sem explicação. O diário da roça anota tudo o que acontece com as plantas (corvo, praga, geada), com a hora. Quando você perde uma planta, aparece uma plaquinha "perdeu 1 planta · ver por quê"; ele também fica no caderno.',
+      'O corvo só vem enquanto você está mexendo no jogo: deixar a tela aberta e sair de perto não custa mais a roça. Enquanto ele está pousado, uma plaquinha conta os segundos, e onde ele comeu ficam penas no canteiro.',
+      'A geada agora aparece: o céu esfria, caem flocos, a beirada da tela embranquece e o gelo cobre os canteiros plantados. O jogo avisa quando ela chega e quando passa. Ela só para o crescimento, nunca mata planta.',
+      'Cobrir as plantas também aparece: a palha fica nos canteiros até a geada passar e a plaquinha verde "cobertas" mostra quanto falta.',
+      'Duas proteções novas nas obras: Joaninhas (parte das pragas nem chega, e a praga demora mais para matar) e Latas no espantalho (os corvos vêm menos e demoram mais para comer).',
+      'Tocar numa planta mostra o que a protege: coberta com palha, ou milho do lado (a praga não pega).',
+    ],
+  },
+  {
     version: '0.16.0',
     date: '2026-12-15',
     title: 'Vaca nova e um mundo em volta do sítio',

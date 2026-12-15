@@ -35,11 +35,13 @@ const MOMENTOS: Momento[] = [
 ];
 /** Cinza da chuva, misturado nas cores conforme a força dela. */
 const CHUVOSO = new THREE.Color(0x9a9c96);
+/** Azul claro da geada, misturado do mesmo jeito. */
+const GELADO = new THREE.Color(0xcfe6f5);
 
 const cor = new THREE.Color();
 const c2 = new THREE.Color();
-function misturar(a: number, b: number, k: number, chuva: number): THREE.Color {
-  return cor.set(a).lerp(c2.set(b), k).lerp(CHUVOSO, chuva * 0.55);
+function misturar(a: number, b: number, k: number, chuva: number, frio = 0): THREE.Color {
+  return cor.set(a).lerp(c2.set(b), k).lerp(CHUVOSO, chuva * 0.55).lerp(GELADO, frio * 0.6);
 }
 
 const hex = (c: THREE.Color) => `#${c.getHexString()}`;
@@ -48,6 +50,10 @@ export class Ceu {
   /** Força da chuva agora (0 a 1); vai devagar até o alvo. */
   private chuva = 0;
   private alvo = 0;
+  /** Força da geada agora (0 a 1) e o alvo. */
+  private frio = 0;
+  private alvoFrio = 0;
+  private flocos: THREE.Points;
   private gotas: THREE.LineSegments;
   private pos: Float32Array;
   private disco: THREE.Mesh;
@@ -84,6 +90,22 @@ export class Ceu {
     this.gotas.frustumCulled = false;
     this.gotas.visible = false;
     scene.add(this.gotas);
+
+    // flocos da geada: caem devagar por cima da roça
+    const nf = reduzido ? 120 : 420;
+    const pf = new Float32Array(nf * 3);
+    for (let k = 0; k < nf; k++) pf.set([(Math.random() - 0.5) * 40, Math.random() * 14, (Math.random() - 0.5) * 36 + 2], k * 3);
+    const gf = new THREE.BufferGeometry();
+    gf.setAttribute('position', new THREE.BufferAttribute(pf, 3));
+    this.flocos = new THREE.Points(gf, new THREE.PointsMaterial({ color: 0xffffff, size: 0.3, transparent: true, opacity: 0, depthWrite: false, fog: false }));
+    this.flocos.frustumCulled = false;
+    this.flocos.visible = false;
+    scene.add(this.flocos);
+  }
+
+  /** Quanto está geando: 0 nada, 1 geada. */
+  gear(forca: number) {
+    this.alvoFrio = forca;
   }
 
   /** Quanto chove: 0 nada, 1 temporal. */
@@ -101,6 +123,8 @@ export class Ceu {
   quadro(dt: number, now: number) {
     this.chuva += (this.alvo - this.chuva) * Math.min(1, dt * 0.8);
     const ch = this.chuva;
+    this.frio += (this.alvoFrio - this.frio) * Math.min(1, dt * 0.8);
+    const fr = this.frio;
     const h = this.fixa ?? horaDoJogo(now);
     let i = 0;
     while (MOMENTOS[i + 1].h < h) i++;
@@ -115,10 +139,10 @@ export class Ceu {
     const arco = dia ? ang : ang + Math.PI;
     const dir = new THREE.Vector3(Math.cos(arco), Math.max(0.4, Math.sin(arco)), -0.55).normalize();
     this.sol.position.copy(dir).multiplyScalar(24);
-    this.sol.color.copy(misturar(a.luz, b.luz, k, ch));
+    this.sol.color.copy(misturar(a.luz, b.luz, k, ch, fr));
     this.sol.intensity = lerp(a.forca, b.forca) * (1 - ch * 0.55);
     this.hemi.intensity = lerp(a.ambiente, b.ambiente) * (1 - ch * 0.15);
-    this.hemi.color.copy(misturar(a.luzCeu, b.luzCeu, k, ch));
+    this.hemi.color.copy(misturar(a.luzCeu, b.luzCeu, k, ch, fr));
 
     const astro = dia ? this.disco : this.lua;
     const outro = dia ? this.lua : this.disco;
@@ -128,9 +152,9 @@ export class Ceu {
     (astro.material as THREE.MeshBasicMaterial).opacity = 1 - ch;
     (astro.material as THREE.MeshBasicMaterial).transparent = ch > 0;
 
-    const horizonte = misturar(a.horizonte, b.horizonte, k, ch).clone();
+    const horizonte = misturar(a.horizonte, b.horizonte, k, ch, fr).clone();
     (this.scene.fog as THREE.Fog).color.copy(horizonte);
-    const topo = misturar(a.topo, b.topo, k, ch).clone();
+    const topo = misturar(a.topo, b.topo, k, ch, fr).clone();
     // o céu é o fundo da página (o canvas é transparente); trocar o estilo a cada quadro pesa, então só de vez em quando
     this.desde += dt;
     if (this.desde > 0.25) {
@@ -141,6 +165,21 @@ export class Ceu {
         document.body.style.background = fundo;
         this.ultimoFundo = fundo;
       }
+    }
+
+    // flocos caindo
+    this.flocos.visible = fr > 0.02;
+    if (this.flocos.visible) {
+      (this.flocos.material as THREE.PointsMaterial).opacity = Math.min(0.9, fr);
+      const q = this.flocos.geometry.attributes.position as THREE.BufferAttribute;
+      const vel = (this.reduzido ? 0.5 : 1.3) * dt;
+      for (let g = 0; g < q.count; g++) {
+        let y = q.getY(g) - vel * (0.7 + (g % 5) * 0.15);
+        if (y < 0) y = 14;
+        q.setY(g, y);
+        q.setX(g, q.getX(g) + Math.sin(now / 900 + g) * dt * 0.25);
+      }
+      q.needsUpdate = true;
     }
 
     // gotas caindo

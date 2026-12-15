@@ -900,3 +900,19 @@ button.carta:not(:disabled):hover { transform: translateY(-5px) rotate(-1deg); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
+
+/* geada: a beirada da tela embranquece enquanto está geando */
+#geada-tela { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity 1.4s; box-shadow: inset 0 0 110px 34px rgba(222, 240, 251, 0.9), inset 0 0 26px 8px rgba(255, 255, 255, 0.85); }
+body.geando #geada-tela { opacity: 1; }
+@media (max-width: 700px) { #geada-tela { box-shadow: inset 0 0 60px 18px rgba(222, 240, 251, 0.9), inset 0 0 16px 5px rgba(255, 255, 255, 0.85); } }
+.chip.pulsa { animation: abre 0.3s var(--mola), pulsa-chip 0.9s ease-in-out infinite; }
+@keyframes pulsa-chip { 50% { transform: scale(1.07) rotate(-1deg); } }
+@media (prefers-reduced-motion: reduce) { .chip.pulsa { animation: none; } #geada-tela { transition: none; } }
+/* diário da roça */
+.diario-lista { grid-template-columns: 1fr; }
+.diario-lista li > span { flex: 1; }
+.diario-lista li > svg { width: 30px; height: 30px; }
+.diario-lista li.perda b { color: var(--tomate); }
+.diario-lista time { float: right; font-family: var(--texto, inherit); font-weight: 500; font-size: 12.5px; color: var(--apagado); margin-left: 8px; }
+.diario-vazio { font-size: 14px; color: var(--apagado); margin: 4px 0 10px; }
+#diario .botao { margin-top: 10px; }

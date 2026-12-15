@@ -157,7 +157,8 @@
     <div id="bolhas" class="bolhas"></div>
     <div id="dica" class="dica" hidden></div>
     <div id="corvo" class="xo" hidden><b>Xô!</b><span class="barrinha"><i></i></span></div>
-    <div id="aviso" class="aviso" hidden></div>
+    <div id="geada-tela" aria-hidden="true"></div>
+    <div id="aviso" class="aviso" role="status" hidden></div>
     <div id="fx"></div>
     <div id="serie" class="serie" hidden></div>
 
@@ -313,6 +314,15 @@
         <p class="sub">Escolha uma ferramenta. Ela fica no sítio para sempre.</p>
         <div id="escolha-cartas" class="cartas"></div>
         <button class="link" data-fechar>Escolher depois</button>
+      </div>
+    </div>
+
+    <div id="diario" class="overlay" hidden>
+      <div class="cartao largo">
+        <h2>Diário da roça</h2>
+        <div id="diario-corpo" class="caderno"></div>
+        <button id="btn-diario-obras" class="botao">Ver as proteções nas obras</button>
+        <button class="link" data-fechar>Fechar</button>
       </div>
     </div>
 
