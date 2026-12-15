@@ -2,14 +2,22 @@
 // Tudo em memória: reiniciar apaga as contas. Sem email: o código de login aparece no terminal (e, com
 // DEV_LOGIN_CODES=1, também na resposta, para a tela já vir preenchida).
 import { createServer, type IncomingMessage } from 'node:http';
+import webpush from 'web-push';
 import { createApi } from './api';
 import { createApp } from './app';
+import { carteiroWeb } from './carteiro';
 import { consoleMailer } from './email';
 import { MemoryStore } from './memory-store';
 
 const PORT = Number(process.env.PORT) || 8790;
-const app = createApp({ store: new MemoryStore(), mailer: consoleMailer, devCodes: process.env.DEV_LOGIN_CODES === '1' });
+// avisos no celular: com VAPID_PUBLIC e VAPID_PRIVATE no ambiente, usa essas; sem elas, gera um par na hora (o push
+// funciona de verdade no localhost; reiniciar troca o par, e a tela inscreve o navegador de novo)
+const par = process.env.VAPID_PUBLIC ? { publicKey: process.env.VAPID_PUBLIC, privateKey: process.env.VAPID_PRIVATE } : webpush.generateVAPIDKeys();
+const carteiro = carteiroWeb(par.publicKey, par.privateKey);
+const app = createApp({ store: new MemoryStore(), mailer: consoleMailer, devCodes: process.env.DEV_LOGIN_CODES === '1', carteiro });
 const api = createApi(app);
+// o cron da produção, aqui de 30 em 30 s
+setInterval(() => void app.mandarAvisos().catch((e) => console.error(e)), 30_000);
 
 async function readBody(req: IncomingMessage): Promise<string | null> {
   const chunks: Buffer[] = [];

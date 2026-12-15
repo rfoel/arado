@@ -14,6 +14,7 @@ export const MOEDA = '<svg class="moeda" viewBox="0 0 24 24" aria-hidden="true">
 /** a bandeirinha do que está sendo procurado (pedido, tarefa, meta) */
 export const BANDEIRA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V3.500" stroke="#3a2a20" stroke-width="2.600" stroke-linecap="round"/><path d="M6 4.500c4-2 6 2 12 0v8.500c-6 2-8-2-12 0z" fill="#cb4a31" stroke="#3a2a20" stroke-width="2" stroke-linejoin="round"/></svg>';
 export const DESENHO = {
+  relogio: `<svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8" fill="#fbf1d8" ${T}/><path d="M12 8.5V13l3 2" fill="none" ${T}/><path d="M9.5 3.5h5M12 3.5V5" fill="none" ${T}/></svg>`,
   praga: `<svg viewBox="0 0 24 24"><path d="M4 16c1.5-3 3.5-3 5 0s3.5 3 5 0 3.5-3 5 0" fill="none" stroke="#7fae3c" stroke-width="5" stroke-linecap="round"/><path d="M4 16c1.5-3 3.5-3 5 0s3.5 3 5 0 3.5-3 5 0" fill="none" ${T} stroke-width="1.6" stroke-dasharray="0 3.2"/><circle cx="19.5" cy="15.5" r="2.6" fill="#7fae3c" ${T} stroke-width="1.6"/><path d="M20 13l1-2.5M18.6 13l-.6-2.6" ${T} stroke-width="1.4"/></svg>`,
   geada: `<svg viewBox="0 0 24 24"><path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9" stroke="#5aa9d6" stroke-width="3.6" ${T}/><path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9" ${T} stroke-width="1.4"/><path d="M9.5 4.5 12 7l2.5-2.5M9.5 19.5 12 17l2.5 2.5" fill="none" ${T} stroke-width="1.4"/><circle cx="12" cy="12" r="2.2" fill="#e8f4fb" ${T} stroke-width="1.4"/></svg>`,
   corvo: `<svg viewBox="0 0 24 24"><path d="M3 15.5c1-5 5-8.500 10-8 2.500.200 4.500 1.500 5.500 3.500l3 1-3 1.200c-.500 3.800-3.800 6.300-8 6.300-2.500 0-5-.800-7.500-4z" fill="#4b4658" ${T}/><path d="M7 14.500c2.500 1.500 5.500 1.300 8-1" fill="none" ${T} stroke-width="1.400"/><circle cx="15.800" cy="10.800" r="1.100" fill="#fdf8ea"/><path d="M9.500 19.500v2.500M12.500 19.500v2.500" ${T} stroke-width="1.500"/></svg>`,
@@ -67,12 +68,16 @@ export interface Jogo {
   plantar(id: R.CropId): void;
   /** a linha do ranking da exposição (da conta), se tiver */
   expoRanking?(): string | null;
+  /** abre o convite do aviso no celular (ou lembra a hora) */
+  lembrete?(): void;
 }
 
 /** até quando o diário já foi lido (só neste aparelho) */
 const DIARIO_VISTO = 'arado:diario-visto';
 const diarioVisto = () => Number(localStorage.getItem(DIARIO_VISTO)) || 0;
 
+/** A hora marcada aparece quando falta pelo menos isso (ms) para a roça ficar pronta. */
+const AGENDA_MIN = 10 * 60_000;
 const hora = (ms: number) => new Date(ms).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 const relogio = (ms: number) => {
   const seg = Math.max(0, Math.ceil(ms / 1000));
@@ -475,6 +480,13 @@ export class Painel {
     const mata = Math.max(0, Math.min(...comPraga.map((p) => p.praga! + R.pragaMata(s) - now)));
     if (pragas) chips.push({ k: 'praga', svg: DESENHO.praga, tipo: 'ruim', txt: `${pragas === 1 ? 'praga' : `praga em ${pragas}`} · mata em ${relogio(mata)}`, acao: () => this.abrirDiario() });
     if (s.escolha) chips.push({ k: 'escolha', svg: DESENHO.semana, tipo: 'bom', txt: 'escolher ferramenta', acao: () => this.abrirEscolha() });
+    // a hora marcada (2026-12-15): quando a roça fica pronta, para quem vai sair saber quando voltar
+    const ag = R.agenda(s, now);
+    if (ag && ag.ultimo - now >= AGENDA_MIN) {
+      const dia = (t: number) => (new Date(t).toDateString() === new Date(now).toDateString() ? '' : ' de amanhã');
+      const txt = ag.ultimo - ag.primeiro < AGENDA_MIN ? `pronto às ${hora(ag.ultimo)}${dia(ag.ultimo)}` : `próxima ${hora(ag.primeiro)} · tudo ${hora(ag.ultimo)}${dia(ag.ultimo)}`;
+      chips.push({ k: 'agenda', svg: DESENHO.relogio, tipo: '', txt, acao: this.jogo.lembrete ? () => this.jogo.lembrete!() : undefined });
+    }
     const box = $('avisos-roca');
     const chaves = chips.map((c) => c.k).join(',');
     if (box.dataset.chaves !== chaves) {

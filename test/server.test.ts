@@ -85,3 +85,58 @@ test('exposição: o recorde entra no ranking da semana e só sobe', async () =>
   assert.equal(e.pos, 1);
   assert.equal((await s.call('GET', '/v1/expo', undefined, b.session)).data.expo.nota, 3);
 });
+
+test('avisos no celular: marca, troca, manda na hora certa e esquece a inscrição morta', async () => {
+  let t = 1_000_000;
+  const saiu: { endpoint: string; titulo: string }[] = [];
+  const mortos = new Set<string>();
+  const app = createApp({
+    store: new MemoryStore(),
+    mailer: { sendLoginCode: async () => {} },
+    now: () => t,
+    carteiro: {
+      chave: 'chave-publica',
+      mandar: async (sub, aviso) => {
+        if (mortos.has(sub.endpoint)) return false;
+        saiu.push({ endpoint: sub.endpoint, titulo: aviso.titulo });
+        return true;
+      },
+    },
+  });
+  const api = createApi(app);
+  const call = async (method: string, path: string, body?: unknown) => {
+    const r = await api.http({ method, path, query: {}, headers: {}, body: body ? JSON.stringify(body) : null });
+    return { status: r.status, data: JSON.parse(r.body || 'null') };
+  };
+  const sub = (n: number) => ({ endpoint: `https://push.exemplo/${n}`, keys: { p256dh: 'p', auth: 'a' } });
+  const MIN = 60_000;
+  assert.equal((await call('GET', '/v1/push')).data.chave, 'chave-publica');
+  assert.equal((await call('PUT', '/v1/push', { sub: { endpoint: 'http://x' }, aviso: null })).data.error, 'bad-push');
+  assert.equal((await call('PUT', '/v1/push', { sub: sub(1), aviso: { quando: t + 4 * 24 * 60 * MIN, titulo: 'x', corpo: 'y' } })).data.error, 'bad-push');
+  // marca para daqui a 30 min e troca para 60: só o segundo sai, uma vez
+  await call('PUT', '/v1/push', { sub: sub(1), aviso: { quando: t + 30 * MIN, titulo: 'primeiro', corpo: '' } });
+  await call('PUT', '/v1/push', { sub: sub(1), aviso: { quando: t + 60 * MIN, titulo: 'segundo', corpo: '' } });
+  await call('PUT', '/v1/push', { sub: sub(2), aviso: { quando: t + 40 * MIN, titulo: 'outro', corpo: '' } });
+  t += 35 * MIN;
+  assert.equal(await app.mandarAvisos(), 0);
+  t += 10 * MIN;
+  assert.equal(await app.mandarAvisos(), 1);
+  t += 20 * MIN;
+  assert.equal(await app.mandarAvisos(), 1);
+  assert.equal(await app.mandarAvisos(), 0);
+  assert.deepEqual(saiu.map((x) => x.titulo), ['outro', 'segundo']);
+  // inscrição morta: some; desligar também
+  mortos.add(sub(2).endpoint);
+  await call('PUT', '/v1/push', { sub: sub(2), aviso: { quando: t + 30 * MIN, titulo: 'nunca', corpo: '' } });
+  await call('PUT', '/v1/push', { sub: sub(1), aviso: { quando: t + 30 * MIN, titulo: 'desligado', corpo: '' } });
+  await call('POST', '/v1/push/sair', { sub: sub(1) });
+  t += 31 * MIN;
+  assert.equal(await app.mandarAvisos(), 0);
+  assert.equal(saiu.length, 2);
+});
+
+test('sem as chaves do push, a API diz que não tem', async () => {
+  const s = setup();
+  assert.equal((await s.call('GET', '/v1/push')).data.chave, null);
+  assert.equal((await s.call('PUT', '/v1/push', { sub: { endpoint: 'https://x', keys: { p256dh: 'p', auth: 'a' } }, aviso: null })).status, 404);
+});

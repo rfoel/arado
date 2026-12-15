@@ -101,6 +101,16 @@ cores da paleta `COR` em `src/models.ts`, risquinhos com `risco()`.
   `ENCOMENDA_DIAS`, `levarEncomenda`; em cima dos pedidos), enfeites (`ENFEITES`, `Save.enf`, lugar fixo em
   `ENFEITE_LUGAR`, modelos `enfeite*`) e exposição da semana (`Save.expo`, `PESO_KG`, `FITAS`; no caderno; ranking em
   `/v1/expo` com a nota "vezes o peso comum", item `EXPO#semana` no servidor).
+- Voltar (2026-12-15, o Rafael pediu teoria de retenção e mandou fazer "de 1 a 9"): culturas de plantar e sair
+  (`CULTURA_LONGA`, 6 h ou mais: mandioca 8 h, café 12 h com `CAFE_MANHA`, algodão 24 h com `ALGODAO_JANELA`; fora dos
+  pedidos e das tarefas do dia), hora marcada (`agenda`, chip `agenda` no `painel.ts`), aviso no celular por web push
+  (`avisoDaRoca`, silêncio das 22h às 8h; `src/avisos.ts`, `public/sw.js`, `public/manifest.webmanifest`; servidor:
+  `marcarAviso`/`mandarAvisos` em `server/app.ts`, cron `Avisos` de 5 min em `server/avisos.ts`, secrets `VapidPublic` e
+  `VapidPrivate`; sem elas o push fica desligado; no dev o par é gerado na hora), presente da volta (`Save.pres`,
+  `presenteDaVolta`, janela `#presente`), folga da sequência (`seq.f`, `FOLGA_DIAS`) e as bolinhas `#sequencia` nas
+  tarefas, tarefa `abrir` que já vem feita, `quaseLa` na etiqueta quando as tarefas acabam, sítio novo com alfaces
+  prontas (`comecoPronto`) e sem a abertura. `pnpm economia` imprime a tabela de rendimento por toque e por hora.
+  Eventos para medir a volta: `saiu`, `plantou_longa`, `presente`, `aviso_*`, `veio_do_aviso`.
 - Sol: dia do jogo de 12 min (`horaDoJogo`), só enfeite; céu, luz e chuva em `src/ceu.ts`, interface das cartas em
   `src/cartas.ts`.
 - Não mude o `id` de uma cultura ou de uma carta nem o formato do save sem migrar (`validar` em `rules.ts`, chave `arado:v1`

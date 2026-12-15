@@ -5,6 +5,7 @@
 // - API HTTP (/v1: contas e o sítio guardado) em API Gateway + Lambda (server/lambda.ts), em api.arado.cc
 // - uma tabela DynamoDB (layout das chaves em server/app.ts), com TTL em expiresAt
 // - email de login pelo Amazon SES, de noreply@arado.cc (modelo em packages/emails)
+// - cron de 5 em 5 min que manda os avisos no celular (web push, server/avisos.ts)
 //
 // Zona do arado.cc no Route 53 desta conta (Z02059032M0DTF5VT0N8B). Com DOMAIN = '', tudo volta para os endereços
 // da AWS e o login não manda email (o código só aparece no log da Lambda).
@@ -38,6 +39,11 @@ export default $config({
 
     // chave de servidor do Pegada: `pnpm exec sst secret set PegadaKey pgd_sk_... --stage production`
     const pegadaKey = new sst.Secret('PegadaKey', 'unset');
+    // avisos no celular (web push): `npx web-push generate-vapid-keys` e depois
+    // `pnpm exec sst secret set VapidPublic ... --stage production` (e VapidPrivate). Sem elas, o push fica desligado.
+    const vapidPublic = new sst.Secret('VapidPublic', 'unset');
+    const vapidPrivate = new sst.Secret('VapidPrivate', 'unset');
+    const vapid = { VAPID_PUBLIC: vapidPublic.value, VAPID_PRIVATE: vapidPrivate.value };
 
     // sem o CORS do API Gateway: a Lambda manda os cabeçalhos (server/api.ts) e responde o OPTIONS pela rota
     // $default. Não basta `cors: false`: o SST manda um CORS vazio, e com qualquer CORS ligado o API Gateway joga fora
@@ -57,9 +63,16 @@ export default $config({
       timeout: '10 seconds',
       link: [table, ...(email ? [email] : [])],
       environment: {
+        ...vapid,
         PEGADA_KEY: pegadaKey.value,
         ...(DOMAIN ? { MAIL_FROM: `Arado <noreply@${DOMAIN}>`, SITE_URL: `https://${DOMAIN}` } : {}),
       },
+    });
+
+    // os avisos que venceram saem de 5 em 5 minutos (server/avisos.ts)
+    new sst.aws.CronV2('Avisos', {
+      schedule: 'rate(5 minutes)',
+      function: { handler: 'server/avisos.handler', runtime: 'nodejs22.x', memory: '256 MB', timeout: '60 seconds', link: [table], environment: vapid },
     });
 
     const site = new sst.aws.StaticSite('Web', {

@@ -498,6 +498,70 @@ const PLANTAS: Record<CropId, (g: THREE.Group, s: number) => void> = {
       g.add(piv);
     }
   },
+  mandioca(g, s) {
+    // hastes finas com nós e, no alto, a folha em mão aberta; pronta, as raízes aparecem na terra
+    const h = [0, 0.45, 0.8, 1.0][s];
+    const hastes: [number, number, number][] = s === 1 ? [[0, 0, 1]] : [[-0.05, 0.02, 1], [0.06, -0.03, 0.82]];
+    for (const [x, z, t] of hastes) {
+      const hj = h * t;
+      p(g, GEO.cyl, 0xa0704a, [x, hj / 2, z], [0.024, hj, 0.024]);
+      for (let q = 1; q < Math.floor(hj / 0.16); q++) risco(g, 0x7a5032, [x, q * 0.16, z], [0.05, 0.012, 0.05]);
+      const topo = new THREE.Group();
+      topo.position.set(x, hj, z);
+      const n = s === 1 ? 5 : 7;
+      for (let j = 0; j < n; j++) {
+        // o talo vermelho e os dedos da folha
+        const a = (j * 2 * Math.PI) / n + t;
+        folha(topo, a, 1.05 + (j % 2) * 0.25, 0.26 * K[s] + 0.05, 0.075, 0, j % 2 ? 0x5aa548 : 0x74bb55, GEO.folhaReta);
+      }
+      p(topo, GEO.sph, 0xb5503c, [0, 0, 0], [0.03, 0.03, 0.03]);
+      g.add(topo);
+    }
+    if (s === 3)
+      for (const [a, r] of [[0.4, 0.2], [2.5, 0.18], [4.4, 0.21]]) {
+        const raiz = new THREE.Group();
+        raiz.position.set(Math.cos(a) * 0.06, 0.03, Math.sin(a) * 0.06);
+        raiz.rotation.y = -a;
+        p(raiz, GEO.cenoura, 0x8a5a35, [r * 0.5, 0, 0], [0.09, r * 1.4, 0.09], [0, 0, Math.PI / 2 + 0.25]);
+        g.add(raiz);
+      }
+  },
+  cafe(g, s) {
+    // arbusto de folhas escuras e lustrosas; os grãos nascem verdes e ficam vermelhos
+    const k = K[s];
+    p(g, GEO.cyl, 0x8a5f3c, [0, 0.2 * k, 0], [0.03, 0.4 * k, 0.03]);
+    const copas: [number, number, number, number][] = [[0, 0.32, 0, 0.24], [0.1, 0.5, 0.05, 0.19], [-0.1, 0.48, -0.06, 0.18], [0, 0.66, 0, 0.14]];
+    copas.slice(0, s + 1).forEach(([x, y, z, r], j) => p(g, GEO.ico, j % 2 ? 0x4a8a48 : 0x3f7f45, [x * k, y * k, z * k], [r * 0.75 * k, r * 0.68 * k, r * 0.75 * k]));
+    if (s >= 2) {
+      const cor = s === 3 ? [0xd8392b, 0xb82b22] : [0x9fcf5a, 0x8fbf4a];
+      for (let j = 0; j < (s === 3 ? 12 : 7); j++) {
+        const a = j * 2.4;
+        const y = 0.28 + (j % 4) * 0.11;
+        const r = 0.16 - Math.abs(y - 0.45) * 0.3;
+        p(g, GEO.sph, cor[j % 2], [Math.cos(a) * r * k, y * k, Math.sin(a) * r * k], [0.032, 0.036, 0.032]);
+      }
+    }
+  },
+  algodao(g, s) {
+    // pé de galhos finos; os capulhos abrem em chumaços brancos
+    const h = [0, 0.4, 0.7, 0.85][s];
+    p(g, GEO.cyl, 0x7d5a3a, [0, h / 2, 0], [0.026, h, 0.026]);
+    const n = s * 2 + 1;
+    for (let j = 0; j < n; j++) folha(g, j * 2.4, 1.0 + (j % 2) * 0.3, 0.17, 0.17, h * (0.25 + (j / n) * 0.65), j % 2 ? 0x5a9e48 : 0x6fb052, GEO.folhaLarga);
+    if (s >= 2)
+      for (let j = 0; j < (s === 3 ? 6 : 4); j++) {
+        const a = j * 2.1 + 0.5;
+        const y = h * (0.45 + (j % 3) * 0.2);
+        const r = 0.13 + (j % 2) * 0.04;
+        const c = new THREE.Group();
+        c.position.set(Math.cos(a) * r, y, Math.sin(a) * r);
+        if (s === 3) {
+          for (let q = 0; q < 4; q++) p(c, GEO.sph, COR.branco, [Math.cos(q * 1.57) * 0.03, 0.02 + (q % 2) * 0.01, Math.sin(q * 1.57) * 0.03], [0.045, 0.04, 0.045]);
+          for (let q = 0; q < 4; q++) folha(c, q * 1.57 + 0.78, 1.9, 0.05, 0.04, 0, 0x8a5f3c, GEO.folhaReta);
+        } else p(c, GEO.sph, 0x7fb04e, [0, 0, 0], [0.04, 0.05, 0.04]);
+        g.add(c);
+      }
+  },
   melancia(g, s) {
     rama(g, s, [0, 3, 5, 6][s], 0.32, 0.28, [0x4f9e45, 0x5fae4c]);
     if (s === 2) p(g, GEO.sph, texMat(listras()), [0.04, 0.1, 0.12], [0.12, 0.1, 0.15], [0, 0.5, 0]);
@@ -580,6 +644,9 @@ const LAYOUT: Record<CropId, [number, number][]> = {
   melancia: [[0, 0]],
   uva: [[0, 0]],
   cana: G2,
+  mandioca: G2,
+  cafe: G2,
+  algodao: G2,
 };
 /** plantas que olham para a câmera (não giram à toa) */
 const DE_FRENTE: Partial<Record<CropId, boolean>> = { girassol: true, abobora: true, melancia: true, uva: true };

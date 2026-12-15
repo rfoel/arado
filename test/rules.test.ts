@@ -824,16 +824,19 @@ test('tarefas do dia: só depois do guia, três diferentes, as mesmas no mesmo d
   assert.equal(R.tarefasDeHoje(s, VERAO), null);
   s.guia = { k: R.OBJETIVOS.length, p: 0 };
   const d = R.tarefasDeHoje(s, VERAO)!;
-  assert.equal(d.lista.length, 3);
-  assert.equal(new Set(d.lista.map((t) => t.tipo)).size, 3);
+  // a primeira (abrir a roça) já vem feita; as outras três são diferentes
+  assert.equal(d.lista.length, 4);
+  assert.equal(d.lista[0].tipo, 'abrir');
+  assert.ok(R.tarefaFeita(d.lista[0]));
+  assert.equal(new Set(d.lista.map((t) => t.tipo)).size, 4);
   assert.deepEqual(R.sortearTarefas(s.sorte, d.dia, 20), R.sortearTarefas(s.sorte, d.dia, 20));
   for (const t of d.lista) assert.ok(R.textoTarefa(t).length > 5);
-  assert.equal(R.receberTarefa(s, 0, VERAO).ok, false);
+  assert.equal(R.receberTarefa(s, 1, VERAO).ok, false);
   assert.equal(R.abrirBau(s, VERAO).ok, false);
   for (const t of d.lista) t.p = t.alvo;
-  assert.equal(R.tarefasParaReceber(s), 3);
+  assert.equal(R.tarefasParaReceber(s), 4);
   const antes = s.moedas;
-  for (let k = 0; k < 3; k++) assert.ok(R.receberTarefa(s, k, VERAO).ok);
+  for (let k = 0; k < 4; k++) assert.ok(R.receberTarefa(s, k, VERAO).ok);
   assert.equal(s.moedas, antes + d.lista.reduce((a, t) => a + t.moedas, 0));
   assert.equal(R.receberTarefa(s, 0, VERAO).ok, false);
   assert.equal(R.tarefasParaReceber(s), 1);
@@ -874,7 +877,8 @@ test('tarefas do dia: contam o que se faz e, virando o dia, a feita e não receb
   const novo = R.tarefasDeHoje(s, amanha)!;
   assert.equal(s.moedas, antes + 300);
   assert.equal(novo.dia, R.chaveDoDia(amanha));
-  assert.ok(novo.lista.every((t) => t.p === 0 && !t.pago));
+  assert.ok(novo.lista.slice(1).every((t) => t.p === 0 && !t.pago));
+  assert.ok(R.tarefaFeita(novo.lista[0]) && !novo.lista[0].pago);
 });
 
 test('save de antes do guia: quem está no começo ganha o guia, quem já passou do nível 4 vai direto às tarefas', () => {
@@ -1233,4 +1237,130 @@ test('exposição: pesa a cultura da semana, guarda o recorde e paga a fita quan
   R.expoDeAgora(s, VERAO + 7 * 86_400_000);
   assert.ok(s.moedas > antes);
   assert.equal(s.expo!.kg, 0);
+});
+
+// ---------- voltar depois (2026-12-15) ----------
+
+test('culturas de voltar depois: mandioca aguenta praga e geada, café vale mais de manhã, algodão na hora certa', () => {
+  const s = sitio();
+  // mandioca: a geada não para, a praga não pega
+  planta(s, 0, 'mandioca', VERAO);
+  planta(s, 2, 'tomate', VERAO);
+  s.chuvas.push({ ini: VERAO + HORA, fim: VERAO + 2 * HORA, mult: 0, geada: 1 });
+  assert.equal(R.crescido(s.plots[0], VERAO + 3 * HORA, s.chuvas), 3 * HORA);
+  assert.equal(R.falta(s.plots[0], VERAO, s.chuvas), 8 * 3600);
+  assert.ok(R.crescido(s.plots[2], VERAO + 3 * HORA, s.chuvas) < 3 * HORA);
+  // praga: entre a mandioca e o tomate, só o tomate pode pegar
+  for (let w = 0; w < 200; w++) {
+    const t = R.atualizar(s, VERAO + w * HORA);
+    if (t.novidades.some((n) => n.tipo === 'praga')) break;
+  }
+  assert.equal((s.plots[0] as { praga?: number }).praga, undefined);
+  // café: das 5h às 11h vende o dobro
+  const cedo = new Date(2026, 11, 16, 7).getTime();
+  const tarde = new Date(2026, 11, 16, 15).getTime();
+  const c = sitio(cedo);
+  c.plots[12] = { k: 'plantado', crop: 'cafe', t: cedo - 13 * HORA };
+  assert.ok(R.bonusDe(c, 12, 'cafe', cedo).some((b) => b.txt === 'de manhã' && b.pct === 100));
+  assert.ok(!R.bonusDe(c, 12, 'cafe', tarde).some((b) => b.txt === 'de manhã'));
+  // algodão: até 2 h depois de pronto, o dobro
+  const a = sitio();
+  a.plots[12] = { k: 'plantado', crop: 'algodao', t: VERAO - 24 * HORA - 30 * 60_000 };
+  assert.ok(R.bonusDe(a, 12, 'algodao', VERAO).some((b) => b.txt === 'capulho aberto'));
+  assert.ok(!R.bonusDe(a, 12, 'algodao', VERAO + 2 * HORA).some((b) => b.txt === 'capulho aberto'));
+});
+
+test('as culturas de voltar depois não aparecem nos pedidos de uma hora nem nas tarefas do dia', () => {
+  for (let r = 0; r < 300; r++) {
+    const p = R.gerarPedido(7, r, r % 3, 30, 25);
+    assert.ok(p.itens.every(([id]) => R.CROP[id].tempo < R.CULTURA_LONGA), JSON.stringify(p.itens));
+  }
+  for (let d = 1; d <= 28; d++) for (const t of R.sortearTarefas(7, `2026-12-${String(d).padStart(2, '0')}`, 30)) assert.ok(!t.crop || R.CROP[t.crop].tempo < R.CULTURA_LONGA);
+});
+
+test('dias seguidos: faltar um dia por semana não quebra; o segundo na mesma semana volta um degrau', () => {
+  const s = sitio();
+  const dia = (d: number) => new Date(2026, 11, d, 10).getTime();
+  assert.equal(R.visitar(s, dia(1))!.n, 1);
+  assert.equal(R.visitar(s, dia(2))!.n, 2);
+  // faltou o dia 3
+  const f = R.visitar(s, dia(4))!;
+  assert.deepEqual([f.n, f.folga], [3, true]);
+  assert.equal(R.premioDaSequencia(3).carta, 'boa');
+  // faltou o 5: a folga já foi usada
+  const g = R.visitar(s, dia(6))!;
+  assert.deepEqual([g.n, g.folga], [2, false]);
+  // uma semana depois da folga, vale de novo
+  R.visitar(s, dia(10));
+  const h = R.visitar(s, dia(12))!;
+  assert.equal(h.folga, true);
+  assert.deepEqual(R.proximaCartaDaSequencia(6), { dias: 1, carta: 'rara' });
+  // o save guarda a folga
+  assert.equal(R.validar(JSON.parse(JSON.stringify(s)))!.seq!.f, s.seq!.f);
+});
+
+test('presente da volta: só para quem ficou fora umas horas, e entra no toque', () => {
+  const s = sitio();
+  s.colheitas = 10;
+  assert.equal(R.presenteDaVolta(s, 30 * 60_000, () => 0), null);
+  assert.equal(R.presenteDaVolta(s, 10 * HORA, () => 0.99), null);
+  const seq = [0, 0.1, 0.2, 0.3];
+  const p = R.presenteDaVolta(s, 10 * HORA, () => seq.shift() ?? 0)!;
+  assert.equal(p.k, 'cesto');
+  // um de cada vez
+  assert.equal(R.presenteDaVolta(s, 10 * HORA, () => 0), null);
+  assert.ok(R.textoPresente(p).titulo.length > 10);
+  assert.deepEqual(R.validar(JSON.parse(JSON.stringify(s)))!.pres, p);
+  const antes = R.temNo(s, (p as { crop: R.CropId }).crop);
+  assert.ok(R.receberPresente(s, VERAO).ok);
+  assert.equal(R.temNo(s, (p as { crop: R.CropId }).crop), antes + (p as { n: number }).n);
+  assert.equal(s.pres, null);
+  assert.equal(R.receberPresente(s, VERAO).ok, false);
+  // carta e moedas
+  const m = sitio();
+  m.colheitas = 10;
+  const mo = R.presenteDaVolta(m, 30 * HORA, ((x) => () => x.shift() ?? 0)([0, 0.5, 0]))!;
+  assert.equal(mo.k, 'moedas');
+  const antesM = m.moedas;
+  R.receberPresente(m, VERAO);
+  assert.equal(m.moedas, antesM + (mo as { n: number }).n);
+});
+
+test('hora marcada: agenda, aviso fora da madrugada e o que está quase lá', () => {
+  const dez = new Date(2026, 11, 15, 10).getTime();
+  const s = sitio(dez);
+  assert.equal(R.agenda(s, dez), null);
+  assert.equal(R.avisoDaRoca(s, dez), null);
+  planta(s, 0, 'alface', dez);
+  // só alface (15 s): nada que valha aviso
+  assert.equal(R.avisoDaRoca(s, dez), null);
+  planta(s, 4, 'uva', dez);
+  planta(s, 20, 'uva', dez);
+  const ag = R.agenda(s, dez)!;
+  assert.equal(ag.n, 3);
+  assert.equal(ag.ultimo, dez + 4 * HORA);
+  const av = R.avisoDaRoca(s, dez)!;
+  assert.equal(av.quando, dez + 4 * HORA);
+  assert.equal(av.titulo, '3 canteiros prontos');
+  // plantou às 21h uma de 4 h: o aviso espera as 8h
+  const noite = new Date(2026, 11, 15, 21).getTime();
+  const n = sitio(noite);
+  planta(n, 4, 'uva', noite);
+  assert.equal(R.avisoDaRoca(n, noite)!.quando, new Date(2026, 11, 16, 8).getTime());
+  assert.equal(R.foraDoSilencio(new Date(2026, 11, 16, 3).getTime()), new Date(2026, 11, 16, 8).getTime());
+  assert.equal(R.foraDoSilencio(new Date(2026, 11, 16, 15).getTime()), new Date(2026, 11, 16, 15).getTime());
+  // quase lá: a estrela mais perto
+  const q = sitio();
+  q.col = { alface: [50, 0, 0] };
+  const x = R.quaseLa(q, VERAO);
+  assert.ok(x && x.txt.startsWith('Alface') && x.p === 50 && x.alvo === 60);
+  q.col = { alface: [10, 0, 0] };
+  assert.equal(R.quaseLa(q, VERAO)?.txt.startsWith('Alface') ?? false, false);
+});
+
+test('sítio novo já vem com alfaces prontas e continua intocado', () => {
+  const s = R.comecoPronto(R.novoSitio(VERAO), VERAO);
+  assert.equal(R.prontos(s, VERAO).canteiros, 3);
+  assert.ok(R.intocado(s));
+  assert.ok(R.validar(JSON.parse(JSON.stringify(s))));
 });

@@ -4,6 +4,7 @@ import { Resource } from 'sst';
 import { track } from './analytics';
 import { createApi } from './api';
 import { createApp } from './app';
+import { carteiroWeb } from './carteiro';
 import { DynamoStore } from './dynamo-store';
 import { consoleMailer, sesMailer } from './email';
 
@@ -13,6 +14,7 @@ let visitor: { ip?: string; userAgent?: string } = {};
 const app = createApp({
   store: new DynamoStore(env.Table.name),
   mailer: process.env.MAIL_FROM ? sesMailer(process.env.MAIL_FROM) : consoleMailer,
+  carteiro: carteiroWeb(process.env.VAPID_PUBLIC, process.env.VAPID_PRIVATE),
   onSignup: () => track('conta_criada', {}, visitor),
 });
 const api = createApi(app);

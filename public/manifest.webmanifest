@@ -1,0 +1,15 @@
+{
+  "name": "arado",
+  "short_name": "arado",
+  "description": "Plante hoje, colha amanhã.",
+  "lang": "pt-BR",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f5d57a",
+  "theme_color": "#f5d57a",
+  "icons": [
+    { "src": "/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

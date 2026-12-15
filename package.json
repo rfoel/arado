@@ -14,7 +14,8 @@
     "typecheck": "tsc -p . && tsc -p server && pnpm --filter @arado/emails typecheck",
     "emails": "pnpm --filter @arado/emails dev",
     "deploy": "sst deploy --stage production",
-    "changelog": "tsx scripts/changelog.ts"
+    "changelog": "tsx scripts/changelog.ts",
+    "economia": "tsx scripts/economia.ts"
   },
   "packageManager": "pnpm@11.24.0",
   "dependencies": {
@@ -23,7 +24,8 @@
     "@aws-sdk/client-sesv2": "^3.1189.0",
     "@aws-sdk/lib-dynamodb": "^3.1189.0",
     "pegada": "0.2.0",
-    "three": "^0.187.0"
+    "three": "^0.187.0",
+    "web-push": "^3.6.7"
   },
   "devDependencies": {
     "@semantic-release/exec": "^7.1.0",
@@ -31,6 +33,7 @@
     "@types/aws-lambda": "^8.10.165",
     "@types/node": "^26.6.11",
     "@types/three": "^0.187.0",
+    "@types/web-push": "^3.6.4",
     "semantic-release": "^25.0.9",
     "sst": "^4.17.2",
     "tsx": "^4.23.15",

@@ -1,6 +1,6 @@
 // Store no DynamoDB (Lambda). Tabela única pk/sk com TTL em expiresAt (ver sst.config.ts).
 import { ConditionalCheckFailedException, DynamoDBClient } from '@aws-sdk/client-dynamodb';
-import { DeleteCommand, DynamoDBDocumentClient, GetCommand, PutCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
+import { DeleteCommand, DynamoDBDocumentClient, GetCommand, PutCommand, QueryCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
 import type { Cond, Item, Store } from './app';
 
 export class DynamoStore implements Store {
@@ -26,6 +26,17 @@ export class DynamoStore implements Store {
 
   async remove(pk: string, sk: string) {
     await this.db.send(new DeleteCommand({ TableName: this.table, Key: { pk, sk } }));
+  }
+
+  async query(pk: string) {
+    const out: Item[] = [];
+    let ExclusiveStartKey: Record<string, unknown> | undefined;
+    do {
+      const r = await this.db.send(new QueryCommand({ TableName: this.table, KeyConditionExpression: 'pk = :pk', ExpressionAttributeValues: { ':pk': pk }, ExclusiveStartKey }));
+      out.push(...((r.Items as Item[]) ?? []));
+      ExclusiveStartKey = r.LastEvaluatedKey;
+    } while (ExclusiveStartKey);
+    return out;
   }
 
   async add(pk: string, sk: string, field: string, n: number) {

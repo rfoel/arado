@@ -1,5 +1,5 @@
 // O próximo passo sempre na tela: a etiqueta do objetivo (o guia do começo, um objetivo de cada vez) e, acabado o
-// guia, as tarefas do dia (janela #tarefas-dia: três tarefas e o baú). O prêmio entra quando a pessoa toca para
+// guia, as tarefas do dia (janela #tarefas-dia: a de abrir a roça, que já vem feita, mais três, e o baú). O prêmio entra quando a pessoa toca para
 // receber. Regras em src/rules.ts (OBJETIVOS, tarefasDeHoje).
 import { track } from './analytics';
 import { som } from './audio';
@@ -97,7 +97,7 @@ export class Objetivos {
     som.nivel();
     track('objetivo_recebido', { objetivo: o.id });
     const prox = R.objetivoAtual(s);
-    this.jogo.aviso(prox ? `${premioTexto(r.premio)}. Próximo: ${prox.txt.toLowerCase()}.` : `${premioTexto(r.premio)}. Guia completo! Agora tem três tarefas novas todo dia.`, true);
+    this.jogo.aviso(prox ? `${premioTexto(r.premio)}. Próximo: ${prox.txt.toLowerCase()}.` : `${premioTexto(r.premio)}. Guia completo! Agora tem tarefas novas todo dia.`, true);
     if (!prox) track('guia_completo');
     this.jogo.mudou();
     this.desenhar();
@@ -117,6 +117,7 @@ export class Objetivos {
     const now = Date.now();
     const d = R.tarefasDeHoje(s, now);
     if (!d) return;
+    this.desenharSequencia();
     const box = $('tarefas-lista');
     box.innerHTML = '';
     d.lista.forEach((t, k) => {
@@ -134,14 +135,36 @@ export class Objetivos {
     const bau = document.createElement('article');
     bau.className = `tarefa bau${d.bau ? ' paga' : todas ? ' feita' : ''}`;
     const premio = R.premioDoBau(s, d.dia);
-    bau.innerHTML = `${BAU}<div><b>Baú das três</b>
-        <p class="paga-linha"><span>${d.bau ? 'Aberto' : 'Para quem recebe as três tarefas'}</span>${premioHtml({ moedas: premio.moedas })}<span class="pm">+ uma carta</span></p></div>
+    bau.innerHTML = `${BAU}<div><b>Baú do dia</b>
+        <p class="paga-linha"><span>${d.bau ? 'Aberto' : 'Para quem recebe todas as tarefas'}</span>${premioHtml({ moedas: premio.moedas })}<span class="pm">+ uma carta</span></p></div>
       ${d.bau ? '<p class="carimbo">Aberto</p>' : `<button class="botao pequeno" data-bau ${todas ? '' : 'disabled'}>Abrir</button>`}`;
     box.appendChild(bau);
     for (const b of box.querySelectorAll<HTMLButtonElement>('button[data-k]')) b.onclick = () => this.receber(Number(b.dataset.k));
     const abrir = box.querySelector<HTMLButtonElement>('button[data-bau]');
     if (abrir) abrir.onclick = () => this.abrirBau();
     $('tarefas-rodape').textContent = `Tarefas novas em ${R.fmtTempo(Math.ceil((meiaNoite(now) - now) / 1000))}.`;
+  }
+
+  /** Os dias seguidos: a semana de visitas em bolinhas (carta no 3º e no 7º) e o que vem amanhã. */
+  private desenharSequencia() {
+    const s = this.jogo.save();
+    const box = $('sequencia');
+    if (!s.seq) {
+      box.innerHTML = '';
+      return;
+    }
+    const n = s.seq.n;
+    const passo = ((n - 1) % 7) + 1;
+    const ini = n - passo;
+    let html = '';
+    for (let k = 1; k <= 7; k++) {
+      const c = R.premioDaSequencia(ini + k).carta;
+      html += `<span class="dia${k <= passo ? ' feito' : ''}${c ? ` carta ${c}` : ''}" title="${c ? `carta ${c}` : `${R.premioDaSequencia(ini + k).moedas} moedas`}">${k <= passo ? '' : ini + k}</span>`;
+    }
+    const prox = R.proximaCartaDaSequencia(n);
+    const folga = R.folgaLivre(s, R.chaveDoDia(Date.now())) ? 'Faltar um dia por semana não quebra a sequência.' : 'A folga desta semana já foi usada.';
+    html += `<p><b>${n}º dia seguido.</b> ${prox.dias === 1 ? `Amanhã tem carta ${prox.carta}.` : `Carta ${prox.carta} em ${prox.dias} dias.`} ${folga}</p>`;
+    box.innerHTML = html;
   }
 
   private receber(k: number) {
@@ -199,13 +222,20 @@ export class Objetivos {
       if (d) {
         const receber = R.tarefasParaReceber(s);
         const pagas = d.lista.filter((t) => t.pago).length;
-        const prox = d.lista.find((t) => !R.tarefaFeita(t));
+        // a mais perto de acabar (o que ficou pela metade puxa de volta)
+        const prox = d.lista.filter((t) => !R.tarefaFeita(t)).sort((a, b) => b.p / b.alvo - a.p / a.alvo)[0];
+        const quase = R.quaseLa(s, now);
         pronto = receber > 0;
         if (pronto) html = `<small>Tarefas do dia</small><b>${receber === 1 ? 'Prêmio para receber' : `${receber} prêmios para receber`}</b><span class="linha-premio">Toque para ver</span>`;
         else if (prox) {
           icone = `<span class="ico">${iconeTarefa(prox, this.jogo.icones)}</span>`;
-          html = `<small>Tarefas do dia · ${pagas} de 3</small><b>${R.textoTarefa(prox)}</b>${R.notaTarefa(prox) ? `<em>${R.notaTarefa(prox)}</em>` : ''}
+          html = `<small>Tarefas do dia · ${pagas} de ${d.lista.length}</small><b>${R.textoTarefa(prox)}</b>${R.notaTarefa(prox) ? `<em>${R.notaTarefa(prox)}</em>` : ''}
             <span class="linha-premio"><span class="barra"><i style="width:${(prox.p / prox.alvo) * 100}%"></i></span><span>${num(prox.p)}/${num(prox.alvo)}</span></span>`;
+        } else if (quase) {
+          // tarefas feitas: mostra o que está quase lá (meta da estação, encomenda, estrela)
+          calmo = true;
+          html = `<small>Tarefas de hoje feitas · quase lá</small><b>${quase.txt}</b>
+            <span class="linha-premio"><span class="barra"><i style="width:${(quase.p / quase.alvo) * 100}%"></i></span><span>${num(quase.p)}/${num(quase.alvo)}</span></span>`;
         } else {
           calmo = true;
           // de minuto em minuto, para a etiqueta não piscar

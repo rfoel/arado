@@ -24,6 +24,10 @@ export class MemoryStore implements Store {
     this.items.delete(keyOf(pk, sk));
   }
 
+  async query(pk: string) {
+    return [...this.items.values()].filter((it) => it.pk === pk).map((it) => structuredClone(it));
+  }
+
   async add(pk: string, sk: string, field: string, n: number) {
     const it = this.items.get(keyOf(pk, sk)) ?? { pk, sk };
     it[field] = ((it[field] as number) ?? 0) + n;

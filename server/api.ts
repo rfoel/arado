@@ -7,6 +7,9 @@
 //   GET  /v1/save                     → { save }                  o sítio guardado (ou null)
 //   PUT  /v1/save        {save}       → { ok }                    guarda o sítio (e o recorde da exposição no ranking)
 //   GET  /v1/expo                     → { expo }                  { sem, pos, total, nota, melhor } ou null
+//   GET  /v1/push                     → { chave }                 a chave pública (VAPID) do push, ou null (desligado)
+//   PUT  /v1/push        {sub,aviso}  → { ok }                    marca o aviso deste navegador (aviso null: nenhum)
+//   POST /v1/push/sair   {sub}        → { ok }                    desliga os avisos deste navegador
 import type { App } from './app';
 
 export interface HttpIn {
@@ -43,6 +46,7 @@ const STATUS: Record<string, number> = {
   'too-many-attempts': 429,
   'email-failed': 502,
   'too-big': 413,
+  'no-push': 404,
 };
 const fail = (error: string) => json(STATUS[error] ?? 400, { error });
 
@@ -86,6 +90,15 @@ export function createApi(app: App) {
     if (method === 'GET' && path === '/v1/expo') {
       if (!user) return fail('need-login');
       return json(200, { expo: await app.getExpo(user) });
+    }
+    if (method === 'GET' && path === '/v1/push') return json(200, { chave: app.chavePush() });
+    if (method === 'PUT' && path === '/v1/push') {
+      const r = await app.marcarAviso(body.sub, body.aviso);
+      return 'error' in r ? fail(r.error) : json(200, r);
+    }
+    if (method === 'POST' && path === '/v1/push/sair') {
+      await app.desligarAviso(body.sub);
+      return json(200, { ok: true });
     }
     return json(404, { error: 'not-found' });
   }

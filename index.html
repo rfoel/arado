@@ -9,6 +9,7 @@
     <meta name="theme-color" content="#f5d57a" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="alternate" type="application/rss+xml" title="Novidades do arado" href="https://arado.cc/novidades.xml" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="arado" />
@@ -191,6 +192,11 @@
           <span>Som</span>
           <div class="seg" id="seg-som"><button data-v="1">Ligado</button><button data-v="0">Desligado</button></div>
         </div>
+        <div id="campo-aviso" class="campo som" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z" fill="#f2b632" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" /><path d="M10 20.5a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+          <span>Aviso no celular<small id="aviso-nota"></small></span>
+          <div class="seg" id="seg-aviso"><button data-v="1">Ligado</button><button data-v="0">Desligado</button></div>
+        </div>
         <div id="conta" class="conta" hidden>
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="4" fill="#dcb078" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" /><path d="M4.5 20.5c.8-4 3.8-6 7.5-6s6.7 2 7.5 6z" fill="#3f8f3a" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" /></svg>
           <div id="conta-fora">
@@ -308,7 +314,8 @@
     <div id="tarefas-dia" class="overlay" hidden>
       <div class="cartao largo">
         <h2>Tarefas do dia</h2>
-        <p class="sub">Três por dia. Feita a tarefa, toque em Receber. Quem recebe as três abre o baú.</p>
+        <p class="sub">Novas todo dia. Feita a tarefa, toque em Receber. Quem recebe todas abre o baú.</p>
+        <div id="sequencia" class="sequencia"></div>
         <div id="tarefas-lista" class="tarefas-lista"></div>
         <p id="tarefas-rodape" class="sub"></p>
         <button class="botao" data-fechar>Voltar para a roça</button>
@@ -342,6 +349,26 @@
         <div id="diario-corpo" class="caderno"></div>
         <button id="btn-diario-obras" class="botao">Ver as proteções nas obras</button>
         <button class="link" data-fechar>Fechar</button>
+      </div>
+    </div>
+
+    <div id="lembrete" class="overlay" hidden>
+      <div class="cartao">
+        <div class="evento-arte"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z" fill="#f2b632" stroke="#3a2a20" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" /><path d="M10 20.5a2 2 0 0 0 4 0M12 5V3.5" fill="none" stroke="#3a2a20" stroke-width="2" stroke-linecap="round" /></svg></div>
+        <h2 id="lembrete-titulo"></h2>
+        <p id="lembrete-txt"></p>
+        <button id="btn-lembrete" class="botao">Avisar no celular</button>
+        <button id="lembrete-nao" class="link">Agora não</button>
+      </div>
+    </div>
+
+    <div id="presente" class="overlay" hidden>
+      <div class="cartao presente">
+        <div id="presente-arte" class="evento-arte"></div>
+        <p class="sub">Enquanto você estava fora</p>
+        <h2 id="presente-titulo"></h2>
+        <p id="presente-txt"></p>
+        <button id="btn-presente" class="botao">Pegar</button>
       </div>
     </div>
 

@@ -19,7 +19,10 @@ export type CropId =
   | 'melancia'
   | 'abacaxi'
   | 'uva'
-  | 'cana';
+  | 'cana'
+  | 'mandioca'
+  | 'cafe'
+  | 'algodao';
 
 export interface Crop {
   id: CropId;
@@ -49,14 +52,18 @@ export const CROPS: Crop[] = [
   { id: 'rabanete', nome: 'Rabanete', nivel: 2, custo: 12, venda: 24, xp: 1, tempo: 30, dom: 'Gosta de companhia: vende 10% a mais para cada vizinha diferente dele.', um: 'rabanete', varios: 'rabanetes', g: 'o' },
   { id: 'milho', nome: 'Milho', nivel: 2, custo: 25, venda: 55, xp: 3, tempo: 2 * 60, dom: 'Alto e cheiroso: as vizinhas não pegam praga.', um: 'espiga de milho', varios: 'espigas de milho', g: 'o' },
   { id: 'feijao', nome: 'Feijão', nivel: 3, custo: 20, venda: 42, xp: 2, tempo: 75, dom: 'Dá semente fácil: uma em cada quatro colheitas se planta de novo sozinha.', um: 'pé de feijão', varios: 'pés de feijão', g: 'o' },
+  // 2026-12-15, as de voltar depois (plantar antes de sair; ver CULTURA_LONGA): rendem menos por segundo e bem mais por toque
+  { id: 'mandioca', nome: 'Mandioca', nivel: 3, custo: 50, venda: 260, xp: 10, tempo: 8 * 3600, dom: 'Raiz valente: a praga não pega e a geada não para o crescimento. Boa para plantar antes de dormir.', um: 'pé de mandioca', varios: 'pés de mandioca', g: 'a' },
   { id: 'tomate', nome: 'Tomate', nivel: 3, custo: 40, venda: 95, xp: 5, tempo: 4 * 60, dom: 'Vende 30% a mais com milho do lado.', um: 'tomate', varios: 'tomates', g: 'o' },
   { id: 'morango', nome: 'Morango', nivel: 4, custo: 60, venda: 150, xp: 7, tempo: 8 * 60, dom: 'Atrai sorte: as vizinhas têm o dobro de chance de sair gigante.', um: 'morango', varios: 'morangos', g: 'o' },
   { id: 'trigo', nome: 'Trigo', nivel: 5, custo: 50, venda: 125, xp: 6, tempo: 6 * 60, dom: 'Ouro da roça: três vezes mais chance de colheita dourada.', um: 'feixe de trigo', varios: 'feixes de trigo', g: 'o' },
   { id: 'abobora', nome: 'Abóbora', nivel: 5, custo: 80, venda: 220, xp: 10, tempo: 15 * 60, dom: 'Gosta de espaço: vende o dobro se não tiver nada plantado colado.', um: 'abóbora', varios: 'abóboras', g: 'a' },
   { id: 'girassol', nome: 'Girassol', nivel: 6, custo: 100, venda: 320, xp: 14, tempo: 45 * 60, dom: 'Chama as abelhas: as vizinhas vendem 25% a mais.', um: 'girassol', varios: 'girassóis', g: 'o' },
+  { id: 'cafe', nome: 'Café', nivel: 6, custo: 120, venda: 520, xp: 20, tempo: 12 * 3600, dom: 'Café da manhã: colhido entre 5h e 11h, no seu relógio, vende o dobro.', um: 'saca de café', varios: 'sacas de café', g: 'o' },
   { id: 'pimenta', nome: 'Pimenta', nivel: 7, custo: 90, venda: 270, xp: 12, tempo: 25 * 60, dom: 'Quanto mais fica no pé depois de pronta, mais arde: +10% a cada 5 minutos, até +50%.', um: 'pimenta', varios: 'pimentas', g: 'a' },
   { id: 'melancia', nome: 'Melancia', nivel: 8, custo: 150, venda: 520, xp: 20, tempo: 2 * 3600, dom: 'Vende 30% a mais se pegou chuva enquanto crescia.', um: 'melancia', varios: 'melancias', g: 'a' },
   { id: 'abacaxi', nome: 'Abacaxi', nivel: 9, custo: 130, venda: 420, xp: 17, tempo: 75 * 60, dom: 'Gosta de sol: vende 30% a mais se não pegou chuva enquanto crescia.', um: 'abacaxi', varios: 'abacaxis', g: 'o' },
+  { id: 'algodao', nome: 'Algodão', nivel: 9, custo: 220, venda: 1100, xp: 40, tempo: 24 * 3600, dom: 'Capulho aberto: colhido até 2 horas depois de pronto, vende o dobro. Plante e volte na mesma hora amanhã.', um: 'capulho de algodão', varios: 'capulhos de algodão', g: 'o' },
   { id: 'uva', nome: 'Uva', nivel: 10, custo: 200, venda: 760, xp: 28, tempo: 4 * 3600, dom: 'Sobe na cerca: vende 25% a mais nos canteiros da beirada da horta.', um: 'cacho de uva', varios: 'cachos de uva', g: 'a' },
   // 2026-12-15, com o engenho (o Rafael chegou ao nível 20 sem nada para liberar): a única que não se replanta
   { id: 'cana', nome: 'Cana', nivel: 12, custo: 300, venda: 300, xp: 14, tempo: 60 * 60, dom: 'Rebrota do toco: depois de cortada, cresce de novo sozinha no mesmo canteiro.', um: 'feixe de cana', varios: 'feixes de cana', g: 'a' },
@@ -65,6 +72,13 @@ export const CROPS: Crop[] = [
 export const quantas = (id: CropId, n: number) => `${n} ${n === 1 ? CROP[id].um : CROP[id].varios}`;
 
 export const CROP = Object.fromEntries(CROPS.map((c) => [c.id, c])) as Record<CropId, Crop>;
+/** A partir daqui (s) a cultura é de plantar e sair: fica fora dos pedidos de uma hora e das tarefas do dia. */
+export const CULTURA_LONGA = 6 * 3600;
+const curta = (c: Crop) => c.tempo < CULTURA_LONGA;
+/** O café vende o dobro se colhido nessas horas (relógio de quem joga). */
+export const CAFE_MANHA: [number, number] = [5, 11];
+/** O algodão vende o dobro se colhido até esse tempo (ms) depois de pronto. */
+export const ALGODAO_JANELA = 2 * 3600_000;
 
 /**
  * plantado: t = quando foi plantada; b = ms de crescimento ganhos (adubo, vizinhas) ou perdidos (praga) de uma vez;
@@ -133,8 +147,8 @@ export interface Save {
   escolha: RelId[] | null;
   /** relíquias (ferramentas permanentes) */
   rel: RelId[];
-  /** dias seguidos jogando */
-  seq: { dia: string; n: number } | null;
+  /** dias seguidos jogando; f = o dia que a folga da semana cobriu (um dia perdido por semana não quebra) */
+  seq: { dia: string; n: number; f?: string } | null;
   /** almanaque: por cultura, [colhidas, gigantes, douradas] */
   col: Partial<Record<CropId, [number, number, number]>>;
   /** coisas que já aconteceram uma vez (para o almanaque): 'praga', 'geada', 'visita', 'gigante', 'dourada', 'corvo' */
@@ -177,6 +191,8 @@ export interface Save {
   enf: EnfeiteId[];
   /** a exposição desta semana: o melhor peso levado */
   expo: Expo | null;
+  /** presente que chegou enquanto a pessoa estava fora, esperando o toque (presenteDaVolta) */
+  pres?: Presente | null;
 }
 
 /**
@@ -301,7 +317,7 @@ export function validar(x: unknown): Save | null {
   const est = s.est;
   if (!est || typeof est.id !== 'number' || !est.meta || !TIPOS_META.includes(est.meta.tipo) || typeof est.meta.alvo !== 'number' || typeof est.prog !== 'number') s.est = null;
   s.escolha = Array.isArray(s.escolha) && s.escolha.length && s.escolha.every((r) => REL[r]) ? s.escolha : null;
-  s.seq = s.seq && typeof s.seq.dia === 'string' && typeof s.seq.n === 'number' ? s.seq : null;
+  s.seq = s.seq && typeof s.seq.dia === 'string' && typeof s.seq.n === 'number' ? { dia: s.seq.dia, n: s.seq.n, ...(typeof s.seq.f === 'string' ? { f: s.seq.f } : {}) } : null;
   const col: Save['col'] = {};
   if (s.col && typeof s.col === 'object') for (const [k, x] of Object.entries(s.col)) if (CROP[k as CropId] && Array.isArray(x) && x.length === 3 && x.every((y) => typeof y === 'number')) col[k as CropId] = x;
   s.col = col;
@@ -371,6 +387,7 @@ export function validar(x: unknown): Save | null {
   s.enf = Array.isArray(s.enf) ? [...new Set(s.enf.filter((e) => ENFEITE[e]))] : [];
   const ex = s.expo;
   s.expo = ex && typeof ex.sem === 'number' && CROP[ex.crop] && typeof ex.kg === 'number' ? { sem: ex.sem, crop: ex.crop, kg: ex.kg } : null;
+  if (!presenteOk(s.pres)) delete s.pres;
   return s;
 }
 
@@ -432,9 +449,13 @@ function perdidoNaPraga(p: Plantado, now: number, chuvas: Chuva[]): number {
   return Math.max(0, now - p.praga + extraChuva(p.praga, now, chuvas));
 }
 
+/** As chuvas que valem para a planta: a geada não para a mandioca. */
+const chuvasDa = (p: Plantado, chuvas: Chuva[]) => (p.crop === 'mandioca' ? chuvas.filter((c) => !c.geada) : chuvas);
+
 /** ms de crescimento da planta até `now`, com as chuvas, a geada e a praga. */
 export function crescido(p: Plot, now: number, chuvas: Chuva[] = []): number {
   if (p.k !== 'plantado') return 0;
+  chuvas = chuvasDa(p, chuvas);
   const ms = (now - p.t + extraChuva(p.t, now, chuvas) - perdidoNaPraga(p, now, chuvas)) * (p.v ?? 1) + (p.b ?? 0);
   return Math.max(0, ms);
 }
@@ -457,6 +478,7 @@ export function pronta(p: Plot, now: number, chuvas: Chuva[] = []): boolean {
 export function falta(p: Plot, now: number, chuvas: Chuva[] = []): number {
   if (p.k !== 'plantado') return 0;
   if (p.praga !== undefined) return Infinity;
+  chuvas = chuvasDa(p, chuvas);
   let resta = CROP[p.crop].tempo * 1000 - crescido(p, now, chuvas);
   if (resta <= 0) return 0;
   // vai em pedaços entre os começos e fins das chuvas que faltam; em cada pedaço a velocidade é constante
@@ -671,6 +693,7 @@ export function bonusDe(s: Save, i: number, crop: CropId, now: number): Bonus[] 
     if (outras) out.push({ txt: outras > 1 ? `${outras} vizinhas diferentes` : 'vizinha diferente', pct: 10 * outras });
   }
   if (crop === 'uva' && naBeirada(i)) out.push({ txt: 'na cerca', pct: 25 });
+  if (crop === 'cafe' && deManha(now)) out.push({ txt: 'de manhã', pct: 100 });
   const p = s.plots[i];
   if (p.k === 'plantado' && p.crop === crop) {
     const choveu = extraChuva(p.t, now, s.chuvas.filter((c) => !c.geada)) > 0;
@@ -682,6 +705,10 @@ export function bonusDe(s: Save, i: number, crop: CropId, now: number): Bonus[] 
       const pct = Math.min(PIMENTA_MAX, 10 * Math.floor(passou / PIMENTA_PASSO));
       if (pct > 0) out.push({ txt: 'ardida', pct });
     }
+    // o algodão pede hora marcada: o capulho aberto vale o dobro
+    else if (crop === 'algodao') {
+      if (passou >= 0 && passou < ALGODAO_JANELA) out.push({ txt: 'capulho aberto', pct: 100 });
+    }
     // fresquinha: colhida logo que ficou pronta
     else if (passou >= 0 && passou < janelaFresca(crop)) out.push({ txt: 'fresquinha', pct: 10 });
   }
@@ -691,6 +718,12 @@ export function bonusDe(s: Save, i: number, crop: CropId, now: number): Bonus[] 
   if (e) out.push({ txt: e > 1 ? `${e} estrelas` : '1 estrela', pct: MAESTRIA_VENDA * e });
   return out;
 }
+
+/** Hora do café (CAFE_MANHA), no relógio de quem joga. */
+export const deManha = (now: number) => {
+  const h = new Date(now).getHours();
+  return h >= CAFE_MANHA[0] && h < CAFE_MANHA[1];
+};
 
 /** A pimenta ganha 10% a cada PIMENTA_PASSO (ms) no pé depois de pronta, até PIMENTA_MAX. */
 export const PIMENTA_PASSO = 5 * 60_000;
@@ -1043,7 +1076,7 @@ export const rodadaDe = (now: number) => Math.floor(now / RODADA);
 /** Um pedido novo, sorteado pelo sítio, a rodada e a posição no quadro. */
 export function gerarPedido(sorte: number, rodada: number, slot: number, nivel: number, liberados = 6, now = rodada * RODADA): Pedido {
   const rnd = sorteador(sorte ^ hashTexto(`ped#${rodada}#${slot}`));
-  const pode = CROPS.filter((c) => c.nivel <= nivel);
+  const pode = CROPS.filter((c) => c.nivel <= nivel && curta(c));
   const tipos = Math.min(pode.length, 1 + Math.floor(rnd() * (nivel >= 4 ? 3 : nivel >= 2 ? 2 : 1)));
   const itens: [CropId, number][] = [];
   while (itens.length < tipos) {
@@ -1195,7 +1228,7 @@ export const protegida = (s: Save, i: number) => vizinhos(i).some((j) => plantaE
 
 function podePraga(s: Save, i: number, quando: number): boolean {
   const p = s.plots[i];
-  return p.k === 'plantado' && p.praga === undefined && p.t < quando && !protegida(s, i);
+  return p.k === 'plantado' && p.praga === undefined && p.t < quando && !protegida(s, i) && p.crop !== 'mandioca';
 }
 
 function visto(s: Save, x: string) {
@@ -1393,9 +1426,9 @@ export interface InfoEstacao {
   vende: CropId[];
 }
 export const ESTACOES: InfoEstacao[] = [
-  { id: 'verao', nome: 'Verão', texto: 'Tomate, morango, pimenta, melancia e abacaxi vendem 20% a mais.', vende: ['tomate', 'morango', 'pimenta', 'melancia', 'abacaxi'] },
+  { id: 'verao', nome: 'Verão', texto: 'Tomate, morango, pimenta, melancia, abacaxi e algodão vendem 20% a mais.', vende: ['tomate', 'morango', 'pimenta', 'melancia', 'abacaxi', 'algodao'] },
   { id: 'outono', nome: 'Outono', texto: 'Milho, trigo, abóbora, girassol, uva e cana vendem 20% a mais, e sai mais colheita gigante.', vende: ['milho', 'trigo', 'abobora', 'girassol', 'uva', 'cana'] },
-  { id: 'inverno', nome: 'Inverno', texto: 'Geada mais vezes, mas toda colheita dá +1 xp.', vende: [] },
+  { id: 'inverno', nome: 'Inverno', texto: 'Geada mais vezes, mas toda colheita dá +1 xp, e mandioca e café vendem 20% a mais.', vende: ['mandioca', 'cafe'] },
   { id: 'primavera', nome: 'Primavera', texto: 'Tudo o que se planta cresce 10% mais rápido.', vende: ['alface', 'cenoura', 'rabanete', 'feijao'] },
 ];
 
@@ -1513,6 +1546,8 @@ export interface Premio {
   n: number;
   moedas: number;
   carta: CartaId | null;
+  /** faltou ontem e a folga da semana segurou a sequência */
+  folga: boolean;
 }
 
 /** O dia antes de `dia` (AAAA-MM-DD). */
@@ -1521,31 +1556,137 @@ export function diaAnterior(dia: string): string {
   return chaveDoDia(new Date(y, m - 1, d - 1, 12).getTime());
 }
 
+/** Dias corridos entre duas chaves de dia (AAAA-MM-DD). */
+function diasEntre(a: string, b: string): number {
+  const n = (d: string) => {
+    const [y, m, dd] = d.split('-').map(Number);
+    return Math.round(Date.UTC(y, m - 1, dd) / 86_400_000);
+  };
+  return n(b) - n(a);
+}
+
+/** Uma folga a cada FOLGA_DIAS: faltar um dia só não quebra a sequência. */
+export const FOLGA_DIAS = 7;
+
+/** O que o n-ésimo dia seguido dá: moedas e, no 3º e no 7º de cada semana, uma carta boa ou rara. */
+export function premioDaSequencia(n: number): { moedas: number; carta: 'boa' | 'rara' | null } {
+  const passo = ((n - 1) % 7) + 1;
+  return { moedas: 10 + 5 * passo, carta: passo === 7 ? 'rara' : passo === 3 ? 'boa' : null };
+}
+
+/** O próximo dia da sequência que dá carta (para "faltam 2 dias para a carta rara"). */
+export function proximaCartaDaSequencia(n: number): { dias: number; carta: 'boa' | 'rara' } {
+  for (let k = 1; k <= 7; k++) {
+    const c = premioDaSequencia(n + k).carta;
+    if (c) return { dias: k, carta: c };
+  }
+  return { dias: 7, carta: 'rara' };
+}
+
+/** A folga da semana está livre (ninguém faltou nos últimos FOLGA_DIAS)? */
+export const folgaLivre = (s: Save, dia: string) => !s.seq?.f || diasEntre(s.seq.f, dia) >= FOLGA_DIAS;
+
 /**
- * Primeira visita do dia: conta a sequência (perder um dia só volta um degrau) e dá o prêmio. No 3º dia da semana de
- * visitas vem uma carta boa; no 7º, uma rara. null se já visitou hoje.
+ * Primeira visita do dia: conta a sequência e dá o prêmio. Faltou só ontem e a folga da semana está livre: a
+ * sequência segue (e a folga fica gasta por FOLGA_DIAS); senão, perder dias só volta um degrau. No 3º dia da semana
+ * de visitas vem uma carta boa; no 7º, uma rara. null se já visitou hoje.
  */
 export function visitar(s: Save, now: number): Premio | null {
   const dia = chaveDoDia(now);
   if (s.seq?.dia === dia) return null;
-  const n = !s.seq ? 1 : s.seq.dia === diaAnterior(dia) ? s.seq.n + 1 : Math.max(1, s.seq.n - 1);
-  s.seq = { dia, n };
-  const passo = ((n - 1) % 7) + 1;
-  const moedas = 10 + 5 * passo;
+  const ontem = diaAnterior(dia);
+  let folga = false;
+  let n = 1;
+  if (s.seq) {
+    if (s.seq.dia === ontem) n = s.seq.n + 1;
+    else if (s.seq.dia === diaAnterior(ontem) && folgaLivre(s, dia)) {
+      n = s.seq.n + 1;
+      folga = true;
+    } else n = Math.max(1, s.seq.n - 1);
+  }
+  const f = folga ? ontem : s.seq?.f;
+  s.seq = f ? { dia, n, f } : { dia, n };
+  const pr = premioDaSequencia(n);
   let carta: CartaId | null = null;
-  if (passo === 3 || passo === 7) {
+  if (pr.carta) {
     const rnd = sorteador(s.sorte ^ hashTexto(`seq#${dia}`));
-    const pool = CARTAS.filter((c) => c.nivel <= nivelDe(s.xp).nivel && c.raridade === (passo === 7 ? 'rara' : 'boa'));
+    const pool = CARTAS.filter((c) => c.nivel <= nivelDe(s.xp).nivel && c.raridade === pr.carta);
     const alt = CARTAS.filter((c) => c.nivel <= nivelDe(s.xp).nivel);
     const lista = pool.length ? pool : alt;
     carta = lista[Math.floor(rnd() * lista.length)].id;
   }
-  s.moedas += moedas;
+  s.moedas += pr.moedas;
   if (carta) {
     if (s.mao.length < maoMax(s)) s.mao.push(carta);
     else s.moedas += CARTA[carta].preco;
   }
-  return { n, moedas, carta };
+  return { n, moedas: pr.moedas, carta, folga };
+}
+
+// ---------- presente da volta ----------
+// Quem volta depois de umas horas às vezes encontra uma surpresa (2026-12-15: recompensa variável na volta). Não é
+// todo dia nem sempre igual, senão vira obrigação. Sorteado ao abrir o jogo; o prêmio só entra no toque.
+
+export type Presente =
+  | { k: 'cesto'; quem: number; crop: CropId; n: number }
+  | { k: 'moedas'; quem: number; n: number }
+  | { k: 'carta'; carta: CartaId };
+/** Fora há menos que isso (ms): sem presente. */
+export const PRESENTE_FORA = 2 * 3600_000;
+const presenteOk = (p: Presente | null | undefined): p is Presente =>
+  !!p &&
+  ((p.k === 'cesto' && !!CROP[p.crop] && typeof p.n === 'number' && typeof p.quem === 'number') ||
+    (p.k === 'moedas' && typeof p.n === 'number' && typeof p.quem === 'number') ||
+    (p.k === 'carta' && !!CARTA[p.carta]));
+
+/** Chance de presente para quem ficou `fora` ms longe: de 24% (2 h) a 60% (um dia ou mais). */
+export const chancePresente = (fora: number) => (fora < PRESENTE_FORA ? 0 : Math.min(0.6, 0.2 + (fora / 3600_000) * 0.02));
+
+/** Sorteia o presente da volta (guarda em s.pres até o toque). null: não veio nada desta vez. */
+export function presenteDaVolta(s: Save, fora: number, rnd: () => number = Math.random): Presente | null {
+  if (s.pres || s.colheitas < 3 || rnd() >= chancePresente(fora)) return null;
+  const nivel = nivelDe(s.xp).nivel;
+  const x = rnd();
+  const quem = Math.floor(rnd() * VIZINHOS.length);
+  let p: Presente;
+  if (x < 0.45) {
+    const pode = CROPS.filter((c) => c.nivel <= nivel);
+    const c = pode[Math.floor(rnd() * pode.length)];
+    p = { k: 'cesto', quem, crop: c.id, n: c.tempo <= 5 * 60 ? 8 : c.tempo <= 3600 ? 4 : c.tempo < CULTURA_LONGA ? 2 : 1 };
+  } else if (x < 0.75) p = { k: 'moedas', quem, n: Math.round((60 + 40 * nivel) / 10) * 10 };
+  else {
+    const pool = CARTAS.filter((c) => c.nivel <= nivel && c.raridade !== 'comum');
+    const lista = pool.length ? pool : CARTAS.filter((c) => c.nivel <= nivel);
+    p = { k: 'carta', carta: lista[Math.floor(rnd() * lista.length)].id };
+  }
+  s.pres = p;
+  return p;
+}
+
+/** O presente por extenso: quem mandou e o quê. */
+export function textoPresente(p: Presente): { titulo: string; txt: string } {
+  if (p.k === 'cesto') return { titulo: `${maiuscula(VIZINHOS[p.quem])} deixou um cesto na porteira`, txt: `${maiuscula(quantas(p.crop, p.n))}, direto para o celeiro.` };
+  if (p.k === 'moedas') return { titulo: `${maiuscula(VIZINHOS[p.quem])} pagou uma conta antiga`, txt: `${p.n.toLocaleString('pt-BR')} moedas que você nem lembrava.` };
+  return { titulo: 'Chegou uma carta pelo correio', txt: `A carta ${CARTA[p.carta].nome}, para a sua mão.` };
+}
+const maiuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+
+/** Pega o presente: o cesto vai para o celeiro (o que não cabe é vendido), as moedas e a carta entram na hora. */
+export function receberPresente(s: Save, now: number): Resultado {
+  const p = s.pres;
+  if (!p) return nao('Não tem presente esperando.');
+  s.pres = null;
+  if (p.k === 'cesto') {
+    const g = guardar(s, p.crop, p.n, now);
+    s.moedas += g.moedas;
+    return ok(g.moedas, 0);
+  }
+  if (p.k === 'moedas') {
+    s.moedas += p.n;
+    return ok(p.n, 0);
+  }
+  const r = premiar(s, { carta: p.carta });
+  return ok(r.moedas ?? 0, 0);
 }
 
 // ---------- ninho, laranjeiras e cozinha ----------
@@ -1810,7 +1951,7 @@ export function colherArvore(s: Save, k: number, now: number): Resultado {
   return ok(g.moedas, 1);
 }
 
-export type ReceitaId = 'mexidos' | 'suco' | 'bolo' | 'pamonha' | 'molho' | 'geleia' | 'doce' | 'salada' | 'cha' | 'pudim' | 'mingau' | 'queijo' | 'bolo-mel' | 'tropeiro' | 'pao' | 'molho-pimenta' | 'doce-abacaxi' | 'suco-uva' | 'bolo-fuba' | 'torta' | 'broa' | 'doce-leite' | 'pao-mel';
+export type ReceitaId = 'mexidos' | 'suco' | 'bolo' | 'pamonha' | 'molho' | 'geleia' | 'doce' | 'salada' | 'cha' | 'pudim' | 'mingau' | 'queijo' | 'bolo-mel' | 'tropeiro' | 'pao' | 'molho-pimenta' | 'doce-abacaxi' | 'suco-uva' | 'bolo-fuba' | 'torta' | 'broa' | 'doce-leite' | 'pao-mel' | 'bolo-mandioca' | 'cafe-leite';
 export interface Receita {
   id: ReceitaId;
   nome: string;
@@ -1853,6 +1994,9 @@ export const RECEITAS: Receita[] = [
   { id: 'torta', nome: 'Torta de morango', nivel: 11, ovo: 2, laranja: 0, itens: [['farinha', 1]], crops: [['morango', 3]], tempo: 10 * 60, venda: 1250, xp: 44 },
   { id: 'broa', nome: 'Broa de milho', nivel: 11, ovo: 1, laranja: 0, mel: 1, itens: [['fuba', 2]], crops: [], tempo: 8 * 60, venda: 720, xp: 28 },
   { id: 'doce-leite', nome: 'Doce de leite', nivel: 12, ovo: 0, laranja: 0, leite: 4, itens: [['rapadura', 1]], crops: [], tempo: 12 * 60, venda: 1900, xp: 60 },
+  // com as culturas de voltar depois (2026-12-15)
+  { id: 'bolo-mandioca', nome: 'Bolo de mandioca', nivel: 4, ovo: 2, laranja: 0, crops: [['mandioca', 2]], tempo: 6 * 60, venda: 760, xp: 26 },
+  { id: 'cafe-leite', nome: 'Café com leite', nivel: 6, ovo: 0, laranja: 0, leite: 2, crops: [['cafe', 1]], tempo: 3 * 60, venda: 780, xp: 26 },
   { id: 'pao-mel', nome: 'Pão de mel', nivel: 13, ovo: 1, laranja: 0, mel: 2, itens: [['farinha', 1], ['melado', 1]], crops: [], tempo: 14 * 60, venda: 1900, xp: 66 },
 ];
 export const RECEITA = Object.fromEntries(RECEITAS.map((r) => [r.id, r])) as Record<ReceitaId, Receita>;
@@ -2105,8 +2249,8 @@ export function recolherCriacao(s: Save, id: CriacaoId, now: number): Resultado 
 // baú para quem fecha as três. O prêmio só entra quando a pessoa toca para receber.
 
 /** O que o jogo conta para os objetivos e as tarefas. `vender` é uma venda no celeiro; `moedas` é o que se ganhou. */
-export type Feito = 'colher' | 'vender' | 'moedas' | 'pedido' | 'ovo' | 'laranja' | 'prato' | 'comprar-carta' | 'usar-carta' | 'limpar' | 'sorte' | 'obra';
-const FEITOS: Feito[] = ['colher', 'vender', 'moedas', 'pedido', 'ovo', 'laranja', 'prato', 'comprar-carta', 'usar-carta', 'limpar', 'sorte', 'obra'];
+export type Feito = 'colher' | 'vender' | 'moedas' | 'pedido' | 'ovo' | 'laranja' | 'prato' | 'comprar-carta' | 'usar-carta' | 'limpar' | 'sorte' | 'obra' | 'abrir';
+const FEITOS: Feito[] = ['colher', 'vender', 'moedas', 'pedido', 'ovo', 'laranja', 'prato', 'comprar-carta', 'usar-carta', 'limpar', 'sorte', 'obra', 'abrir'];
 
 export interface Recompensa {
   moedas?: number;
@@ -2213,7 +2357,7 @@ const tarefaOk = (t: Tarefa) =>
 /** As três tarefas do dia para o sítio (a mesma `sorte` no mesmo dia dá as mesmas). */
 export function sortearTarefas(sorte: number, dia: string, nivel: number): Tarefa[] {
   const rnd = sorteador(sorte ^ hashTexto(`dia#${dia}`));
-  const pode = CROPS.filter((c) => c.nivel <= nivel);
+  const pode = CROPS.filter((c) => c.nivel <= nivel && curta(c));
   const c = pode[Math.floor(rnd() * pode.length)];
   const opcoes: Pick<Tarefa, 'tipo' | 'alvo' | 'crop'>[] = [
     { tipo: 'colher', alvo: Math.min(60, 10 + 5 * nivel) },
@@ -2233,6 +2377,8 @@ export function sortearTarefas(sorte: number, dia: string, nivel: number): Taref
     const o = livres[Math.floor(rnd() * livres.length)];
     lista.push({ ...o, p: 0, moedas: Math.round((30 + 20 * nivel) / 5) * 5, xp: 3 + nivel, pago: 0 });
   }
+  // a primeira já vem feita (2026-12-15, efeito do progresso dado: cartão que já vem carimbado é completado mais vezes)
+  lista.unshift({ tipo: 'abrir', alvo: 1, p: 1, moedas: Math.round((10 + 5 * nivel) / 5) * 5, xp: 1, pago: 0 });
   return lista;
 }
 
@@ -2263,6 +2409,8 @@ export function textoTarefa(t: Pick<Tarefa, 'tipo' | 'alvo' | 'crop'>): string {
       return `Limpe ${plural(n, 'terreno', 'terrenos')}`;
     case 'obra':
       return `Faça ${plural(n, 'obra', 'obras')}`;
+    case 'abrir':
+      return 'Abra a roça hoje';
   }
 }
 
@@ -2319,6 +2467,8 @@ export function dicaTarefa(t: Pick<Tarefa, 'tipo' | 'alvo' | 'crop'>, nivel = 99
       return 'Toque num canteiro com mato.';
     case 'obra':
       return 'No botão do martelo.';
+    case 'abrir':
+      return 'Essa você já fez: é só receber.';
   }
 }
 
@@ -2366,7 +2516,7 @@ export function abrirBau(s: Save, now: number): Recebido {
   const d = tarefasDeHoje(s, now);
   if (!d) return nao('O baú é das tarefas do dia.');
   if (d.bau) return nao('O baú de hoje já foi aberto.');
-  if (!d.lista.every((t) => t.pago)) return nao('O baú abre quando as três tarefas estiverem recebidas.');
+  if (!d.lista.every((t) => t.pago)) return nao('O baú abre quando todas as tarefas do dia estiverem recebidas.');
   d.bau = 1;
   return recebido(premiar(s, premioDoBau(s, d.dia)));
 }
@@ -2480,6 +2630,90 @@ export function resumoDaVolta(p: Prontos): string[] {
   if (p.premios) out.push(plural(p.premios, 'prêmio para receber', 'prêmios para receber'));
   if (p.fabricas) out.push(plural(p.fabricas, 'lote pronto no moinho ou no engenho', 'lotes prontos no moinho e no engenho'));
   return out;
+}
+
+// ---------- hora marcada ----------
+// Quem sai precisa saber quando voltar (2026-12-15, compromisso marcado). A tela mostra a hora em que a roça fica
+// pronta, e o aviso no celular (push) vem nessa hora, fora da madrugada.
+
+/** Quando os canteiros plantados ficam prontos: o primeiro, o último e quantos. Sem nada crescendo: null. */
+export function agenda(s: Save, now: number): { primeiro: number; ultimo: number; n: number; crops: CropId[] } | null {
+  const vezes: [number, CropId][] = [];
+  for (const p of s.plots) {
+    if (p.k !== 'plantado' || p.morta || p.praga !== undefined || pronta(p, now, s.chuvas)) continue;
+    const f = falta(p, now, s.chuvas);
+    if (Number.isFinite(f)) vezes.push([now + f * 1000, p.crop]);
+  }
+  if (!vezes.length) return null;
+  vezes.sort((a, b) => a[0] - b[0]);
+  return { primeiro: vezes[0][0], ultimo: vezes[vezes.length - 1][0], n: vezes.length, crops: [...new Set(vezes.map(([, c]) => c))] };
+}
+
+/** Avisar só depois disso (ms): o que fica pronto antes, a pessoa ainda está jogando. */
+export const AVISO_MIN = 20 * 60_000;
+/** Madrugada sem aviso: das 22h às 8h (no relógio de quem joga) o aviso espera as 8h. */
+export const SILENCIO: [number, number] = [22, 8];
+
+/** Empurra um horário da madrugada para as 8h. */
+export function foraDoSilencio(t: number): number {
+  const d = new Date(t);
+  const h = d.getHours();
+  if (h >= SILENCIO[1] && h < SILENCIO[0]) return t;
+  const manha = new Date(d.getFullYear(), d.getMonth(), d.getDate() + (h >= SILENCIO[0] ? 1 : 0), SILENCIO[1]);
+  return manha.getTime();
+}
+
+/**
+ * O aviso para mandar ao celular: na hora em que a próxima leva que demora (AVISO_MIN ou mais) fica pronta, fora da
+ * madrugada, contando tudo o que já vai estar pronto. null: nada que valha um aviso.
+ */
+export function avisoDaRoca(s: Save, now: number): { quando: number; titulo: string; corpo: string } | null {
+  const vezes = s.plots
+    .filter((p) => p.k === 'plantado' && !p.morta && p.praga === undefined && !pronta(p, now, s.chuvas))
+    .map((p) => now + falta(p, now, s.chuvas) * 1000)
+    .filter((t) => Number.isFinite(t) && t - now >= AVISO_MIN)
+    .sort((a, b) => a - b);
+  if (!vezes.length) return null;
+  const quando = foraDoSilencio(vezes[0]);
+  const prontas = s.plots.filter((p) => p.k === 'plantado' && !p.morta && p.praga === undefined && falta(p, now, s.chuvas) * 1000 + now <= quando) as Plantado[];
+  const crops = [...new Set(prontas.map((p) => p.crop))];
+  const nomes = crops.slice(0, 3).map((c) => CROP[c].nome.toLowerCase());
+  const lista = nomes.length > 1 ? `${nomes.slice(0, -1).join(', ')} e ${nomes[nomes.length - 1]}` : nomes[0];
+  const algodao = crops.includes('algodao') ? ' O algodão vale o dobro nas próximas 2 horas.' : '';
+  return {
+    quando,
+    titulo: prontas.length > 1 ? `${prontas.length} canteiros prontos` : 'Um canteiro pronto',
+    corpo: `${maiuscula(lista)} esperando a colheita.${algodao}`,
+  };
+}
+
+/**
+ * O que está quase lá (2026-12-15, efeito Zeigarnik: a gente volta para o que ficou pela metade): a meta da estação,
+ * a encomenda do vizinho e a próxima estrela de maestria, a que estiver mais perto (de metade em diante).
+ */
+export function quaseLa(s: Save, now: number): { txt: string; p: number; alvo: number } | null {
+  const lista: { txt: string; p: number; alvo: number }[] = [];
+  const e = s.est;
+  if (e && e.id === semanaDe(now) && !e.feita) lista.push({ txt: `Meta da estação: ${textoMeta(e.meta).replace(/^./, (c) => c.toLowerCase())}`, p: e.prog, alvo: e.meta.alvo });
+  const enc = s.enc;
+  if (enc && !enc.fim && encomendaAberta(s))
+    lista.push({ txt: `Encomenda de ${VIZINHOS[enc.quem]}`, p: enc.dado.reduce((a, x, k) => a + Math.min(x, enc.itens[k][1]), 0), alvo: enc.itens.reduce((a, [, n]) => a + n, 0) });
+  for (const c of CROPS) {
+    const n = colhidas(s, c.id);
+    const meta = metaEstrelas(c.id).find((m) => n < m);
+    if (n && meta) lista.push({ txt: `${c.nome}: ${estrelas(s, c.id) + 1}ª estrela`, p: n, alvo: meta });
+  }
+  const perto = lista.filter((x) => x.alvo > 0 && x.p / x.alvo >= 0.5 && x.p < x.alvo).sort((a, b) => b.p / b.alvo - a.p / a.alvo);
+  return perto[0] ?? null;
+}
+
+// ---------- primeira vez ----------
+
+/** Sítio novo já com alfaces prontas: o primeiro toque é uma colheita (2026-12-15, curva de interesse). */
+export const PRIMEIRAS = [6, 7, 8];
+export function comecoPronto(s: Save, now: number): Save {
+  for (const i of PRIMEIRAS) s.plots[i] = { k: 'plantado', crop: 'alface', t: now - CROP.alface.tempo * 1000 };
+  return s;
 }
 
 // ---------- depois do nível 10 ----------
@@ -2800,6 +3034,7 @@ export interface Expo {
 /** Peso de uma colheita comum (kg), por cultura. */
 export const PESO_KG: Record<CropId, number> = {
   alface: 0.4, cenoura: 0.2, rabanete: 0.1, milho: 0.3, feijao: 0.5, tomate: 0.2, morango: 0.03, trigo: 1, abobora: 8, girassol: 0.6, pimenta: 0.05, melancia: 10, abacaxi: 1.5, uva: 0.5, cana: 3,
+  mandioca: 1.2, cafe: 0.4, algodao: 0.2,
 };
 export type Fita = 'branca' | 'vermelha' | 'azul';
 /** A partir de quantas vezes o peso comum cada fita vem. */

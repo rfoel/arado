@@ -71,6 +71,11 @@ export const api = {
   esquecer: () => setSessao(null),
   /** onde o sítio está no ranking da exposição da semana */
   expo: () => call<{ expo: { sem: number; pos: number; total: number; nota: number; melhor: number } | null }>('GET', '/v1/expo'),
+  /** a chave pública do push (null: o servidor não tem push) */
+  chavePush: () => call<{ chave: string | null }>('GET', '/v1/push'),
+  /** marca o aviso deste navegador (aviso null: nenhum) */
+  marcarAviso: (sub: PushSubscriptionJSON, aviso: { quando: number; titulo: string; corpo: string } | null, keepalive = false) => call<{ ok: true }>('PUT', '/v1/push', { sub, aviso }, keepalive),
+  desligarAviso: (sub: PushSubscriptionJSON) => call<{ ok: true }>('POST', '/v1/push/sair', { sub }),
 };
 
 /** Mensagem para a pessoa a partir do código de erro da API. */

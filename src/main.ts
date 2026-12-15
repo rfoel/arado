@@ -7,7 +7,8 @@ import { som } from './audio';
 import * as R from './rules';
 import { emailNoFeedback, iniciarAnalytics, track } from './analytics';
 import { Conta } from './conta';
-import { Cartas } from './cartas';
+import { Cartas, ICONE } from './cartas';
+import { avisos } from './avisos';
 import { BANDEIRA, estrelasHtml, Painel } from './painel';
 import { ITEM_SVG, Tarefas } from './tarefas';
 import { Objetivos } from './objetivos';
@@ -17,14 +18,19 @@ import { VERSION } from './version';
 const CHAVE = 'arado:v1';
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
+/** Sítio novo: já com alfaces prontas, para o primeiro toque ser uma colheita. */
+const sitioNovo = () => R.comecoPronto(R.novoSitio(Date.now()), Date.now());
 function carregar(): R.Save {
   try {
     const s = R.validar(JSON.parse(localStorage.getItem(CHAVE) ?? 'null'));
     if (s) return s;
   } catch {}
-  return R.novoSitio(Date.now());
+  return sitioNovo();
 }
 let save = carregar();
+// quanto tempo ficou fora (antes de qualquer salvar, que mexe no visto): pode ter chegado um presente
+const foraAoAbrir = Date.now() - save.visto;
+R.presenteDaVolta(save, foraAoAbrir);
 /** A conta (src/conta.ts); criada lá embaixo, depois da interface. */
 let conta: Conta | null = null;
 const salvar = () => {
@@ -410,6 +416,8 @@ function agir(i: number, acao: R.Acao): boolean {
       if (r.ok) {
         som.plantar();
         fazenda.poeira(i, [0x6f4426, 0x7fd14f], 6, 0.6);
+        if (R.CROP[save.semente].tempo >= R.CULTURA_LONGA) track('plantou_longa', { cultura: save.semente });
+        if (R.CROP[save.semente].tempo >= 3600) convidarAviso(save.semente, now + R.falta(save.plots[i], now, save.chuvas) * 1000);
       }
       break;
     case 'colher': {
@@ -692,8 +700,31 @@ $('seg-som').onclick = (e) => {
   salvar();
   segSom();
 };
+function segAviso() {
+  const e = avisos.estado();
+  $('campo-aviso').hidden = e === 'sem';
+  for (const b of $('seg-aviso').querySelectorAll('button')) {
+    b.classList.toggle('on', (b.dataset.v === '1') === (e === 'ligado'));
+    b.disabled = e === 'iphone' || e === 'negado';
+  }
+  $('aviso-nota').textContent =
+    e === 'iphone' ? 'No iPhone: Compartilhar, Adicionar à Tela de Início e abrir o arado por lá' : e === 'negado' ? 'Bloqueado nos ajustes do navegador' : 'Quando a roça fica pronta, nunca de madrugada';
+}
+$('seg-aviso').onclick = async (e) => {
+  const v = (e.target as HTMLElement).closest('button')?.dataset.v;
+  if (!v) return;
+  som.clique();
+  if (v === '1' && avisos.estado() !== 'ligado') {
+    if (await avisos.ligar()) {
+      void avisos.marcar(save);
+      aviso('Pronto: o celular avisa quando a roça ficar pronta.', true);
+    } else aviso('O navegador não deixou mandar aviso.');
+  } else if (v === '0' && avisos.estado() === 'ligado') await avisos.desligar();
+  segAviso();
+};
 $('btn-ajustes').onclick = () => {
   segSom();
+  segAviso();
   $('btn-recomecar').textContent = 'Recomeçar o sítio do zero';
   $('ajustes').hidden = false;
 };
@@ -768,7 +799,7 @@ $('btn-recomecar').onclick = () => {
     setTimeout(() => (confirmaRecomecar = false), 3000);
     return;
   }
-  trocarSitio(R.novoSitio(Date.now()));
+  trocarSitio(sitioNovo());
   track('recomecou');
   $('ajustes').hidden = true;
 };
@@ -833,6 +864,7 @@ const painel = new Painel({
   abrirObras: () => tarefas.abrirObras(),
   plantar: (id) => pacotes.get(id)?.click(),
   expoRanking: () => conta?.expoRanking() ?? null,
+  lembrete: () => abrirLembrete(),
 });
 
 const tarefas = new Tarefas({
@@ -1073,13 +1105,31 @@ addEventListener('keydown', (e) => {
 
 // ---------- abertura ----------
 
+// Quem chega pela primeira vez cai direto na roça, com alfaces prontas (2026-12-15: 74% saíam sem apertar Jogar).
+// Quem volta vê a abertura com o que está esperando.
+const primeiraVez = R.intocado(save) && save.colheitas === 0;
 {
   const now = Date.now();
   const frases = R.resumoDaVolta(R.prontos(save, now));
-  const novo = save.colheitas === 0 && !save.plots.some((p) => p.k !== 'grama' && p.k !== 'mato');
-  if (!novo) {
+  if (save.pres) frases.push('um presente na porteira');
+  if (primeiraVez) {
+    $('abertura').hidden = true;
+    // o som só destrava com um toque; o "jogar" conta no primeiro toque (o analytics já carregou)
+    addEventListener(
+      'pointerdown',
+      () => {
+        som.destravar();
+        track('jogar', { novo: true, direto: true });
+      },
+      { once: true, capture: true },
+    );
+    setTimeout(() => {
+      passo();
+      boasVindas();
+    }, 0);
+  } else {
     $('btn-jogar').textContent = 'Continuar';
-    if (frases.length && now - save.visto > 60_000) {
+    if (frases.length && foraAoAbrir > 60_000) {
       const lista = frases.length > 1 ? `${frases.slice(0, -1).join(', ')} e ${frases[frases.length - 1]}` : frases[0];
       $('resumo').textContent = `Esperando você: ${lista}.`;
       $('resumo').hidden = false;
@@ -1095,23 +1145,116 @@ addEventListener('keydown', (e) => {
   };
 }
 
-/** Primeira visita do dia: prêmio da sequência; depois, o que aconteceu enquanto estava fora. */
+/** O que o prêmio do dia seguido dá amanhã, para a frase "Amanhã: ..." */
+function amanhaNaSequencia(n: number): string {
+  const c = R.proximaCartaDaSequencia(n);
+  return c.dias === 1 ? `amanhã tem carta ${c.carta}` : `carta ${c.carta} em ${c.dias} dias`;
+}
+
+/** Primeira visita do dia: prêmio da sequência; depois, o presente e o que aconteceu enquanto estava fora. */
 function boasVindas() {
   const p = R.visitar(save, Date.now());
+  const presente = () => {
+    if (save.pres) setTimeout(abrirPresente, 400);
+  };
   if (p) {
     salvar();
     hud();
     cartas.desenhar();
-    track('dia_seguido', { n: p.n });
+    track('dia_seguido', { n: p.n, folga: p.folga });
     if (save.colheitas > 0 || p.n > 1) {
       const carta = p.carta ? ` e uma carta: ${R.CARTA[p.carta].nome.toLowerCase()}` : '';
-      aviso(p.n > 1 ? `${p.n}º dia seguido no sítio: +${p.moedas} moedas${carta}.` : `Bom dia! +${p.moedas} moedas${carta}.`, true);
-      setTimeout(() => contar(guardadas.splice(0)), 3400);
+      const txt = p.folga
+        ? `Você faltou ontem, mas a folga da semana segurou: ${p.n}º dia seguido, +${p.moedas} moedas${carta}.`
+        : p.n > 1
+          ? `${p.n}º dia seguido no sítio: +${p.moedas} moedas${carta}. Volte amanhã: ${amanhaNaSequencia(p.n)}.`
+          : `Bom dia! +${p.moedas} moedas${carta}. Volte amanhã para começar a sequência.`;
+      aviso(txt, true, 4200);
+      setTimeout(() => {
+        contar(guardadas.splice(0));
+        presente();
+      }, 4400);
       return;
     }
   }
   contar(guardadas.splice(0));
+  presente();
 }
+
+// ---------- presente da volta ----------
+
+function abrirPresente() {
+  const p = save.pres;
+  if (!p || document.querySelector('.overlay:not([hidden])')) return;
+  const t = R.textoPresente(p);
+  $('presente-arte').innerHTML = p.k === 'cesto' ? `<img src="${icones[p.crop]}" alt="">` : p.k === 'carta' ? ICONE[p.carta] : MOEDA_SVG;
+  $('presente-titulo').textContent = t.titulo;
+  $('presente-txt').textContent = t.txt;
+  $('presente').hidden = false;
+  som.carta();
+}
+$('btn-presente').onclick = () => {
+  const p = save.pres;
+  const r = R.receberPresente(save, Date.now());
+  $('presente').hidden = true;
+  if (!r.ok || !p) return;
+  som.comprar();
+  track('presente', { tipo: p.k });
+  aviso(p.k === 'cesto' ? `${R.quantas(p.crop, p.n)} no celeiro.` : p.k === 'moedas' ? `+${p.n.toLocaleString('pt-BR')} moedas.` : 'Carta na mão.', true);
+  salvar();
+  hud();
+  cartas.desenhar();
+  tarefas.desenhar();
+};
+
+// ---------- aviso no celular ----------
+
+let lembreteNo: { crop: R.CropId; quando: number } | null = null;
+/** Plantou algo demorado: convida a ligar o aviso (uma vez; depois de "agora não", só dias depois). */
+function convidarAviso(crop: R.CropId, quando: number) {
+  if (!avisos.convidar()) return;
+  lembreteNo = { crop, quando };
+  // espera a pessoa parar de plantar
+  const tentar = () => {
+    if (!lembreteNo || !avisos.convidar()) return;
+    if (arrasto || Date.now() - ultimaAcao < 1500 || document.querySelector('.overlay:not([hidden])')) return void setTimeout(tentar, 1000);
+    abrirLembrete();
+  };
+  setTimeout(tentar, 1500);
+}
+const horaCurta = (t: number) => new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+function abrirLembrete() {
+  const e = avisos.estado();
+  const ag = R.agenda(save, Date.now());
+  const alvo = lembreteNo ?? (ag ? { crop: ag.crops[ag.crops.length - 1], quando: ag.ultimo } : null);
+  lembreteNo = null;
+  const iphone = e === 'iphone';
+  const quando = alvo ? `${R.CROP[alvo.crop].nome} fica pront${R.CROP[alvo.crop].g} às ${horaCurta(alvo.quando)}${new Date(alvo.quando).toDateString() !== new Date().toDateString() ? ' de amanhã' : ''}. ` : '';
+  if (e === 'ligado' || e === 'sem' || e === 'negado') {
+    // já está ligado (ou não tem como): o chip só lembra a hora
+    if (alvo) aviso(`${quando}${e === 'ligado' ? 'O celular avisa nessa hora.' : ''}`, true);
+    return;
+  }
+  $('lembrete-titulo').textContent = iphone ? 'Aviso no iPhone' : 'Aviso quando ficar pronto?';
+  $('lembrete-txt').textContent = iphone
+    ? `${quando}No iPhone, o aviso só chega com o arado na Tela de Início: toque em Compartilhar, depois em Adicionar à Tela de Início, e abra o arado por lá.`
+    : `${quando}O celular avisa nessa hora. Nunca de madrugada: o que ficar pronto de noite avisa às 8h.`;
+  $('btn-lembrete').hidden = iphone;
+  $('lembrete-nao').textContent = iphone ? 'Entendi' : 'Agora não';
+  $('lembrete').hidden = false;
+  track('aviso_convite', { iphone });
+}
+$('btn-lembrete').onclick = async () => {
+  $('lembrete').hidden = true;
+  if (await avisos.ligar()) {
+    void avisos.marcar(save);
+    aviso('Pronto: o celular avisa quando ficar pronto.', true);
+  } else aviso('O navegador não deixou mandar aviso. Dá para mudar nos ajustes do navegador.');
+};
+$('lembrete-nao').onclick = () => {
+  avisos.agoraNao();
+  $('lembrete').hidden = true;
+};
 
 /** Tira o splash do index.html depois que a roça desenhou e as fontes chegaram (no máximo 2,5 s esperando fonte). */
 function tirarSplash() {
@@ -1171,7 +1314,20 @@ addEventListener('visibilitychange', () => {
   if (enxada) pegarEnxada(false);
   salvar();
   void conta?.enviar(true);
+  void avisos.marcar(save, true);
+  // o que ficou crescendo quando a pessoa saiu: é a hora marcada para voltar
+  if ($('abertura').hidden) {
+    const now = Date.now();
+    const ag = R.agenda(save, now);
+    track('saiu', { crescendo: ag?.n ?? 0, pronto_min: ag ? Math.round((ag.ultimo - now) / 60_000) : 0, longa: save.plots.some((p) => p.k === 'plantado' && R.CROP[p.crop].tempo >= R.CULTURA_LONGA), aviso: avisos.estado() === 'ligado' });
+  }
 });
+void avisos.iniciar();
+// veio pelo aviso do celular
+if (new URLSearchParams(location.search).get('de') === 'aviso') {
+  setTimeout(() => track('veio_do_aviso'), 3000);
+  history.replaceState(null, '', location.pathname);
+}
 
 // conta (opcional): o sítio guardado na nuvem
 conta = new Conta(
