@@ -2,6 +2,13 @@
 
 _Gerado de `src/changelog.ts`: não edite à mão._
 
+## 0.18.0 — 2026-12-15
+
+**Vaca nova e botões maiores**
+
+- Os botões da direita (feira, pedidos, celeiro, cozinha, obras, caderno e ajustes) e as plaquinhas e a tarefa da esquerda ficaram maiores, com ícones mais fáceis de ver e de tocar.
+- Vaca nova: corpo, pescoço e cabeça redesenhados, pernas com joelho e casco, e um andar de vaca de verdade, pisando um casco de cada vez. Parada, ela pasta, rumina, sacode a orelha e espanta mosca com o rabo.
+
 ## 0.17.1 — 2026-12-15
 
 **Aviso de celeiro cheio só quando está cheio**
