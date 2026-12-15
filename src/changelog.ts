@@ -22,8 +22,8 @@ export const NEXT = 'next';
 /** Todas as entradas, a mais nova primeiro (incluindo a NEXT, para os scripts). */
 export const ENTRIES: Release[] = [
   {
-    version: NEXT,
-    date: '',
+    version: '0.14.0',
+    date: '2026-12-14',
     title: 'Seis sementes novas e a bandeja de sementes refeita',
     changes: [
       'Seis sementes novas, cada uma com o seu jeito: rabanete (nível 2, vende mais com vizinhas diferentes), feijão (nível 3, uma em cada quatro colheitas se planta de novo sozinha), trigo (nível 5, três vezes mais chance de colheita dourada), pimenta (nível 7, vale mais quanto mais fica no pé depois de pronta), abacaxi (nível 9, vende mais se não pegou chuva) e uva (nível 10, vende mais nos canteiros da beirada, junto da cerca).',
