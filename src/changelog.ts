@@ -22,8 +22,8 @@ export const NEXT = 'next';
 /** Todas as entradas, a mais nova primeiro (incluindo a NEXT, para os scripts). */
 export const ENTRIES: Release[] = [
   {
-    version: NEXT,
-    date: '',
+    version: '0.17.0',
+    date: '2026-12-15',
     title: 'Dá para ver a geada, saber o que comeu a planta e se proteger',
     changes: [
       'Planta não some mais sem explicação. O diário da roça anota tudo o que acontece com as plantas (corvo, praga, geada), com a hora. Quando você perde uma planta, aparece uma plaquinha "perdeu 1 planta · ver por quê"; ele também fica no caderno.',
