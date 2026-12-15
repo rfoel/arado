@@ -22,6 +22,12 @@ export const NEXT = 'next';
 /** Todas as entradas, a mais nova primeiro (incluindo a NEXT, para os scripts). */
 export const ENTRIES: Release[] = [
   {
+    version: NEXT,
+    date: '',
+    title: 'Botões e plaquinhas maiores',
+    changes: ['Os botões da direita (feira, pedidos, celeiro, cozinha, obras, caderno e ajustes) e as plaquinhas e a tarefa da esquerda ficaram maiores, com ícones mais fáceis de ver e de tocar.'],
+  },
+  {
     version: '0.17.1',
     date: '2026-12-15',
     title: 'Aviso de celeiro cheio só quando está cheio',

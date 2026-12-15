@@ -145,8 +145,8 @@ button { font-family: inherit; color: inherit; font-weight: inherit; }
 .icone {
   --cx: var(--cx-creme);
   position: relative;
-  width: 48px;
-  height: 48px;
+  width: 56px;
+  height: 56px;
   padding: 0 3px 3px 0;
   display: grid;
   place-items: center;
@@ -157,7 +157,7 @@ button { font-family: inherit; color: inherit; font-weight: inherit; }
 .lado {
   position: fixed;
   right: 14px;
-  top: calc(max(12px, env(safe-area-inset-top)) + 64px);
+  top: calc(max(12px, env(safe-area-inset-top)) + 72px);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -170,7 +170,7 @@ button { font-family: inherit; color: inherit; font-weight: inherit; }
 #btn-cozinha { transform: rotate(-1.5deg); }
 #btn-obras { transform: rotate(1deg); }
 #btn-ajustes { transform: rotate(1.5deg); }
-.icone svg { width: 26px; height: 26px; }
+.icone svg { width: 33px; height: 33px; }
 .icone:hover { transform: translateY(-2px) rotate(-3deg); }
 .icone:active { transform: translate(2px, 3px); border-image-source: var(--cx-creme-fundo); }
 
@@ -488,9 +488,9 @@ button.carta:not(:disabled):hover { transform: translateY(-5px) rotate(-1deg); }
 /* a mão fica no alto, à direita (lá só tem árvore); as plaquinhas dos efeitos, à esquerda */
 .mao {
   position: fixed;
-  right: 74px;
-  top: calc(max(12px, env(safe-area-inset-top)) + 66px);
-  max-width: calc(100vw - 230px);
+  right: 82px;
+  top: calc(max(12px, env(safe-area-inset-top)) + 74px);
+  max-width: calc(100vw - 238px);
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
@@ -522,7 +522,7 @@ button.carta:not(:disabled):hover { transform: translateY(-5px) rotate(-1deg); }
 
 .esquerda {
   position: fixed;
-  top: calc(max(12px, env(safe-area-inset-top)) + 70px);
+  top: calc(max(12px, env(safe-area-inset-top)) + 76px);
   left: 14px;
   display: flex;
   flex-direction: column;
@@ -538,10 +538,10 @@ button.carta:not(:disabled):hover { transform: translateY(-5px) rotate(-1deg); }
   pointer-events: none;
   z-index: 4;
 }
-.chip { --cx: var(--cx-creme); border-image-width: 12px; display: flex; align-items: center; gap: 4px; padding: 3px 13px 6px 5px; font-size: 13px; animation: abre 0.3s var(--mola); }
+.chip { --cx: var(--cx-creme); border-image-width: 12px; display: flex; align-items: center; gap: 4px; padding: 4px 14px 7px 6px; font-size: 14.5px; animation: abre 0.3s var(--mola); }
 .chip:nth-child(odd) { transform: rotate(-1.5deg); }
-.chip svg { width: 22px; height: 22px; }
-.chip.clicavel { pointer-events: auto; cursor: pointer; font-size: 13px; transition: transform 0.15s var(--mola); }
+.chip svg { width: 29px; height: 29px; }
+.chip.clicavel { pointer-events: auto; cursor: pointer; font-size: 14.5px; transition: transform 0.15s var(--mola); }
 .chip.clicavel:hover { transform: translateY(-2px) rotate(-1deg); }
 .chip.frio { --cx: var(--cx-branca); color: #2f6f96; }
 .chip.ruim { color: var(--tomate); }
@@ -787,11 +787,11 @@ button.carta:not(:disabled):hover { transform: translateY(-5px) rotate(-1deg); }
 .objetivo { --cx: var(--cx-creme); border: 0 solid transparent; border-image: var(--cx) 32 fill / 14px / 0 3px 3px 0 stretch; background: none; pointer-events: auto; cursor: pointer; display: flex; align-items: center; gap: 7px; width: max-content; max-width: 238px; padding: 6px 15px 9px 8px; text-align: left; transform: rotate(-1deg); transition: transform 0.15s var(--mola); }
 .objetivo:hover { transform: translateY(-2px) rotate(-1.5deg); }
 .objetivo:active { transform: translate(2px, 3px); }
-.objetivo > svg { width: 28px; height: 28px; flex: none; }
+.objetivo > svg { width: 34px; height: 34px; flex: none; }
 /* a miniatura da tarefa da vez (a cultura pedida, o ovo, a estrela da sorte) */
-.objetivo > .ico { width: 38px; height: 38px; flex: none; display: grid; place-items: center; margin: 0 -2px 0 -3px; }
-.objetivo > .ico img { width: 38px; height: 38px; }
-.objetivo > .ico svg { width: 28px; height: 28px; }
+.objetivo > .ico { width: 46px; height: 46px; flex: none; display: grid; place-items: center; margin: 0 -2px 0 -3px; }
+.objetivo > .ico img { width: 46px; height: 46px; }
+.objetivo > .ico svg { width: 34px; height: 34px; }
 .objetivo em { font-style: normal; font-size: 12px; font-weight: 500; color: var(--apagado); line-height: 1.15; }
 .objetivo .corpo { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .objetivo small { font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--apagado); line-height: 1.1; }
@@ -846,7 +846,12 @@ button.carta:not(:disabled):hover { transform: translateY(-5px) rotate(-1deg); }
 @media (max-width: 520px) {
   .objetivo { max-width: 196px; padding-right: 12px; }
   .objetivo b { font-size: 15.5px; }
-  .objetivo > svg { width: 24px; height: 24px; }
+  .objetivo > svg { width: 30px; height: 30px; }
+  .objetivo > .ico, .objetivo > .ico img { width: 40px; height: 40px; }
+  .objetivo > .ico svg { width: 30px; height: 30px; }
+  .chip { font-size: 13.5px; }
+  .chip.clicavel { font-size: 13.5px; }
+  .chip svg { width: 26px; height: 26px; }
   .serie { font-size: 22px; }
   .serie b { font-size: 38px; }
   .tarefa { flex-wrap: wrap; }
@@ -856,7 +861,8 @@ button.carta:not(:disabled):hover { transform: translateY(-5px) rotate(-1deg); }
   .barra { width: 70px; }
   .xp { padding-right: 11px; }
   .moedas { padding: 0 12px 3px 8px; font-size: 23px; }
-  .icone { width: 46px; height: 46px; }
+  .icone { width: 52px; height: 52px; }
+  .icone svg { width: 31px; height: 31px; }
   .sementes { gap: 5px; padding: 15px 10px 5px; }
   .pacote { width: 68px; padding: 14px 5px 7px 2px; }
   .pacote img, .pacote svg.ferr { width: 40px; height: 40px; }
@@ -871,7 +877,7 @@ button.carta:not(:disabled):hover { transform: translateY(-5px) rotate(-1deg); }
   .tarefa > .ico { width: 40px; height: 40px; }
   .tarefa > .ico img { width: 40px; height: 40px; }
   .passo { font-size: 14px; bottom: calc(max(8px, env(safe-area-inset-bottom)) + 130px); }
-  .mao { right: 70px; max-width: calc(100vw - 200px); }
+  .mao { right: 76px; max-width: calc(100vw - 206px); }
   .mini { width: 46px; height: 60px; }
   .mini svg { width: 28px; height: 28px; }
   .mira { bottom: calc(max(8px, env(safe-area-inset-bottom)) + 130px); font-size: 14px; }
