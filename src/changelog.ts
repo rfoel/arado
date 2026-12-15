@@ -22,8 +22,8 @@ export const NEXT = 'next';
 /** Todas as entradas, a mais nova primeiro (incluindo a NEXT, para os scripts). */
 export const ENTRIES: Release[] = [
   {
-    version: NEXT,
-    date: '',
+    version: '0.17.1',
+    date: '2026-12-15',
     title: 'Aviso de celeiro cheio só quando está cheio',
     changes: ['Quem tem Adubo recebia o aviso "Celeiro cheio: o que não coube foi vendido" ao colher uma planta a mais, mesmo com lugar sobrando. Nada era vendido de verdade: era só o aviso errado, e ele sumiu.'],
   },

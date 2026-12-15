@@ -2,6 +2,12 @@
 
 _Gerado de `src/changelog.ts`: não edite à mão._
 
+## 0.17.1 — 2026-12-15
+
+**Aviso de celeiro cheio só quando está cheio**
+
+- Quem tem Adubo recebia o aviso "Celeiro cheio: o que não coube foi vendido" ao colher uma planta a mais, mesmo com lugar sobrando. Nada era vendido de verdade: era só o aviso errado, e ele sumiu.
+
 ## 0.17.0 — 2026-12-15
 
 **Dá para ver a geada, saber o que comeu a planta e se proteger**
