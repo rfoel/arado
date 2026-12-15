@@ -68,6 +68,11 @@ cores da paleta `COR` em `src/models.ts`, risquinhos com `risco()`.
   save; pousa em planta crescida e come em `CORVO_COME` se ninguém tocar. Enxada (pedido dele: plantou tudo igual e
   chegou pedido urgente): primeira da bandeja, `acaoPara(..., enxada)` vira `arrancar` (sem devolver a semente; larga
   sozinha em `ENXADA_LARGA`). Quem some por horas perde umas plantas, nunca a roça inteira.
+- Arredores (2026-12-15, o Rafael: "parece que o mundo acaba muito abrupto"): `arredores()` no `scene.ts`, com lugar
+  fixo (sorteio com semente): `ESTRADA` (sai da porteira e some na direção `SAIDA`, onde os morros abrem), `CAMPOS`,
+  `PASTOS`, mata instanciada (`M.mata`, árvores de poucas faces), casa do vizinho, moinho e duas fileiras de morros
+  (`M.serra`; névoa de 45 a 130). Tudo de longe vai numa malha só por tipo e não faz sombra. No mesmo dia: vaca
+  remodelada e maior (`VACA`, curral `CURRAL_L`/`CURRAL_P`) e galinhas menores (`TAM_GALINHA`).
 - Sol: dia do jogo de 12 min (`horaDoJogo`), só enfeite; céu, luz e chuva em `src/ceu.ts`, interface das cartas em
   `src/cartas.ts`.
 - Não mude o `id` de uma cultura ou de uma carta nem o formato do save sem migrar (`validar` em `rules.ts`, chave `arado:v1`

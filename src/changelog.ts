@@ -22,6 +22,17 @@ export const NEXT = 'next';
 /** Todas as entradas, a mais nova primeiro (incluindo a NEXT, para os scripts). */
 export const ENTRIES: Release[] = [
   {
+    version: NEXT,
+    date: '',
+    title: 'Vaca nova e um mundo em volta do sítio',
+    changes: [
+      'O sítio não acaba mais de repente: a estrada da porteira segue, faz a curva e some entre os morros, e em volta há plantações e pastos dos vizinhos, mata, uma casa e um moinho de vento girando ao longe.',
+      'O horizonte ganhou duas fileiras de morros: a de perto, verde, e uma serra atrás, quase sumindo na névoa.',
+      'A vaca foi redesenhada: corpo de vaca, pernas com joelho e casco, pescoço, focinho, orelhas, chifres e úbere. Ficou bem maior, o curral cresceu para caber as cinco e elas não entram mais uma na outra.',
+      'As galinhas ficaram um pouco menores, no tamanho certo perto da vaca e do galinheiro.',
+    ],
+  },
+  {
     version: '0.15.0',
     date: '2026-12-15',
     title: 'Enxada, corvos e praga que mata',

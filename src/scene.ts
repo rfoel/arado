@@ -82,10 +82,12 @@ const CORES_GALINHA = [0xfdf8ea, 0xfdf8ea, 0xc98a52, 0x4a4038, 0xfdf8ea, 0xb5683
 /** onde fica o galinheiro (x, z, giro): a porta olha para o terreiro */
 export const GALINHEIRO: [number, number, number] = [10.4, 2.1, -0.75];
 
+/** tamanho da galinha na cena (o modelo sai maior; o Rafael pediu "um pouco menores" em 2026-12-15) */
+const TAM_GALINHA = 0.8;
 /** raio do corpo da galinha no chão */
-const GALINHA = 0.45;
+const GALINHA = 0.45 * TAM_GALINHA;
 /** tamanho da perna e abertura do passo (andando e correndo) */
-const PERNA = M.COXA + M.CANELA;
+const PERNA = (M.COXA + M.CANELA) * TAM_GALINHA;
 const ABRE = 0.45;
 const ABRE_CORRE = 0.7;
 /** golpe seco: desce rápido e volta mais devagar (bicada, chute para trás) */
@@ -106,12 +108,14 @@ export const LARANJEIRAS: [number, number][] = [[-3.6, -8.6], [0.2, -9.3], [3.9,
 export const CELEIRO: [number, number] = [9.3, -6.8];
 export const CASA: [number, number] = [-9.5, -6];
 /** curral (centro do cercado) e apiário (a colmeia do meio); aparecem quando são construídos */
-export const CURRAL: [number, number] = [9.2, 6.3];
+export const CURRAL: [number, number] = [9.7, 7.2];
 export const APIARIO: [number, number] = [-8.3, 0.8];
 /** tamanho da vaca no curral */
-const VACA = 0.62;
-const CURRAL_L = 2.0;
-const CURRAL_P = 1.45;
+const VACA = 0.86;
+const CURRAL_L = 3.3;
+const CURRAL_P = 2.4;
+/** distância mínima entre duas vacas */
+const VACA_LARGA = 1.8;
 /** onde fica cada colmeia, a partir do centro do apiário */
 const COLMEIAS: [number, number][] = [[0, 0], [-1.05, 0.55], [0.65, -0.8], [-1.25, -0.75], [-0.25, 1.35]];
 
@@ -126,6 +130,23 @@ interface Corvo {
   de: THREE.Vector3;
   para: THREE.Vector3;
 }
+/**
+ * Arredores (2026-12-15, o Rafael: "parece que o mundo acaba muito abrupto"). A estrada: pontos (x, z); os de perto
+ * da roça (z < 20) contam a partir da cerca. Sai pela direção `SAIDA` (graus, de +x para +z), onde os morros abrem.
+ */
+const ESTRADA: [number, number][] = [[0, -0.4], [0, 7], [0, 13], [1.5, 23], [6, 27], [14, 29], [24, 29], [36, 27], [50, 27], [66, 31], [84, 38], [104, 46]];
+const SAIDA = 26;
+const curvaDaEstrada = () => new THREE.CatmullRomCurve3(ESTRADA.map(([x, z]) => new THREE.Vector3(x, 0, z + (z < 20 ? (ROWS * M.PITCH) / 2 + 0.55 : 0))));
+/** plantações dos vizinhos: x, z, largura, profundidade, giro, tipo (verde, trigo, terra arada, verde escuro) */
+const CAMPOS: M.Campo[] = [
+  [30, -14, 14, 9, 0.2, 0], [27.5, 10, 11, 8, -0.1, 1], [39.5, 15, 10, 9, -0.1, 3], [10, 40, 14, 8, 0.1, 2], [-10, 30, 13, 8, -0.08, 3],
+  [-30, 19, 13, 8, 0.12, 1], [-29, 5.5, 12, 9, 0.05, 0], [-27, -18, 13, 10, -0.2, 2], [2, -30, 16, 9, 0, 1], [31, -31, 12, 9, 0.3, 0],
+];
+/** pastos ao longe: x, z, raio em x, raio em z */
+const PASTOS: [number, number, number, number][] = [[-20, 31, 6, 4.5], [20, 20.5, 5.5, 3.6], [17, -24, 7, 5], [-13, -27, 7, 4.5], [-40, -6, 6, 7], [42, -3, 6, 7], [30, 40, 8, 5], [-36, 36, 8, 5]];
+/** a casa do vizinho e o moinho de vento */
+const VIZINHO: [number, number] = [-41, 11];
+const MOINHO: [number, number] = [-37, -27];
 const CORVO_VOO = 1.5;
 const CORVO_TAMANHO = 1.7;
 
@@ -155,6 +176,7 @@ export class Fazenda {
   private curralG!: THREE.Object3D;
   private placas = {} as Record<CriacaoId, THREE.Object3D>;
   private vacas: Vaca[] = [];
+  private moinho!: M.Moinho3D;
   private corvos: Corvo[] = [];
   private colmeias: THREE.Object3D[] = [];
   private abelhas: { o: THREE.Object3D; c: THREE.Vector3; fase: number; r: number; w: number }[] = [];
@@ -187,7 +209,7 @@ export class Fazenda {
     const pmrem = new THREE.PMREMGenerator(r);
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     this.scene.environmentIntensity = 0.12;
-    this.scene.fog = new THREE.Fog(NEVOA, 40, 85);
+    this.scene.fog = new THREE.Fog(NEVOA, 45, 130);
 
     const hemi = new THREE.HemisphereLight(0xfff1dc, 0xe6d3ae, 2.1);
     this.scene.add(hemi);
@@ -250,7 +272,7 @@ export class Fazenda {
 
   private montarCenario() {
     const s = this.scene;
-    s.add(M.chao(90, this.renderer.capabilities.getMaxAnisotropy()));
+    s.add(M.chao(135, this.renderer.capabilities.getMaxAnisotropy()));
 
     const meiaL = (COLS * M.PITCH) / 2 + 0.55;
     const meiaP = (ROWS * M.PITCH) / 2 + 0.55;
@@ -261,13 +283,25 @@ export class Fazenda {
       return o;
     };
     s.add(M.terreiro(meiaL, meiaP));
+    // a estrada sai da porteira, faz a curva e some entre os morros
+    const estrada = curvaDaEstrada()
+      .getSpacedPoints(110)
+      .map((v): [number, number] => [v.x, v.z]);
+    s.add(M.estrada(estrada, 1.7));
+    const naEstrada = (x: number, z: number, folga: number) => estrada.some(([ex, ez]) => Math.hypot(x - ex, z - ez) < folga);
+    const noCampo = (x: number, z: number, folga: number) =>
+      CAMPOS.some(([cx, cz, w, d, giro]) => {
+        const lx = (x - cx) * Math.cos(giro) - (z - cz) * Math.sin(giro);
+        const lz = (x - cx) * Math.sin(giro) + (z - cz) * Math.cos(giro);
+        return Math.abs(lx) < w / 2 + folga && Math.abs(lz) < d / 2 + folga;
+      });
     s.add(M.cerca(meiaL, meiaP, 1.8));
 
     // gramados embaixo das construções e das árvores (o resto é palha)
     const gramados: [number, number, number, number][] = [
-      [-10, -6.5, 5.2, 3.6], [10.2, -6.5, 5.6, 3.8], [-10.5, 5.2, 5, 3.6], [10.5, 4.5, 4.2, 3.4], [0, -12.5, 9, 2.6], [-5.5, 13, 4.5, 3], [6, 14, 4.5, 3], [-17, -4, 3.5, 5], [17, -2, 3, 5],
+      [-10, -6.5, 5.2, 3.6], [10.2, -6.5, 5.6, 3.8], [-10.5, 5.2, 5, 3.6], [10.6, 5.6, 5, 4.6], [0, -12.5, 9, 2.6], [-5.5, 13, 4.5, 3], [6, 14, 4.5, 3], [-17, -4, 3.5, 5], [17, -2, 3, 5],
     ];
-    const naGrama = (x: number, z: number) => gramados.some(([gx, gz, rx, rz]) => ((x - gx) / rx) ** 2 + ((z - gz) / rz) ** 2 < 0.8);
+    const naGrama = (x: number, z: number) => [...gramados, ...PASTOS].some(([gx, gz, rx, rz]) => ((x - gx) / rx) ** 2 + ((z - gz) / rz) ** 2 < 0.8);
     for (const [x, z, rx, rz] of gramados) por(M.gramado(rx, rz), x, z, 0, 0.03);
 
     por(M.casa(), CASA[0], CASA[1], 0.55);
@@ -282,19 +316,16 @@ export class Fazenda {
       this.laranjeiras.push({ g, cheia: null });
     }
     const arvores: [number, number][] = [
-      [-14, -11], [-6, -12.5], [-2, -13.5], [3, -13], [14.5, -11.5], [16.5, -3], [15, 4], [13.6, 9.6], [-15, -2], [-16, 9], [-7, 11], [7, 12], [-4, 15], [5, 17], [-19, -9], [19, -8],
+      [-14, -11], [-6, -12.5], [-2, -13.5], [3, -13], [14.5, -11.5], [16.5, -3], [15, 4], [14.9, 10.6], [-15, -2], [-16, 9], [-7, 11], [7, 12], [-4, 15], [5, 17], [-19, -9], [19, -8],
     ];
     for (const [x, z] of arvores) por(M.arvore(), x, z, Math.random() * 6);
     for (const [x, z] of [[-6.5, -5], [6.2, -3.6], [-7, 7.5], [-12.6, -4.2], [12.5, 0], [3, 10], [-3, 10.5], [13, -3.6]]) por(M.arbusto(), x, z, Math.random() * 6);
 
-    // morros ao longe, para o horizonte não ser uma linha reta
-    for (const [x, z, sx, sy, sz] of [[-30, -40, 22, 6, 12], [5, -48, 26, 8, 12], [36, -36, 20, 5, 12], [-48, -5, 12, 5, 20], [48, 4, 12, 4, 20]]) por(M.morro(sx, sy, sz), x, z);
-    // e na frente também, agora que a câmera dá a volta
-    for (const [x, z, sx, sy, sz] of [[-34, 40, 22, 5, 12], [4, 50, 26, 7, 12], [38, 38, 20, 6, 12]]) por(M.morro(sx, sy, sz), x, z, Math.PI);
+    this.arredores(naEstrada, noCampo);
 
     // tufos de capim e flores, instanciados (um desenho cada)
-    const livre = (x: number, z: number) => !(Math.abs(x) < meiaL + 0.6 && Math.abs(z) < meiaP + 0.6) && !(Math.abs(x) < 1.2 && z > 0);
-    const tufos = new THREE.InstancedMesh(M.tufoGeo(), new THREE.MeshStandardMaterial({ roughness: 1 }), 620);
+    const livre = (x: number, z: number) => !(Math.abs(x) < meiaL + 0.6 && Math.abs(z) < meiaP + 0.6) && !naEstrada(x, z, 1.3) && !noCampo(x, z, 0.3);
+    const tufos = new THREE.InstancedMesh(M.tufoGeo(), new THREE.MeshStandardMaterial({ roughness: 1 }), 780);
     const flores = new THREE.InstancedMesh(M.florGeo(), new THREE.MeshStandardMaterial({ roughness: 1 }), 150);
     const mtx = new THREE.Matrix4();
     const giro = new THREE.Quaternion();
@@ -308,7 +339,7 @@ export class Fazenda {
     let nf = 0;
     while (nt < tufos.count || nf < flores.count) {
       const a = Math.random() * Math.PI * 2;
-      const d = 6 + Math.pow(Math.random(), 0.7) * 30;
+      const d = 6 + Math.pow(Math.random(), 0.75) * 40;
       const x = Math.cos(a) * d;
       const z = Math.sin(a) * d;
       if (!livre(x, z)) continue;
@@ -363,6 +394,70 @@ export class Fazenda {
     this.placas.abelha = por(M.placaObra(), APIARIO[0], APIARIO[1], 0.35);
   }
 
+  /**
+   * O mundo em volta do sítio, para ele não acabar de repente: plantações e pastos dos vizinhos, mata, uma casa e um
+   * moinho ao longe e duas fileiras de morros (a de trás quase some na névoa). O lugar de cada coisa é sempre o mesmo.
+   */
+  private arredores(naEstrada: (x: number, z: number, folga: number) => boolean, noCampo: (x: number, z: number, folga: number) => boolean) {
+    const s = this.scene;
+    let semente = 20261215;
+    const rs = () => {
+      semente = (semente + 0x6d2b79f5) | 0;
+      let t = Math.imul(semente ^ (semente >>> 15), 1 | semente);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    s.add(M.campos(CAMPOS));
+    const pastos = M.pastos(PASTOS);
+    pastos.position.y = 0.03;
+    s.add(pastos);
+
+    const casa = M.casa();
+    casa.position.set(VIZINHO[0], 0, VIZINHO[1]);
+    casa.rotation.y = 1.25;
+    this.moinho = M.moinho();
+    this.moinho.o.position.set(MOINHO[0], 0, MOINHO[1]);
+    this.moinho.o.rotation.y = 0.75;
+    this.moinho.o.scale.setScalar(1.5);
+    s.add(casa, this.moinho.o);
+
+    // mata: alameda na estrada, capões soltos e a beirada dos morros
+    const arvores: [number, number, number, number][] = [];
+    const cabe = (x: number, z: number) =>
+      Math.hypot(x, z) > 21.5 && !naEstrada(x, z, 2.4) && !noCampo(x, z, 1.6) && Math.hypot(x - VIZINHO[0], z - VIZINHO[1]) > 5 && Math.hypot(x - MOINHO[0], z - MOINHO[1]) > 4.5;
+    const planta = (x: number, z: number, tam: number) => cabe(x, z) && arvores.push([x, z, tam, rs() * 6.28]);
+    const curva = curvaDaEstrada();
+    for (let k = 0; k < 26; k++) {
+      const u = 0.17 + k * 0.026;
+      const pt = curva.getPointAt(u);
+      const tg = curva.getTangentAt(u);
+      const lado = k % 2 ? 1 : -1;
+      const fora = 3 + rs() * 0.8;
+      const x = pt.x - tg.z * lado * fora;
+      const z = pt.z + tg.x * lado * fora;
+      if (!noCampo(x, z, 1.4) && Math.hypot(x, z) > 21.5) arvores.push([x, z, 1.15 + rs() * 0.35, rs() * 6.28]);
+    }
+    for (let k = 0; k < 16; k++) {
+      const a = rs() * Math.PI * 2;
+      const d = 24 + rs() * 19;
+      const n = 4 + Math.floor(rs() * 5);
+      for (let j = 0; j < n; j++) planta(Math.cos(a) * d + (rs() + rs() - 1) * 5, Math.sin(a) * d + (rs() + rs() - 1) * 5, 1.1 + rs() * 0.6);
+    }
+    for (let k = 0; k < 70; k++) {
+      const a = (k / 70) * Math.PI * 2 + rs() * 0.06;
+      const d = 44 + rs() * 8;
+      planta(Math.cos(a) * d, Math.sin(a) * d, 1.3 + rs() * 0.7);
+    }
+    s.add(M.mata(arvores));
+
+    // morros em roda, de frente para o sítio, com uma passagem para a estrada; atrás deles, a serra
+    const grau = Math.PI / 180;
+    const emRoda = (ang: number, raio: number, sx: number, sy: number, sz: number): M.Morro => [Math.cos(ang) * raio, Math.sin(ang) * raio, sx, sy, sz, Math.atan2(-Math.cos(ang), -Math.sin(ang))];
+    const perto: M.Morro[] = [7, 5, 8.5, 6, 5.5, 8, 6.5, 4.5].map((sy, k) => emRoda((SAIDA + 40 * (k + 1)) * grau, 57 + (k % 3) * 2.5, 19 + (k % 2) * 3, sy, 11));
+    const longe: M.Morro[] = [15, 11, 17, 12, 14, 18, 11, 16, 12, 14].map((sy, k) => emRoda((SAIDA + 36 * k) * grau, 96 + (k % 2) * 5, 26 + (k % 3) * 4, sy, 14));
+    s.add(M.serra(perto, 0x9bbf74), M.serra(longe, 0x8fb68c, false));
+  }
+
   private syncCriacoes(s: Save) {
     const nv = bichos(s, 'vaca');
     if (nv && !this.curralG.visible) {
@@ -394,13 +489,18 @@ export class Fazenda {
   }
 
   private pontoNoCurral(v: THREE.Vector3) {
-    return v.set(CURRAL[0] + (Math.random() * 2 - 1) * (CURRAL_L - 0.7), 0, CURRAL[1] - CURRAL_P + 1.15 + Math.random() * (2 * CURRAL_P - 1.7));
+    return v.set(CURRAL[0] + (Math.random() * 2 - 1) * (CURRAL_L - 1.1), 0, CURRAL[1] - CURRAL_P + 1.7 + Math.random() * (2 * CURRAL_P - 2.7));
   }
 
   private novaVaca() {
     const k = this.vacas.length;
     const m = M.vaca(k % 3 !== 2);
-    this.pontoNoCurral(m.o.position);
+    // nasce longe das outras
+    for (let j = 0; j < 30; j++) {
+      this.pontoNoCurral(m.o.position);
+      if (this.vacas.every((q) => q.m.o.position.distanceTo(m.o.position) > VACA_LARGA * 1.15)) break;
+    }
+    m.o.position.y = 0.07;
     m.o.rotation.y = Math.random() * 6;
     m.o.scale.setScalar(VACA);
     this.scene.add(m.o);
@@ -417,7 +517,7 @@ export class Fazenda {
       if (v.espera > 0 || this.noite) {
         v.espera -= dt;
         // pastando: cabeça para o chão, mastigando
-        const baixa = this.noite ? 0.25 : 0.65;
+        const baixa = this.noite ? 0.3 : 1.0;
         v.m.cabeca.rotation.x += (baixa + Math.sin(t * 5 + v.fase) * 0.05 - v.m.cabeca.rotation.x) * Math.min(1, dt * 3);
         for (const p of v.m.pernas) p.rotation.x *= 1 - Math.min(1, dt * 6);
         if (v.espera <= 0 && !this.noite) this.pontoNoCurral(v.alvo);
@@ -436,14 +536,29 @@ export class Fazenda {
       dr = Math.atan2(Math.sin(dr), Math.cos(dr));
       o.rotation.y += dr * Math.min(1, dt * 2.5);
       // só anda quando está mais ou menos virada para o alvo
-      const vel = 0.25 * Math.max(0, Math.cos(dr));
+      const vel = 0.32 * Math.max(0, Math.cos(dr));
       const passo = Math.min(d, vel * dt);
       o.position.x += Math.sin(o.rotation.y) * passo;
       o.position.z += Math.cos(o.rotation.y) * passo;
-      v.passo += passo * 9;
+      v.passo += passo * 7.5;
       v.m.pernas.forEach((p, k) => (p.rotation.x = Math.sin(v.passo + (k === 0 || k === 3 ? 0 : Math.PI)) * 0.35));
-      o.position.y = Math.abs(Math.sin(v.passo)) * 0.015;
+      o.position.y = 0.07 + Math.abs(Math.sin(v.passo)) * 0.02;
     }
+    // não entram uma na outra: as que se encostam se afastam devagar
+    for (let i = 0; i < this.vacas.length; i++)
+      for (let j = i + 1; j < this.vacas.length; j++) {
+        const a = this.vacas[i].m.o.position;
+        const b = this.vacas[j].m.o.position;
+        const d = Math.hypot(a.x - b.x, a.z - b.z) || 0.01;
+        if (d > VACA_LARGA) continue;
+        const f = ((VACA_LARGA - d) / d) * Math.min(1, dt * 3) * 0.5;
+        const dx = (a.x - b.x) * f;
+        const dz = (a.z - b.z) * f;
+        a.x = THREE.MathUtils.clamp(a.x + dx, CURRAL[0] - CURRAL_L + 0.9, CURRAL[0] + CURRAL_L - 0.9);
+        a.z = THREE.MathUtils.clamp(a.z + dz, CURRAL[1] - CURRAL_P + 1.5, CURRAL[1] + CURRAL_P - 0.9);
+        b.x = THREE.MathUtils.clamp(b.x - dx, CURRAL[0] - CURRAL_L + 0.9, CURRAL[0] + CURRAL_L - 0.9);
+        b.z = THREE.MathUtils.clamp(b.z - dz, CURRAL[1] - CURRAL_P + 1.5, CURRAL[1] + CURRAL_P - 0.9);
+      }
     for (const b of this.abelhas) {
       b.o.visible = !this.noite;
       if (this.noite) continue;
@@ -459,6 +574,7 @@ export class Fazenda {
     const m = M.galinha(CORES_GALINHA[k % CORES_GALINHA.length]);
     const o = m.o;
     o.rotation.y = Math.random() * 6;
+    o.scale.setScalar(TAM_GALINHA);
     this.scene.add(o);
     // sem galinheiro, dormem juntinhas na frente do feno
     const cama = new THREE.Vector3(8.0 + (k % 3) * 0.95, 0, -0.3 + Math.floor(k / 3) * 0.95);
@@ -677,7 +793,7 @@ export class Fazenda {
       }
       // o quadril desce quando as pernas estão abertas e sobe quando uma passa pela outra
       const apoio = abre * (1 - (2 * (c % Math.PI)) / Math.PI);
-      o.position.y = -PERNA * (1 - Math.cos(apoio)) * k + Math.abs(Math.sin(c)) * 0.035 * kr + g.alt - 0.15 * g.dorme;
+      o.position.y = -PERNA * (1 - Math.cos(apoio)) * k + Math.abs(Math.sin(c)) * 0.035 * TAM_GALINHA * kr + g.alt - 0.15 * TAM_GALINHA * g.dorme;
       o.rotation.x = 0;
 
       // tronco: tomba para bicar, inclina na corrida e na curva, ginga com o passo
@@ -1085,6 +1201,7 @@ export class Fazenda {
       }
       this.ciscar(dt, t);
       this.animarCriacoes(dt, t);
+      if (!this.reduzido) this.moinho.pas.rotation.z -= dt * 0.7;
       // o corvo voa no relógio de verdade: em aparelho lento ele não pode chegar depois da hora de comer
       this.animarCorvos(Math.min(bruto, 0.3), t);
       for (const n of this.nuvens) {
