@@ -2,6 +2,16 @@
 
 _Gerado de `src/changelog.ts`: não edite à mão._
 
+## 0.15.0 — 2026-12-15
+
+**Enxada, corvos e praga que mata**
+
+- Enxada na ponta da bandeja de sementes: com ela na mão, toque numa planta que ainda está crescendo para arrancar e plantar outra coisa no lugar. Serve para quando a roça está toda de uma cultura e chega um pedido de outra. A planta arrancada se perde e o canteiro já fica arado.
+- Corvos (do nível 4 em diante): enquanto você joga, de vez em quando um corvo pousa numa planta crescida. Toque nele para espantar e ganhar xp; se ninguém espantar em 20 segundos, ele come a planta.
+- A praga agora é para valer: aparece mais vezes, pega também a planta pronta esquecida no pé, vem em duas quando a roça é grande e mata a planta se ficar uma hora sem ninguém tirar. A planta morta fica seca no canteiro até você arrancar com um toque.
+- A plaquinha da praga mostra quanto tempo falta para ela matar, e a dica do canteiro também.
+- Milho do lado continua protegendo da praga. O espantalho velho, além de segurar a praga, faz os corvos virem metade das vezes.
+
 ## 0.14.0 — 2026-12-14
 
 **Seis sementes novas e a bandeja de sementes refeita**

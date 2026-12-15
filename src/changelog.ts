@@ -22,8 +22,8 @@ export const NEXT = 'next';
 /** Todas as entradas, a mais nova primeiro (incluindo a NEXT, para os scripts). */
 export const ENTRIES: Release[] = [
   {
-    version: NEXT,
-    date: '',
+    version: '0.15.0',
+    date: '2026-12-15',
     title: 'Enxada, corvos e praga que mata',
     changes: [
       'Enxada na ponta da bandeja de sementes: com ela na mão, toque numa planta que ainda está crescendo para arrancar e plantar outra coisa no lugar. Serve para quando a roça está toda de uma cultura e chega um pedido de outra. A planta arrancada se perde e o canteiro já fica arado.',
