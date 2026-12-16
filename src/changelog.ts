@@ -22,6 +22,18 @@ export const NEXT = 'next';
 /** Todas as entradas, a mais nova primeiro (incluindo a NEXT, para os scripts). */
 export const ENTRIES: Release[] = [
   {
+    version: NEXT,
+    date: '',
+    title: 'Tela mais limpa no celular',
+    changes: [
+      'No celular, feira, pedidos, celeiro, cozinha, obras, caderno e ajustes saíram do lado da tela e foram para um botão só, no canto de cima. Um pontinho nele avisa quando tem algo esperando lá dentro.',
+      'As cartas da mão também ficam nesse menu, em vez de tapar a roça. O botão mostra quantas você tem.',
+      'A tarefa da vez ficou numa linha só, com o que fazer e quanto falta. O prêmio e as outras tarefas aparecem ao tocar nela.',
+      'Menos pontinhos vermelhos: a cozinha só avisa quando tem prato pronto e o celeiro só quando está cheio. O que está pagando o dobro continua na bolinha verde em cima do celeiro.',
+      'As bolinhas de relógio da cozinha, do moinho e do engenho ficaram menores e paradas. Só balança o que está pronto para pegar.',
+    ],
+  },
+  {
     version: '0.23.0',
     date: '2026-12-15',
     title: 'Plante antes de sair, colha na volta',

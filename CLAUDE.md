@@ -120,6 +120,11 @@ cores da paleta `COR` em `src/models.ts`, risquinhos com `risco()`.
   de tinta deslocada: são SVGs usados como `border-image` (variáveis `--cx-*`; a classe escolhe a cor com `--cx`), o
   nível é uma roseta de prêmio (`--roseta`), `--risco` é a hachura. Verde da folha, vermelho do celeiro, amarelo só
   na moeda; fontes Londrina Solid (títulos, 900) e Fredoka (texto), as duas com o "a" de um andar; a marca se escreve "arado", em minúsculas. Sem emoji; ícones desenhados. Animações respeitam prefers-reduced-motion.
+- Tela pequena (2026-12-16, o Rafael: "tem muitos elementos na tela agora, no mobile é um inferno jogar"): em celular
+  (`telaPequena` no `tarefas.ts`, a mesma consulta no fim do `style.css`) a coluna `.lado`, os ajustes e a mão de cartas
+  moram no cartão `#menu`, aberto por `#btn-menu` (um pontinho só, `marcarMenu` no `main.ts`); a etiqueta da tarefa fica
+  numa linha. Na roça só fica o que se usa a toda hora: coisa nova entra no menu ou numa janela, não em mais um botão
+  fixo. Pontinho vermelho só para o que pede toque agora; bolinha de relógio é `espera` (pequena, parada).
 - Conta opcional (login por código no email, molde do Gatobu): guarda o sítio na nuvem. `server/` (API `/v1`, igual
   no Node local e na Lambda; layout das chaves no topo de `server/app.ts`), `src/conta.ts` (entrar e sincronizar: ao
   entrar fica o mais adiantado, `escolherAoEntrar` em `rules.ts`; depois vale o último a mexer). Sem servidor, o jogo

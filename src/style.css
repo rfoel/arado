@@ -485,7 +485,7 @@ button.carta:not(:disabled):hover { transform: translateY(-5px) rotate(-1deg); }
 .link.trocar { display: flex; align-items: center; gap: 4px; margin: 0 auto 14px; }
 .link.trocar .moeda { width: 16px; height: 16px; }
 
-/* a mão fica no alto, à direita (lá só tem árvore); as plaquinhas dos efeitos, à esquerda */
+/* a mão fica no alto, à direita (lá só tem árvore); as plaquinhas dos efeitos, à esquerda. Em tela pequena ela vai para dentro do menu */
 .mao {
   position: fixed;
   right: 82px;
@@ -620,8 +620,9 @@ button.carta:not(:disabled):hover { transform: translateY(-5px) rotate(-1deg); }
   font-family: var(--titulo);
   font-weight: 900;
   font-size: 19px;
-  animation: balanca 1.6s ease-in-out infinite;
 }
+/* só balança o que está cheio ou pronto: o resto espera quieto */
+.bolha.cheio, .bolha.pronto { animation: balanca 1.6s ease-in-out infinite; }
 /* o biquinho apontando para baixo */
 .bolha::after { content: ''; position: absolute; left: 50%; bottom: -9px; width: 12px; height: 12px; margin-left: -7px; background: var(--branco); border-right: 2.5px solid var(--tinta); border-bottom: 2.5px solid var(--tinta); transform: rotate(45deg); }
 .bolha svg, .bolha img { width: 30px; height: 30px; flex: none; }
@@ -1010,3 +1011,67 @@ h4 small { font-family: var(--texto); font-weight: 500; font-size: 12.5px; color
 @media (prefers-reduced-motion: no-preference) {
   .presente .evento-arte { animation: abre 0.45s var(--mola); }
 }
+
+/* ---------- tela pequena: um menu só no lugar da coluna de botões (2026-12-16, o Rafael: "no mobile é um inferno jogar") ----------
+ * Na roça ficam só o nível, as moedas, o menu, a tarefa da vez numa linha, as plaquinhas e os pacotinhos. Feira, pedidos,
+ * celeiro, cozinha, obras, caderno, ajustes e a mão de cartas abrem pelo menu. A mesma consulta está em `telaPequena`
+ * no tarefas.ts. */
+#btn-menu, #btn-menu-ajustes, .icone .nome, #menu-fundo { display: none; }
+.menu { display: contents; }
+#btn-menu { transform: rotate(1.5deg); }
+/* quantas cartas tem na mão, no canto do botão do menu */
+#btn-menu[data-cartas]::before { content: attr(data-cartas); position: absolute; left: -9px; bottom: -9px; min-width: 18px; height: 22px; padding: 0 3px; display: grid; place-items: center; border-radius: 4px 3px 5px 3px; background: var(--branco); border: 2px solid var(--tinta); box-shadow: 1px 2px 0 var(--tinta); font-size: 12px; line-height: 1; transform: rotate(-8deg); }
+/* bolinha de espera (o relógio do fogão, do moinho e do engenho): menor e parada, para não disputar com o que está pronto */
+.bolha.espera { height: 34px; min-width: 34px; padding: 0 8px 3px 5px; font-size: 14.5px; animation: none; border-image-width: 11px; }
+.bolha.espera svg, .bolha.espera img { width: 20px; height: 20px; }
+.bolha.espera::after { width: 9px; height: 9px; bottom: -7px; margin-left: -5px; }
+
+@media (max-width: 520px), (max-height: 560px) {
+  #btn-ajustes { display: none; }
+  #btn-menu { display: grid; }
+  #menu-fundo { display: block; position: fixed; inset: 0; z-index: 8; }
+  .menu {
+    --cx: var(--cx-creme);
+    border: 0 solid transparent;
+    border-image: var(--cx) 32 fill / 16px / 0 3px 3px 0 stretch;
+    display: none;
+    position: fixed;
+    top: calc(max(12px, env(safe-area-inset-top)) + 62px);
+    right: 10px;
+    width: min(336px, calc(100vw - 20px));
+    max-height: calc(100dvh - max(12px, env(safe-area-inset-top)) - 76px);
+    overflow-y: auto;
+    padding: 12px 14px 15px 11px;
+    flex-direction: column;
+    gap: 10px;
+    z-index: 9;
+    transform-origin: 100% 0;
+  }
+  .menu.aberto { display: flex; animation: abre 0.2s var(--mola); }
+  .lado { position: static; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px 2px; }
+  .lado .icone { width: auto; height: auto; padding: 4px 0 2px; border-image: none; display: flex; flex-direction: column; align-items: center; gap: 1px; }
+  .lado .icone svg { width: 38px; height: 38px; }
+  .lado .icone .nome { display: block; font-size: 12.5px; line-height: 1.15; }
+  .lado .icone:active { border-image-source: none; scale: 0.92; }
+  .lado .icone.novidade::after { top: 0; right: calc(50% - 26px); }
+  #btn-menu-ajustes { display: flex; }
+  /* a mão de cartas mora no menu: em cima da roça ela tapava as árvores e as bolinhas */
+  .mao { position: static; max-width: none; justify-content: flex-start; padding-top: 9px; border-top: 2px dashed rgba(58, 42, 32, 0.35); }
+  .mao::before { content: 'Suas cartas'; flex-basis: 100%; margin-bottom: -4px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--apagado); }
+  /* a tarefa da vez numa linha: o cabeçalho e o prêmio ficam para a janela das tarefas */
+  .objetivo { max-width: min(250px, calc(100vw - 24px)); padding: 4px 13px 7px 6px; gap: 6px; }
+  .objetivo:not(.calmo):not(.pronto) small, .objetivo em, .objetivo:not(.pronto) .pm { display: none; }
+  .objetivo b { font-size: 15px; }
+  .objetivo > svg { width: 26px; height: 26px; }
+  .objetivo > .ico, .objetivo > .ico img { width: 34px; height: 34px; }
+  .objetivo > .ico svg { width: 26px; height: 26px; }
+  .objetivo .barra { width: 54px; height: 9px; }
+  .objetivo .linha-premio { font-size: 12px; }
+  .xp { height: 40px; margin-top: 3px; }
+  .xp small { display: none; }
+  .esquerda { top: calc(max(12px, env(safe-area-inset-top)) + 68px); left: 10px; gap: 5px; }
+  .efeitos { gap: 5px; }
+  .chip { padding: 3px 12px 6px 5px; }
+  .chip svg { width: 22px; height: 22px; }
+}
+@media (prefers-reduced-motion: reduce) { .menu.aberto { animation: none; } }

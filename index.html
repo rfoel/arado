@@ -121,34 +121,43 @@
       <button id="btn-ajustes" class="icone" aria-label="Ajustes">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Zm8 3.5-.1-1.2 2-1.6-2-3.4-2.4 1a8 8 0 0 0-2-1.2L15 3h-4l-.5 2.6a8 8 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6L6 12l.1 1.2-2 1.6 2 3.4 2.4-1a8 8 0 0 0 2 1.2L11 21h4l.5-2.6a8 8 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6.1-1.2Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /></svg>
       </button>
+      <button id="btn-menu" class="icone" aria-label="Menu do sítio" aria-expanded="false" aria-controls="menu">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4.3h6.2v6H3.8z" fill="#3f8f3a" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /><path d="M13.8 4h6.4v6.2h-6.2z" fill="#cb4a31" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /><path d="M3.8 13.8h6.4V20H4z" fill="#f2b632" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /><path d="M14 14h6v6.2h-6.2z" fill="#fbf1d8" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /></svg>
+      </button>
     </header>
 
+    <div id="menu-fundo" hidden></div>
+    <div id="menu" class="menu">
     <nav class="lado" aria-label="Feira, pedidos e caderno">
       <button id="btn-feira" class="icone" aria-label="Feira">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v10h16V10" fill="#f1e3c3" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /><path d="M2.5 10 4.5 4h15l2 6z" fill="#3f8f3a" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /><path d="M9 4 8 10m7-6 1 6" stroke="currentColor" stroke-width="2" /><path d="M2.5 10a2.4 2.4 0 0 0 5.5 0 2 2 0 0 0 4 0 2 2 0 0 0 4 0 2.4 2.4 0 0 0 5.5 0" fill="#f1e3c3" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /><path d="M9.5 20v-5h5v5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v10h16V10" fill="#f1e3c3" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /><path d="M2.5 10 4.5 4h15l2 6z" fill="#3f8f3a" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /><path d="M9 4 8 10m7-6 1 6" stroke="currentColor" stroke-width="2" /><path d="M2.5 10a2.4 2.4 0 0 0 5.5 0 2 2 0 0 0 4 0 2 2 0 0 0 4 0 2.4 2.4 0 0 0 5.5 0" fill="#f1e3c3" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /><path d="M9.5 20v-5h5v5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /></svg><span class="nome">Feira</span>
       </button>
       <button id="btn-pedidos" class="icone" aria-label="Pedidos">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h14v16.5H5z" fill="#dcb078" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /><path d="M7.5 7.5h9v11h-9z" fill="#fffaf0" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" transform="rotate(-3 12 13)" /><path d="M9.5 11h5M9.5 13.8h5M9.5 16.4h3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /><circle cx="12" cy="7.3" r="1.4" fill="#cb4a31" stroke="currentColor" stroke-width="1.4" /></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h14v16.5H5z" fill="#dcb078" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /><path d="M7.5 7.5h9v11h-9z" fill="#fffaf0" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" transform="rotate(-3 12 13)" /><path d="M9.5 11h5M9.5 13.8h5M9.5 16.4h3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /><circle cx="12" cy="7.3" r="1.4" fill="#cb4a31" stroke="currentColor" stroke-width="1.4" /></svg><span class="nome">Pedidos</span>
       </button>
       <button id="btn-celeiro" class="icone" aria-label="Celeiro">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 10.5 12 3.5l8.5 7v10h-17z" fill="#cb4a31" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /><path d="M8.5 20.5v-7h7v7z" fill="#fbf1d8" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" /><path d="m8.5 13.5 7 7M15.5 13.5l-7 7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /><path d="M10.5 8.5h3v2.5h-3z" fill="#fbf1d8" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" /></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 10.5 12 3.5l8.5 7v10h-17z" fill="#cb4a31" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /><path d="M8.5 20.5v-7h7v7z" fill="#fbf1d8" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" /><path d="m8.5 13.5 7 7M15.5 13.5l-7 7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /><path d="M10.5 8.5h3v2.5h-3z" fill="#fbf1d8" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" /></svg><span class="nome">Celeiro</span>
       </button>
       <button id="btn-cozinha" class="icone" aria-label="Cozinha da casa">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 6.5V3.5h3v5.5" fill="#dcb078" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /><path d="M4.5 11v9.5h15V11" fill="#fbf1d8" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /><path d="M2.5 12 12 4l9.5 8" fill="none" stroke="#cb4a31" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" /><path d="M2.5 12 12 4l9.5 8" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" opacity=".5" /><path d="M7.5 14.5h9v2.6a2.4 2.4 0 0 1-2.4 2.4H9.9a2.4 2.4 0 0 1-2.4-2.4z" fill="#cb4a31" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" /><path d="M6.5 14.5h11" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" /><path d="M10.5 12.8c0-.7.6-1 .6-1.7M13.3 12.8c0-.7.6-1 .6-1.7" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 6.5V3.5h3v5.5" fill="#dcb078" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /><path d="M4.5 11v9.5h15V11" fill="#fbf1d8" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /><path d="M2.5 12 12 4l9.5 8" fill="none" stroke="#cb4a31" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" /><path d="M2.5 12 12 4l9.5 8" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" opacity=".5" /><path d="M7.5 14.5h9v2.6a2.4 2.4 0 0 1-2.4 2.4H9.9a2.4 2.4 0 0 1-2.4-2.4z" fill="#cb4a31" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" /><path d="M6.5 14.5h11" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" /><path d="M10.5 12.8c0-.7.6-1 .6-1.7M13.3 12.8c0-.7.6-1 .6-1.7" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /></svg><span class="nome">Cozinha</span>
       </button>
 <button id="btn-obras" class="icone" aria-label="Obras e melhorias" hidden>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12.5 10.5 8 8.5a1.8 1.8 0 0 1-2.6 2.5l-8-8.5" fill="#cd9a5e" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /><path d="M4 8.5 9.5 3c2 .2 3.6 1.2 4.6 2.6l-1.4 1.4 2 2-3.5 3.5-2-2-1.4 1.4C6.2 11 4.8 10.2 4 8.5z" fill="#979082" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12.5 10.5 8 8.5a1.8 1.8 0 0 1-2.6 2.5l-8-8.5" fill="#cd9a5e" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /><path d="M4 8.5 9.5 3c2 .2 3.6 1.2 4.6 2.6l-1.4 1.4 2 2-3.5 3.5-2-2-1.4 1.4C6.2 11 4.8 10.2 4 8.5z" fill="#979082" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /></svg><span class="nome">Obras</span>
       </button>
       <button id="btn-caderno" class="icone" aria-label="Caderno do sítio">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3.5h12.5a1.5 1.5 0 0 1 1.5 1.5v15a1.5 1.5 0 0 1-1.5 1.5H5z" fill="#3f8f3a" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /><path d="M8 3.5v18" stroke="currentColor" stroke-width="2" /><path d="M11 8h5v3.5h-5z" fill="#fbf1d8" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" /><path d="M3.5 7h3M3.5 12h3M3.5 17h3" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3.5h12.5a1.5 1.5 0 0 1 1.5 1.5v15a1.5 1.5 0 0 1-1.5 1.5H5z" fill="#3f8f3a" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /><path d="M8 3.5v18" stroke="currentColor" stroke-width="2" /><path d="M11 8h5v3.5h-5z" fill="#fbf1d8" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" /><path d="M3.5 7h3M3.5 12h3M3.5 17h3" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg><span class="nome">Caderno</span>
+      </button>
+      <button id="btn-menu-ajustes" class="icone" aria-label="Ajustes">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Zm8 3.5-.1-1.2 2-1.6-2-3.4-2.4 1a8 8 0 0 0-2-1.2L15 3h-4l-.5 2.6a8 8 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6L6 12l.1 1.2-2 1.6 2 3.4 2.4-1a8 8 0 0 0 2 1.2L11 21h4l.5-2.6a8 8 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6.1-1.2Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /></svg><span class="nome">Ajustes</span>
       </button>
     </nav>
+    <div id="mao" class="mao" aria-label="Suas cartas" hidden></div>
+    </div>
     <div class="esquerda">
       <button id="objetivo" class="objetivo" hidden></button>
       <div id="avisos-roca" class="efeitos" aria-live="polite"></div>
       <div id="efeitos" class="efeitos" aria-live="polite"></div>
     </div>
-    <div id="mao" class="mao" aria-label="Suas cartas" hidden></div>
     <div id="mira" class="mira" hidden><span>Toque num canteiro plantado</span><button id="mira-cancelar" class="link">Cancelar</button></div>
 
     <p id="passo" class="passo" hidden></p>

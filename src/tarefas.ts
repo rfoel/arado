@@ -53,6 +53,9 @@ export interface Jogo {
   plantar(id: R.CropId): void;
 }
 
+/** Tela de celular (ou deitada e baixa): a coluna de botões vira o menu. A mesma consulta está no fim do style.css. */
+export const telaPequena = matchMedia('(max-width: 520px), (max-height: 560px)');
+
 type Bolha = { el: HTMLButtonElement; pos: [number, number, number]; ativa: boolean; html: string };
 
 export class Tarefas {
@@ -214,6 +217,7 @@ export class Tarefas {
       } else if (v.length) h = `${FABRICA_SVG[f.id]}<b>parado</b>`;
       b.ativa = !!h;
       b.el.classList.toggle('pronto', prontos > 0);
+      b.el.classList.toggle('espera', !prontos);
       if (h) this.html(b, h);
     }
     if (!$('fabrica').hidden) this.desenharFabrica();
@@ -230,6 +234,7 @@ export class Tarefas {
     }
     this.casa.ativa = !!html;
     this.casa.el.classList.toggle('pronto', prontas > 0);
+    this.casa.el.classList.toggle('espera', !prontas);
     if (html) this.html(this.casa, html);
 
     // celeiro: o que paga o dobro nesta hora e está guardado, ou cheio
@@ -244,11 +249,11 @@ export class Tarefas {
     this.celeiro.el.setAttribute('aria-label', alta ? `${R.nomeDe(m.alta, 2).replace(/^\d+ /, '')} pagando o dobro: abrir o celeiro` : 'Celeiro cheio: abrir o celeiro');
     if (cel) this.html(this.celeiro, cel);
 
-    const livre = s.fogao.some((p) => !p);
-    const daPraCozinhar = R.cozinhaAberta(s) && livre && R.RECEITAS.some((r) => r.nivel <= R.nivelDe(s.xp).nivel && !R.faltaPara(s, r).length);
     $('btn-cozinha').hidden = !R.cozinhaAberta(s);
-    $('btn-cozinha').classList.toggle('novidade', prontas > 0 || daPraCozinhar);
-    $('btn-celeiro').classList.toggle('novidade', cheio || alta);
+    // pontinho só para o que pede um toque agora (2026-12-16: "dá para cozinhar" e "tem coisa em alta" ficavam acesos
+    // quase o dia inteiro, e pontinho sempre aceso não avisa nada; a alta continua na bolinha verde do celeiro)
+    $('btn-cozinha').classList.toggle('novidade', prontas > 0);
+    $('btn-celeiro').classList.toggle('novidade', cheio);
     if (!$('celeiro').hidden) this.desenharCeleiro();
     if (!$('cozinha').hidden) this.desenharCozinha();
     if (!$('obras').hidden) this.desenharObras();
@@ -303,10 +308,12 @@ export class Tarefas {
       const p = this.jogo.fazenda.naTelaPonto(...b.pos);
       // fora da tela (no celular o terreiro fica de lado), a bolinha fica presa na borda e continua tocável
       b.el.hidden = p.atras;
-      b.el.classList.toggle('borda', p.x > innerWidth - 72 || p.x < 8);
+      // a coluna de botões da direita só existe em tela grande (na pequena ela vira o menu)
+      const dir = telaPequena.matches ? 8 : 72;
+      b.el.classList.toggle('borda', p.x > innerWidth - dir || p.x < 8);
       // fica na área livre: abaixo do topo, acima dos pacotinhos, fora da coluna de botões da direita
       const meia = (b.el.offsetWidth || 50) / 2;
-      const x = Math.min(Math.max(p.x, meia + 8), innerWidth - 72 - meia);
+      const x = Math.min(Math.max(p.x, meia + 8), innerWidth - dir - meia);
       const y = Math.min(Math.max(p.y, 120), innerHeight - 170);
       // left/top, não transform: o scale do :active encolheria o deslocamento junto e a bolinha fugiria do dedo
       b.el.style.left = `${x}px`;

@@ -10,7 +10,7 @@ import { Conta } from './conta';
 import { Cartas, ICONE } from './cartas';
 import { avisos } from './avisos';
 import { BANDEIRA, estrelasHtml, Painel } from './painel';
-import { ITEM_SVG, Tarefas } from './tarefas';
+import { ITEM_SVG, Tarefas, telaPequena } from './tarefas';
 import { Objetivos } from './objetivos';
 import { ENTRIES, NEXT } from './changelog';
 import { VERSION } from './version';
@@ -728,6 +728,33 @@ $('btn-ajustes').onclick = () => {
   $('btn-recomecar').textContent = 'Recomeçar o sítio do zero';
   $('ajustes').hidden = false;
 };
+// menu da tela pequena: a coluna de botões e a mão de cartas num cartão só, aberto pelo botão do topo
+const menu = $('menu');
+function abrirMenu(abre: boolean) {
+  menu.classList.toggle('aberto', abre);
+  $('menu-fundo').hidden = !abre;
+  $('btn-menu').setAttribute('aria-expanded', String(abre));
+}
+$('btn-menu').onclick = () => {
+  som.clique();
+  abrirMenu(!menu.classList.contains('aberto'));
+};
+$('menu-fundo').onclick = () => abrirMenu(false);
+$('btn-menu-ajustes').onclick = () => $('btn-ajustes').click();
+// escolheu algo do menu: ele sai da frente (o clique segue para o botão)
+menu.addEventListener('click', (e) => {
+  if ((e.target as HTMLElement).closest('button')) abrirMenu(false);
+});
+telaPequena.addEventListener('change', () => abrirMenu(false));
+/** O botão do menu junta os pontinhos de dentro num só e conta as cartas da mão. */
+function marcarMenu() {
+  $('btn-menu-ajustes').classList.toggle('novidade', $('btn-ajustes').classList.contains('novo'));
+  $('btn-menu').classList.toggle('novidade', !!menu.querySelector('.icone.novidade:not([hidden])'));
+  const naMao = save.mao.length;
+  if (naMao) $('btn-menu').dataset.cartas = String(naMao);
+  else delete $('btn-menu').dataset.cartas;
+}
+new MutationObserver(marcarMenu).observe(menu, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'hidden'] });
 // novidades: a lista de src/changelog.ts; a bolinha avisa que saiu versão nova desde a última vez que você olhou
 const VISTAS = 'arado:novidades';
 const novidades = ENTRIES.filter((r) => import.meta.env.DEV || r.version !== NEXT);
@@ -744,6 +771,7 @@ function bolinhaNovidades() {
   const novo = !!vista && vista !== ultimaNovidade;
   $('btn-novidades').classList.toggle('novo', novo);
   $('btn-ajustes').classList.toggle('novo', novo);
+  marcarMenu();
 }
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
@@ -1099,6 +1127,7 @@ for (const el of document.querySelectorAll<HTMLElement>('.overlay')) {
 addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
   for (const el of document.querySelectorAll<HTMLElement>('.overlay:not(#abertura)')) el.hidden = true;
+  abrirMenu(false);
   if (cartas.mirandoAgora) cartas.pararMira();
   if (enxada) pegarEnxada(false);
 });
