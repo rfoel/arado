@@ -22,8 +22,8 @@ export const NEXT = 'next';
 /** Todas as entradas, a mais nova primeiro (incluindo a NEXT, para os scripts). */
 export const ENTRIES: Release[] = [
   {
-    version: NEXT,
-    date: '',
+    version: '0.24.0',
+    date: '2026-12-16',
     title: 'Tela mais limpa no celular',
     changes: [
       'No celular, feira, pedidos, celeiro, cozinha, obras, caderno e ajustes saíram do lado da tela e foram para um botão só, no canto de cima. Um pontinho nele avisa quando tem algo esperando lá dentro.',
