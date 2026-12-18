@@ -2,6 +2,20 @@
 
 _Gerado de `src/changelog.ts`: não edite à mão._
 
+## 0.25.0 — 2026-12-18
+
+**A braçada: colher virou jogada**
+
+- Colher não é mais um toque por planta. Arraste o dedo pelas plantas prontas coladas, sem soltar (vale a diagonal): elas se emendam num traço só, a braçada, e cada planta emendada faz o traço render mais.
+- O traço tem jogadas. Fio: quanto mais comprido, melhor. Carreira: 3, 4 ou 5 plantas iguais em fila. Sortida: 3 ou mais culturas diferentes no mesmo traço. Roça inteira: os 25 canteiros de uma vez. As jogadas se somam e o bônus cai em moedas na hora.
+- Plantar agora é desenhar o traço de depois: o que fica colado em quê e o que amadurece junto. Ao plantar, o canteiro avisa quando a planta vai ficar pronta junto com a vizinha.
+- Livro de jogadas, no caderno: 14 jogadas para fazer pela primeira vez, cada uma com prêmio em moedas e, nas maiores, uma carta. Ele guarda também o seu traço mais comprido e o maior bônus.
+- Prenda do capricho: jogada boa em traço comprido junta capricho, e a medida cheia dá uma carta à sua escolha entre três. São até três prendas por dia.
+- Jogada do dia: todo dia uma das jogadas (fio, carreira ou sortida) vale o dobro. Ela aparece nas tarefas do dia e no caderno.
+- Uma linha dourada na roça mostra o caminho do traço, e a faixa em cima mostra as plantas emendadas e o bônus subindo.
+- Tarefa nova no dia: emendar um traço de um certo tamanho. E um objetivo novo no fim do guia apresenta a braçada para quem já joga.
+- A colheita em série deu lugar à braçada: o xp do traço comprido continua.
+
 ## 0.24.0 — 2026-12-16
 
 **Tela mais limpa no celular**

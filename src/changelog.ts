@@ -22,8 +22,8 @@ export const NEXT = 'next';
 /** Todas as entradas, a mais nova primeiro (incluindo a NEXT, para os scripts). */
 export const ENTRIES: Release[] = [
   {
-    version: NEXT,
-    date: '',
+    version: '0.25.0',
+    date: '2026-12-18',
     title: 'A braçada: colher virou jogada',
     changes: [
       'Colher não é mais um toque por planta. Arraste o dedo pelas plantas prontas coladas, sem soltar (vale a diagonal): elas se emendam num traço só, a braçada, e cada planta emendada faz o traço render mais.',
