@@ -111,6 +111,19 @@ cores da paleta `COR` em `src/models.ts`, risquinhos com `risco()`.
   tarefas, tarefa `abrir` que já vem feita, `quaseLa` na etiqueta quando as tarefas acabam, sítio novo com alfaces
   prontas (`comecoPronto`) e sem a abertura. `pnpm economia` imprime a tabela de rendimento por toque e por hora.
   Eventos para medir a volta: `saiu`, `plantou_longa`, `presente`, `aviso_*`, `veio_do_aviso`.
+- Braçada (2026-12-18, o Rafael: "está muito comum, muito simples, não tem nada de legal ao jogar, nada de
+  recompensador"; pediu para reimaginar a jogabilidade): colher virou jogada. As colheitas seguidas, cada uma colada na
+  anterior (`colados`, vale a diagonal), formam um traço (`Elo`); `avaliarBracada` dá as jogadas (fio `FIO_PCT` por
+  planta, carreira de iguais em fila até 5, sortida de culturas diferentes, roça inteira) e `fecharBracada` paga o bônus
+  em moedas em cima do lucro do traço (`valorDeJogada`: venda menos semente, para a alface de 15 s não dominar), carimba
+  o livro (`MARCOS`, prêmio na primeira vez), guarda o recorde e junta capricho (`caprichoDe`) para a prenda do dia
+  (`PRENDAS`, três por dia; `Save.jog.esc` são as três cartas para escolher, `escolherPrenda`). `jogadaDoDia` vale o
+  dobro. Tudo em `Save.jog` (`Jogadas`). Na tela: `emendar`/`fecharFio` no `main.ts` (a faixa `#fio`, a janela
+  `#prenda`; o traço fecha `FIO_ESPERA` depois da última colheita com o dedo fora, ou quando a próxima não está colada),
+  `Fazenda.fio()` desenha a linha dourada, o livro fica no caderno (`jogadasHtml`). `prontasJunto` e `emendaveis` dão as
+  dicas de plantio e de colheita. Tarefa e objetivo `fio` contam pelo traço mais comprido (`feitoAte`). A série antiga
+  saiu (ficou só `xpDaSerie`). Jogada nova: entra em `avaliarBracada`, ganha linha em `MARCOS` e ícone em `JOGADA_SVG`.
+  `pnpm economia` imprime traços de exemplo.
 - Sol: dia do jogo de 12 min (`horaDoJogo`), só enfeite; céu, luz e chuva em `src/ceu.ts`, interface das cartas em
   `src/cartas.ts`.
 - Não mude o `id` de uma cultura ou de uma carta nem o formato do save sem migrar (`validar` em `rules.ts`, chave `arado:v1`

@@ -117,6 +117,12 @@ export const som = {
     tom(990 * f, 0.18, 'triangle', 0.09, 0.07);
     tom(1320 * f, 0.14, 'sine', 0.05, 0.13);
   },
+  /** a braçada fechou: um arpejo que sobe mais quanto maior o bônus (%) */
+  fecha(pct = 0) {
+    const notas = [523, 659, 784, 1046, 1318].slice(0, 2 + Math.min(3, Math.floor(pct / 30)));
+    notas.forEach((f, k) => tom(f, 0.16, 'triangle', 0.09, k * 0.07));
+    tom(notas[notas.length - 1] * 2, 0.3, 'sine', 0.04, notas.length * 0.07);
+  },
   comprar() {
     tom(784, 0.1, 'square', 0.04);
     tom(1046, 0.2, 'square', 0.04, 0.08);

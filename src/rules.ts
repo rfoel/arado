@@ -193,6 +193,8 @@ export interface Save {
   expo: Expo | null;
   /** presente que chegou enquanto a pessoa estava fora, esperando o toque (presenteDaVolta) */
   pres?: Presente | null;
+  /** a braçada: livro de jogadas, recordes e a prenda do dia */
+  jog: Jogadas;
 }
 
 /**
@@ -260,6 +262,7 @@ export function novoSitio(now: number): Save {
     enc: null,
     enf: [],
     expo: null,
+    jog: jogadasNovas(),
   };
 }
 
@@ -388,6 +391,18 @@ export function validar(x: unknown): Save | null {
   const ex = s.expo;
   s.expo = ex && typeof ex.sem === 'number' && CROP[ex.crop] && typeof ex.kg === 'number' ? { sem: ex.sem, crop: ex.crop, kg: ex.kg } : null;
   if (!presenteOk(s.pres)) delete s.pres;
+  // a braçada (2026-12-18): saves de antes começam com o livro em branco
+  const j0 = (s.jog ?? {}) as Partial<Jogadas>;
+  const esc = Array.isArray(j0.esc) && j0.esc.length > 0 && j0.esc.every((c) => CARTA[c]) ? j0.esc.slice(0, 3) : null;
+  s.jog = {
+    m: Array.isArray(j0.m) ? [...new Set(j0.m.filter((id) => MARCOS.some((m) => m.id === id)))] : [],
+    rec: Array.isArray(j0.rec) && j0.rec.length === 3 && j0.rec.every((x) => typeof x === 'number' && x >= 0) ? [j0.rec[0], j0.rec[1], j0.rec[2]] : [0, 0, 0],
+    tot: n(j0.tot),
+    dia: typeof j0.dia === 'string' ? j0.dia : '',
+    pts: n(j0.pts),
+    pr: Math.min(PRENDAS.length, n(j0.pr)),
+    esc,
+  };
   return s;
 }
 
@@ -2249,8 +2264,8 @@ export function recolherCriacao(s: Save, id: CriacaoId, now: number): Resultado 
 // baú para quem fecha as três. O prêmio só entra quando a pessoa toca para receber.
 
 /** O que o jogo conta para os objetivos e as tarefas. `vender` é uma venda no celeiro; `moedas` é o que se ganhou. */
-export type Feito = 'colher' | 'vender' | 'moedas' | 'pedido' | 'ovo' | 'laranja' | 'prato' | 'comprar-carta' | 'usar-carta' | 'limpar' | 'sorte' | 'obra' | 'abrir';
-const FEITOS: Feito[] = ['colher', 'vender', 'moedas', 'pedido', 'ovo', 'laranja', 'prato', 'comprar-carta', 'usar-carta', 'limpar', 'sorte', 'obra', 'abrir'];
+export type Feito = 'colher' | 'vender' | 'moedas' | 'pedido' | 'ovo' | 'laranja' | 'prato' | 'comprar-carta' | 'usar-carta' | 'limpar' | 'sorte' | 'obra' | 'abrir' | 'fio';
+const FEITOS: Feito[] = ['colher', 'vender', 'moedas', 'pedido', 'ovo', 'laranja', 'prato', 'comprar-carta', 'usar-carta', 'limpar', 'sorte', 'obra', 'abrir', 'fio'];
 
 export interface Recompensa {
   moedas?: number;
@@ -2284,6 +2299,8 @@ export const OBJETIVOS: Objetivo[] = [
   { id: 'nivel3', txt: 'Chegue ao nível 3', dica: 'Pedidos e pratos dão bastante xp.', tipo: 'nivel', alvo: 3, premio: { carta: 'feira-boa' } },
   { id: 'obra', txt: 'Faça uma obra ou melhoria', dica: 'No botão do martelo: galinheiro, regador e outras. Ampliar o celeiro e comprar um fogão também valem.', tipo: 'obra', alvo: 1, premio: { moedas: 150 } },
   { id: 'canteiros', txt: 'Tenha 10 canteiros limpos', dica: 'Cada terreno limpo custa um pouco mais que o anterior.', tipo: 'canteiros', alvo: 10, premio: { moedas: 100, carta: 'arco-iris' } },
+  // 2026-12-18, com a braçada: entra no fim da fila, e quem já tinha acabado o guia aprende a jogada nova por aqui
+  { id: 'fio', txt: 'Emende 5 colheitas num traço só', dica: 'Arraste o dedo por plantas prontas coladas, sem soltar: cada uma emendada rende mais. Plante lado a lado para amadurecer junto.', tipo: 'fio', alvo: 5, premio: { moedas: 120, carta: 'feira-boa' } },
 ];
 
 /** O objetivo da vez, ou null se o guia acabou. */
@@ -2370,6 +2387,7 @@ export function sortearTarefas(sorte: number, dia: string, nivel: number): Taref
   if (nivel >= NIVEL_ARVORES) opcoes.push({ tipo: 'laranja', alvo: 9 });
   if (nivel >= NIVEL_COZINHA) opcoes.push({ tipo: 'prato', alvo: 2 });
   if (nivel >= 3) opcoes.push({ tipo: 'sorte', alvo: 1 });
+  if (nivel >= 2) opcoes.push({ tipo: 'fio', alvo: Math.max(5, Math.min(10, 4 + Math.floor(nivel / 3))) });
   const lista: Tarefa[] = [];
   while (lista.length < 3) {
     // sem duas do mesmo tipo (as duas de colher não saem juntas)
@@ -2411,6 +2429,8 @@ export function textoTarefa(t: Pick<Tarefa, 'tipo' | 'alvo' | 'crop'>): string {
       return `Faça ${plural(n, 'obra', 'obras')}`;
     case 'abrir':
       return 'Abra a roça hoje';
+    case 'fio':
+      return `Emende ${n} colheitas num traço só`;
   }
 }
 
@@ -2469,6 +2489,8 @@ export function dicaTarefa(t: Pick<Tarefa, 'tipo' | 'alvo' | 'crop'>, nivel = 99
       return 'No botão do martelo.';
     case 'abrir':
       return 'Essa você já fez: é só receber.';
+    case 'fio':
+      return 'Plante lado a lado para amadurecer junto e arraste o dedo pelas prontas sem soltar. Vale a diagonal.';
   }
 }
 
@@ -2529,18 +2551,267 @@ function feito(s: Save, tipo: Feito, n = 1, crop?: CropId) {
   for (const t of s.dia?.lista ?? []) if (t.tipo === tipo && !t.pago && (!t.crop || t.crop === crop)) t.p = Math.min(t.alvo, t.p + n);
 }
 
-// ---------- colheita em série ----------
-// Colher uma atrás da outra sem parar (a tela conta a série) rende xp no fim: vale a pena plantar para amadurecer junto.
-
-export const SERIE_MIN = 5;
-/** xp de uma série de n colheitas seguidas: 2 a cada 5. */
-export const xpDaSerie = (n: number) => (n >= SERIE_MIN ? Math.floor(n / 5) * 2 : 0);
-export function premiarSerie(s: Save, n: number): Resultado {
-  const xp = xpDaSerie(n);
-  if (!xp) return nao('Série curta demais.');
-  s.xp += xp;
-  return ok(0, xp);
+/** Como `feito`, para o que se mede pelo melhor de uma vez só (o traço mais comprido): fica o maior. */
+function feitoAte(s: Save, tipo: Feito, n: number) {
+  const o = objetivoAtual(s);
+  if (o && o.tipo === tipo) s.guia.p = Math.min(o.alvo, Math.max(s.guia.p, n));
+  for (const t of s.dia?.lista ?? []) if (t.tipo === tipo && !t.pago) t.p = Math.min(t.alvo, Math.max(t.p, n));
 }
+
+// ---------- a braçada (a colheita emendada) ----------
+// 2026-12-18, o Rafael: "está muito comum, muito simples, não tem nada de legal ao jogar, nada de recompensador". O
+// toque no canteiro não pedia decisão nenhuma. Agora a colheita é uma jogada: as plantas colhidas uma atrás da outra,
+// cada uma colada na anterior (vale a diagonal), formam uma braçada. Quanto mais comprida, mais rende (o fio); iguais
+// em fila são uma carreira; culturas diferentes no mesmo traço, uma sortida; a roça toda de uma vez, a roça inteira.
+// O bônus sai em moedas na hora, em cima do lucro das plantas (venda menos semente), e cada jogada nova entra no
+// livro de jogadas com prêmio. Plantar virou desenhar o traço de depois: o que fica colado em quê, o que amadurece
+// junto, e se vale colher já ou esperar a planta que emenda as duas pontas.
+
+/** Uma planta colhida na braçada, na ordem do traço. */
+export interface Elo {
+  i: number;
+  crop: CropId;
+  sorte?: 'gigante' | 'dourada' | null;
+}
+export type TipoJogada = 'fio' | 'carreira' | 'sortida' | 'roca';
+export interface Jogada {
+  tipo: TipoJogada;
+  n: number;
+  pct: number;
+  nome: string;
+  /** é a jogada do dia: valeu o dobro */
+  dobro?: boolean;
+}
+
+/** Canteiros colados, contando a diagonal: é o que emenda a braçada. */
+export function colados(a: number, b: number): boolean {
+  if (a === b) return false;
+  return Math.abs((a % COLS) - (b % COLS)) <= 1 && Math.abs(Math.floor(a / COLS) - Math.floor(b / COLS)) <= 1;
+}
+
+/** Cada planta emendada depois da primeira (% do lucro da braçada). */
+export const FIO_PCT = 3;
+/** Carreira de 3, de 4 e de 5 ou mais iguais em fila. */
+export const CARREIRA_PCT = [15, 25, 40];
+/** Cada cultura diferente da terceira em diante. */
+export const SORTIDA_PCT = 15;
+export const ROCA_PCT = 50;
+/** Quanto a planta conta na braçada: o lucro dela (a cana rebrota de graça: metade da venda). */
+export const valorDeJogada = (crop: CropId) => (crop === 'cana' ? CROP[crop].venda / 2 : CROP[crop].venda - CROP[crop].custo);
+
+/** O nome do fio pelo tamanho. */
+export function nomeDoFio(n: number): string {
+  return n >= 20 ? 'Eito' : n >= 15 ? 'Mutirão' : n >= 10 ? 'Arrastão' : n >= 5 ? 'Braçada' : 'Fio';
+}
+
+/** A jogada que vale o dobro hoje (sorteada pelo sítio e o dia). */
+export function jogadaDoDia(sorte: number, dia: string): Exclude<TipoJogada, 'roca'> {
+  const rnd = sorteador(sorte ^ hashTexto(`jogada#${dia}`));
+  return (['fio', 'carreira', 'sortida'] as const)[Math.floor(rnd() * 3)];
+}
+export const NOME_JOGADA: Record<TipoJogada, string> = { fio: 'Fio', carreira: 'Carreira', sortida: 'Sortida', roca: 'Roça inteira' };
+
+/** A maior fila de iguais seguidas no traço. */
+function maiorCarreira(elos: Elo[]): number {
+  let melhor = 0;
+  let k = 0;
+  elos.forEach((e, j) => {
+    k = j > 0 && elos[j - 1].crop === e.crop ? k + 1 : 1;
+    melhor = Math.max(melhor, k);
+  });
+  return melhor;
+}
+
+/** O que a braçada vale: as jogadas que ela fez, o bônus somado (%) e o lucro das plantas em que ele incide. */
+export function avaliarBracada(elos: Elo[], emDobro: TipoJogada | null = null): { n: number; base: number; pct: number; jogadas: Jogada[] } {
+  const n = elos.length;
+  const base = elos.reduce((a, e) => a + valorDeJogada(e.crop) * (e.sorte === 'dourada' ? 5 : e.sorte === 'gigante' ? 3 : 1), 0);
+  const jogadas: Jogada[] = [];
+  const por = (tipo: TipoJogada, k: number, pct: number, nome: string) => {
+    const dobro = tipo === emDobro;
+    jogadas.push({ tipo, n: k, pct: dobro ? pct * 2 : pct, nome, ...(dobro ? { dobro } : {}) });
+  };
+  if (n >= 2) por('fio', n, FIO_PCT * (n - 1), `${nomeDoFio(n)} de ${n}`);
+  const car = maiorCarreira(elos);
+  if (car >= 3) por('carreira', car, CARREIRA_PCT[Math.min(car, 5) - 3], `Carreira de ${car}`);
+  const dif = new Set(elos.map((e) => e.crop)).size;
+  if (dif >= 3) por('sortida', dif, SORTIDA_PCT * (dif - 2), `Sortida de ${dif}`);
+  if (n >= COLS * ROWS) por('roca', n, ROCA_PCT, 'Roça inteira');
+  return { n, base, pct: jogadas.reduce((a, j) => a + j.pct, 0), jogadas };
+}
+
+/** Uma linha do livro de jogadas: feita pela primeira vez, paga o prêmio. */
+export interface Marco {
+  id: string;
+  tipo: TipoJogada;
+  n: number;
+  nome: string;
+  como: string;
+  premio: Recompensa;
+}
+export const MARCOS: Marco[] = [
+  { id: 'fio3', tipo: 'fio', n: 3, nome: 'Fio', como: 'Colha 3 plantas coladas num traço só.', premio: { moedas: 20 } },
+  { id: 'fio5', tipo: 'fio', n: 5, nome: 'Braçada', como: 'Emende 5 plantas num traço.', premio: { moedas: 60 } },
+  { id: 'fio10', tipo: 'fio', n: 10, nome: 'Arrastão', como: 'Emende 10 plantas num traço.', premio: { moedas: 250, carta: 'chuva' } },
+  { id: 'fio15', tipo: 'fio', n: 15, nome: 'Mutirão', como: 'Emende 15 plantas num traço.', premio: { moedas: 700, carta: 'feira-boa' } },
+  { id: 'fio20', tipo: 'fio', n: 20, nome: 'Eito', como: 'Emende 20 plantas num traço.', premio: { moedas: 2000, carta: 'temporal' } },
+  { id: 'roca', tipo: 'roca', n: COLS * ROWS, nome: 'Roça inteira', como: 'Os 25 canteiros prontos, colhidos num traço só.', premio: { moedas: 6000, carta: 'arco-iris' } },
+  { id: 'car3', tipo: 'carreira', n: 3, nome: 'Carreira', como: 'Passe por 3 plantas iguais, uma atrás da outra.', premio: { moedas: 40 } },
+  { id: 'car4', tipo: 'carreira', n: 4, nome: 'Carreira comprida', como: '4 iguais em fila no mesmo traço.', premio: { moedas: 150 } },
+  { id: 'car5', tipo: 'carreira', n: 5, nome: 'Carreira cheia', como: '5 iguais em fila no mesmo traço.', premio: { moedas: 400, carta: 'adubo' } },
+  { id: 'sor3', tipo: 'sortida', n: 3, nome: 'Sortida', como: '3 culturas diferentes no mesmo traço.', premio: { moedas: 50 } },
+  { id: 'sor4', tipo: 'sortida', n: 4, nome: 'Balaio sortido', como: '4 culturas diferentes no mesmo traço.', premio: { moedas: 200 } },
+  { id: 'sor5', tipo: 'sortida', n: 5, nome: 'Banca de feira', como: '5 culturas diferentes no mesmo traço.', premio: { moedas: 500, carta: 'sementes' } },
+  { id: 'sor6', tipo: 'sortida', n: 6, nome: 'Feira cheia', como: '6 culturas diferentes no mesmo traço.', premio: { moedas: 1200, carta: 'feira-boa' } },
+  { id: 'sor8', tipo: 'sortida', n: 8, nome: 'Festa da colheita', como: '8 culturas diferentes no mesmo traço.', premio: { moedas: 4000, carta: 'temporal' } },
+];
+
+/** As jogadas do sítio: o livro, os recordes e a prenda do dia. */
+export interface Jogadas {
+  /** marcos do livro já feitos (ids de MARCOS) */
+  m: string[];
+  /** recordes: o fio mais comprido, o maior bônus (%) e mais moedas de bônus num traço */
+  rec: [number, number, number];
+  /** braçadas fechadas */
+  tot: number;
+  /** o dia das prendas, os pontos juntados para a próxima e quantas já saíram hoje */
+  dia: string;
+  pts: number;
+  pr: number;
+  /** prenda esperando a escolha: três cartas */
+  esc: CartaId[] | null;
+}
+export const jogadasNovas = (): Jogadas => ({ m: [], rec: [0, 0, 0], tot: 0, dia: '', pts: 0, pr: 0, esc: null });
+
+/** Pontos de capricho para cada prenda do dia (a primeira, a segunda e a terceira). */
+export const PRENDAS = [100, 250, 500];
+/** Capricho de uma braçada: jogada boa em traço comprido junta mais. */
+export const caprichoDe = (n: number, pct: number) => Math.round((pct * n) / 10);
+
+/** As jogadas com a prenda no dia de hoje (virou o dia: zera os pontos e a conta). */
+export function jogadasDeHoje(s: Save, now: number): Jogadas {
+  const dia = chaveDoDia(now);
+  if (s.jog.dia !== dia) s.jog = { ...s.jog, dia, pts: 0, pr: 0 };
+  return s.jog;
+}
+/** Quantos pontos pede a próxima prenda de hoje (null: as três já saíram). */
+export const metaDaPrenda = (j: Jogadas): number | null => PRENDAS[j.pr] ?? null;
+
+/** As três cartas da prenda k do dia: a terceira não traz carta comum. */
+export function sortearPrenda(sorte: number, dia: string, k: number, nivel: number): CartaId[] {
+  const rnd = sorteador(sorte ^ hashTexto(`prenda#${dia}#${k}`));
+  const doNivel = CARTAS.filter((c) => c.nivel <= nivel);
+  const boas = doNivel.filter((c) => c.raridade !== 'comum');
+  const pool = k >= 2 && boas.length >= 3 ? boas : doNivel;
+  const out: CartaId[] = [];
+  while (out.length < 3 && out.length < pool.length) {
+    const livres = pool.filter((c) => !out.includes(c.id));
+    out.push(livres[Math.floor(rnd() * livres.length)].id);
+  }
+  return out;
+}
+
+export type Fechada =
+  | { ok: true; moedas: number; xp: number; n: number; pct: number; jogadas: Jogada[]; marcos: Marco[]; premio: Recompensa; recorde: boolean; pontos: number; prenda: boolean }
+  | { ok: false; motivo: string };
+
+/**
+ * Fecha a braçada: paga o bônus das jogadas (moedas) e o xp do traço comprido, carimba no livro as jogadas feitas
+ * pela primeira vez (com o prêmio), guarda o recorde e junta capricho para a prenda do dia.
+ */
+export function fecharBracada(s: Save, elos: Elo[], now: number): Fechada {
+  if (elos.length < 2) return nao('Uma planta só não faz braçada.');
+  if (elos.some((e, k) => !CROP[e.crop] || (k > 0 && !colados(elos[k - 1].i, e.i))) || new Set(elos.map((e) => e.i)).size !== elos.length) return nao('O traço quebrou.');
+  const j = jogadasDeHoje(s, now);
+  const a = avaliarBracada(elos, jogadaDoDia(s.sorte, j.dia));
+  const moedas = Math.round((a.base * a.pct) / 100);
+  const xp = xpDaSerie(a.n);
+  s.moedas += moedas;
+  s.xp += xp;
+  avancarMeta(s, 'vender', moedas);
+  feitoAte(s, 'fio', a.n);
+
+  // o livro: cada marco alcançado pela primeira vez paga
+  const marcos = MARCOS.filter((m) => !j.m.includes(m.id) && a.jogadas.some((x) => x.tipo === m.tipo && x.n >= m.n));
+  const premio: Recompensa = {};
+  for (const m of marcos) {
+    j.m.push(m.id);
+    const p = premiar(s, m.premio);
+    if (p.moedas) premio.moedas = (premio.moedas ?? 0) + p.moedas;
+    if (p.carta) premio.carta = p.carta;
+  }
+
+  const recorde = j.tot > 0 && (a.n > j.rec[0] || moedas > j.rec[2]);
+  j.rec = [Math.max(j.rec[0], a.n), Math.max(j.rec[1], a.pct), Math.max(j.rec[2], moedas)];
+  j.tot++;
+
+  // capricho para a prenda (com uma esperando a escolha, os pontos ficam guardados)
+  const pontos = caprichoDe(a.n, a.pct);
+  j.pts += pontos;
+  const prenda = abrirPrenda(s);
+  return { ok: true, moedas, xp, n: a.n, pct: a.pct, jogadas: a.jogadas, marcos, premio, recorde, pontos, prenda };
+}
+
+/** Juntou capricho para a prenda de hoje: sorteia as três cartas (uma prenda de cada vez). */
+function abrirPrenda(s: Save): boolean {
+  const j = s.jog;
+  const meta = metaDaPrenda(j);
+  if (j.esc || meta === null || j.pts < meta) return false;
+  j.esc = sortearPrenda(s.sorte, j.dia, j.pr, nivelDe(s.xp).nivel);
+  j.pts -= meta;
+  j.pr++;
+  return true;
+}
+
+/** Fica com a carta k da prenda (sem lugar na mão, ela vira o preço dela em moedas). */
+export function escolherPrenda(s: Save, k: number): Recebido {
+  const id = s.jog.esc?.[k];
+  if (!id) return nao('Essa prenda já foi escolhida.');
+  s.jog.esc = null;
+  const r = recebido(premiar(s, { carta: id }));
+  // os pontos que sobraram podem já valer a próxima
+  abrirPrenda(s);
+  return r;
+}
+
+/**
+ * Plantando `crop` em i agora, quantas vizinhas (contando a diagonal) ficam prontas mais ou menos junto: dá para
+ * emendar as duas ainda fresquinhas. Conta também as que já estão prontas esperando.
+ */
+export function prontasJunto(s: Save, i: number, crop: CropId, now: number): number {
+  const adianto = adiantoPlantio(s, i, now, crop).reduce((a, b) => a + b.pct, 0);
+  const minha = (CROP[crop].tempo * (1 - adianto / 100)) / velocidadeRegador(s);
+  let n = 0;
+  s.plots.forEach((p, j) => {
+    if (p.k !== 'plantado' || p.morta || !colados(i, j)) return;
+    const dela = falta(p, now, s.chuvas);
+    // a que ficar pronta antes espera a outra dentro da janela de fresquinha
+    const espera = dela <= minha ? janelaFresca(p.crop) / 1000 : janelaFresca(crop) / 1000;
+    if (Math.abs(dela - minha) <= espera) n++;
+  });
+  return n;
+}
+
+/** Quantas plantas prontas estão ligadas à do canteiro i, uma colada na outra (contando ela): o que dá para emendar. */
+export function emendaveis(s: Save, i: number, now: number): number {
+  const ok = (j: number) => pronta(s.plots[j], now, s.chuvas);
+  if (!ok(i)) return 0;
+  const vistos = new Set([i]);
+  const fila = [i];
+  while (fila.length) {
+    const a = fila.pop()!;
+    for (let j = 0; j < s.plots.length; j++)
+      if (!vistos.has(j) && colados(a, j) && ok(j)) {
+        vistos.add(j);
+        fila.push(j);
+      }
+  }
+  return vistos.size;
+}
+
+/** xp de um traço de n colheitas emendadas: 2 a cada 5. */
+export const SERIE_MIN = 5;
+export const xpDaSerie = (n: number) => (n >= SERIE_MIN ? Math.floor(n / 5) * 2 : 0);
 
 // ---------- o que cada nível libera, e o que está pronto ----------
 

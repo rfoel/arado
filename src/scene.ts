@@ -202,6 +202,12 @@ export class Fazenda {
   readonly controls: OrbitControls;
   private vistas: Vista[] = [];
   private mold = M.moldura();
+  /** o fio da braçada: a linha no chão que liga os canteiros colhidos no traço (ver fio()) */
+  private fioG = new THREE.Group();
+  private fioMats = [new THREE.MeshBasicMaterial({ color: 0x3a2a20, transparent: true, depthWrite: false }), new THREE.MeshBasicMaterial({ color: 0xf2b632, transparent: true, depthWrite: false })];
+  private fioGeos = [new THREE.BoxGeometry(1, 0.02, 1), new THREE.CylinderGeometry(1, 1, 0.02, 14)];
+  /** segundos que o fio ainda fica antes de sumir (0: firme na tela ou já sumiu) */
+  private fioSome = 0;
   private tweens: Tween[] = [];
   private parts: Particula[] = [];
   private nuvens: THREE.Object3D[] = [];
@@ -278,6 +284,8 @@ export class Fazenda {
     }
     this.mold.visible = false;
     this.scene.add(this.mold);
+    this.fioG.visible = false;
+    this.scene.add(this.fioG);
 
     const c = (this.controls = new OrbitControls(this.camera, r.domElement));
     c.target.set(0, 0, 0.2);
@@ -1171,6 +1179,44 @@ export class Fazenda {
     if (i >= 0) this.mold.position.copy(posCanteiro(i)).setY(0.24);
   }
 
+  /**
+   * O fio da braçada: uma linha dourada de contorno a nanquim, no chão, ligando os canteiros colhidos na ordem do
+   * traço. Lista vazia: o fio some devagar (a braçada fechou).
+   */
+  fio(is: number[]) {
+    if (!is.length) {
+      if (this.fioG.visible) this.fioSome = this.reduzido ? 0.01 : 0.9;
+      return;
+    }
+    this.fioSome = 0;
+    this.fioG.clear();
+    this.fioG.visible = true;
+    for (const m of this.fioMats) m.opacity = 1;
+    const [caixa, disco] = this.fioGeos;
+    const por = (geo: THREE.BufferGeometry, k: number, x: number, z: number, sx: number, sz: number, giro = 0) => {
+      const o = new THREE.Mesh(geo, this.fioMats[k]);
+      o.position.set(x, 0.3 + k * 0.012, z);
+      o.scale.set(sx, 1, sz);
+      o.rotation.y = giro;
+      o.renderOrder = 5 + k;
+      this.fioG.add(o);
+    };
+    is.forEach((i, n) => {
+      const a = posCanteiro(i);
+      // o nó: maior no último, que é onde o traço está
+      const r = n === is.length - 1 ? 0.2 : 0.13;
+      por(disco, 0, a.x, a.z, r + 0.05, r + 0.05);
+      por(disco, 1, a.x, a.z, r, r);
+      if (!n) return;
+      const b = posCanteiro(is[n - 1]);
+      const dx = a.x - b.x;
+      const dz = a.z - b.z;
+      const giro = Math.atan2(dx, dz);
+      por(caixa, 0, (a.x + b.x) / 2, (a.z + b.z) / 2, 0.19, Math.hypot(dx, dz), giro);
+      por(caixa, 1, (a.x + b.x) / 2, (a.z + b.z) / 2, 0.09, Math.hypot(dx, dz), giro);
+    });
+  }
+
   /** Terra (ou folhas, ou moedas) pulando do canteiro. */
   poeira(i: number, cores: number[], n = 14, forca = 1) {
     if (this.reduzido) n = Math.ceil(n / 3);
@@ -1390,6 +1436,14 @@ export class Fazenda {
     }
     this.abrirNuvens(dt);
     this.mold.scale.setScalar(1 + Math.sin(t * 5) * 0.012);
+    if (this.fioSome > 0) {
+      this.fioSome -= dt;
+      for (const m of this.fioMats) m.opacity = Math.max(0, Math.min(1, this.fioSome / 0.5));
+      if (this.fioSome <= 0) {
+        this.fioG.visible = false;
+        this.fioG.clear();
+      }
+    }
     this.ceu.quadro(dt, Date.now());
     this.renderer.render(this.scene, this.camera);
   }

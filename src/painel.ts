@@ -45,6 +45,14 @@ export const REL_SVG: Record<R.RelId, string> = {
   colmeia: `<svg viewBox="0 0 24 24"><path d="M6 6.5h12M4.5 10.5h15M4.5 14.5h15M6 18.5h12" ${T} stroke-width="1.2"/><path d="M6 4.5c4-2 8-2 12 0 2 3 2 13 0 16-4 1.5-8 1.5-12 0-2-3-2-13 0-16z" fill="#e6bf5c" ${T}/><path d="M6 8.5h12M5 12.5h14M6 16.5h12" ${T} stroke-width="1.3"/><circle cx="12" cy="19" r="1.4" fill="#3a2a20"/></svg>`,
 };
 
+/** As jogadas da braçada: o fio, a carreira (iguais em fila), a sortida (diferentes) e a roça inteira. */
+export const JOGADA_SVG: Record<R.TipoJogada, string> = {
+  fio: `<svg viewBox="0 0 24 24"><path d="M3 17c3-9 6 3 9-4s5-8 9-5" fill="none" stroke="#3a2a20" stroke-width="5" stroke-linecap="round"/><path d="M3 17c3-9 6 3 9-4s5-8 9-5" fill="none" stroke="#f2b632" stroke-width="2.4" stroke-linecap="round"/><circle cx="3.5" cy="17" r="2.6" fill="#f2b632" ${T}/><circle cx="12" cy="13" r="2.6" fill="#f2b632" ${T}/><circle cx="20.5" cy="8" r="2.6" fill="#f2b632" ${T}/></svg>`,
+  carreira: `<svg viewBox="0 0 24 24"><path d="M2.5 18h19" ${T}/>${[5, 12, 19].map((x) => `<path d="M${x} 18V10" ${T}/><path d="M${x} 11c-2.600 0-3.500-2-3.500-4 2.300 0 3.500 1.500 3.500 4zm0 0c2.600 0 3.500-2 3.500-4-2.300 0-3.500 1.500-3.500 4z" fill="#8fd457" ${T} stroke-width="1.500"/>`).join('')}</svg>`,
+  sortida: `<svg viewBox="0 0 24 24"><path d="M3.5 12h17l-2 8.500h-13z" fill="#dcb078" ${T}/><circle cx="8" cy="9" r="3.400" fill="#cb4a31" ${T}/><circle cx="15.500" cy="8.500" r="3.800" fill="#f2b632" ${T}/><path d="M11 11c0-4 1-6 1.500-7.500.500 1.500 1.500 3.500 1.500 7.500z" fill="#8fd457" ${T} stroke-width="1.500"/><path d="M3.500 12h17" ${T}/></svg>`,
+  roca: `<svg viewBox="0 0 24 24"><path d="M3.500 3.500h17v17h-17z" fill="#8fd457" ${T}/><path d="M9.200 3.500v17M14.800 3.500v17M3.500 9.200h17M3.500 14.800h17" ${T} stroke-width="1.300"/></svg>`,
+};
+
 /** As estrelas de maestria (cheias e vazias). */
 export const estrelasHtml = (n: number) =>
   `<span class="estrelas" aria-label="${n} de 3 estrelas">${[0, 1, 2].map((k) => `<svg viewBox="0 0 24 24" class="${k < n ? 'on' : ''}"><path d="m12 2.5 2.7 5.8 6.3.7-4.7 4.3 1.3 6.2L12 16.3l-5.6 3.2 1.3-6.2L3 9l6.3-.7z" ${T}/></svg>`).join('')}</span>`;
@@ -70,6 +78,8 @@ export interface Jogo {
   expoRanking?(): string | null;
   /** abre o convite do aviso no celular (ou lembra a hora) */
   lembrete?(): void;
+  /** abre a prenda do capricho (as três cartas para escolher) */
+  prenda?(): void;
 }
 
 /** até quando o diário já foi lido (só neste aparelho) */
@@ -293,16 +303,46 @@ export class Painel {
         <div class="estacao-topo">${ESTACAO_SVG[info.id]}<div><h3>${info.nome}</h3><small>${info.texto}</small></div><span class="resta">${dias > 1 ? `mais ${dias} dias` : 'último dia'}</span></div>
         <p class="meta-txt">${R.textoMeta(est.meta)}</p>${meta}${seq}
       </section>
+      ${this.jogadasHtml()}
       <h4>Ferramentas</h4><ul class="lista-caderno">${rel}</ul>
       ${this.expoHtml()}
       <h4>Culturas e vizinhança <small>cada estrela vem colhendo muito da mesma</small></h4><ul class="lista-caderno">${culturas}</ul>
       <h4>Acontecimentos <button class="link" id="btn-diario">ver o diário da roça</button></h4><ul class="lista-caderno">${vistos}</ul>`;
+    const pr = document.getElementById('btn-prenda');
+    if (pr)
+      pr.onclick = () => {
+        $('caderno').hidden = true;
+        this.jogo.prenda?.();
+      };
     const b = document.getElementById('btn-escolher');
     if (b) b.onclick = () => this.abrirEscolha();
     $('btn-diario').onclick = () => {
       $('caderno').hidden = true;
       this.abrirDiario();
     };
+  }
+
+  /** O livro de jogadas (a braçada): como se faz cada uma, as já feitas, o recorde, a jogada do dia e a prenda. */
+  private jogadasHtml(): string {
+    const s = this.jogo.save();
+    const j = R.jogadasDeHoje(s, Date.now());
+    const dobro = R.jogadaDoDia(s.sorte, j.dia);
+    const meta = R.metaDaPrenda(j);
+    const premio = (p: R.Recompensa) => `${MOEDA}${(p.moedas ?? 0).toLocaleString('pt-BR')}${p.carta ? ` e a carta ${R.CARTA[p.carta].nome.toLowerCase()}` : ''}`;
+    const linhas = R.MARCOS.map((m) => {
+      const feita = j.m.includes(m.id);
+      return `<li class="${feita ? 'feita' : 'falta'}">${JOGADA_SVG[m.tipo]}<span><b>${m.nome}</b><small>${m.como}</small><em>${feita ? 'Feita' : premio(m.premio)}</em></span></li>`;
+    }).join('');
+    const rec = j.tot ? `Seu traço mais comprido: <b>${j.rec[0]}</b> · maior bônus: <b>+${j.rec[1]}%</b> · mais moedas num traço: <b>${j.rec[2].toLocaleString('pt-BR')}</b>` : 'Você ainda não fez nenhuma braçada.';
+    const prenda = j.esc
+      ? '<p class="prenda-linha"><button class="link" id="btn-prenda">Tem uma prenda para escolher</button></p>'
+      : meta === null
+        ? '<p class="prenda-linha">As três prendas de hoje já saíram. Amanhã tem mais.</p>'
+        : `<p class="prenda-linha">Prenda ${j.pr + 1} de ${R.PRENDAS.length}<span class="barra"><i style="width:${Math.min(100, (j.pts / meta) * 100)}%"></i></span>${j.pts} de ${meta} de capricho</p>`;
+    return `<section class="jogadas"><div class="estacao-topo">${JOGADA_SVG.fio}<div><h3>Livro de jogadas</h3>
+      <small>Colha as plantas prontas coladas num traço só (vale a diagonal). Cada planta emendada dá +${R.FIO_PCT}% no lucro do traço; iguais em fila fazem carreira; culturas diferentes fazem sortida. Jogada boa junta capricho, que vira prenda: uma carta à sua escolha.</small></div><span class="resta">${j.m.length} de ${R.MARCOS.length}</span></div>
+      <p class="meta-txt">Hoje vale o dobro: ${R.NOME_JOGADA[dobro].toLowerCase()}.</p><p class="sub">${rec}</p>${prenda}
+      <ul class="lista-caderno">${linhas}</ul></section>`;
   }
 
   /** A exposição da semana (no caderno, do NIVEL_EXPO em diante). */
@@ -479,6 +519,7 @@ export class Painel {
     // quanto falta para a primeira morrer: é o que dá pressa
     const mata = Math.max(0, Math.min(...comPraga.map((p) => p.praga! + R.pragaMata(s) - now)));
     if (pragas) chips.push({ k: 'praga', svg: DESENHO.praga, tipo: 'ruim', txt: `${pragas === 1 ? 'praga' : `praga em ${pragas}`} · mata em ${relogio(mata)}`, acao: () => this.abrirDiario() });
+    if (s.jog.esc && this.jogo.prenda) chips.push({ k: 'prenda', svg: DESENHO.gigante, tipo: 'bom', txt: 'prenda para escolher', acao: () => this.jogo.prenda!() });
     if (s.escolha) chips.push({ k: 'escolha', svg: DESENHO.semana, tipo: 'bom', txt: 'escolher ferramenta', acao: () => this.abrirEscolha() });
     // a hora marcada (2026-12-15): quando a roça fica pronta, para quem vai sair saber quando voltar
     const ag = R.agenda(s, now);
@@ -509,7 +550,7 @@ export class Painel {
     const q = s.pedidos;
     const novo = !!q && q.lista.some((p) => R.pedidoAberto(p, now) && R.podeEntregar(s, p));
     $('btn-pedidos').classList.toggle('novidade', novo);
-    $('btn-caderno').classList.toggle('novidade', !!s.escolha);
+    $('btn-caderno').classList.toggle('novidade', !!s.escolha || !!s.jog.esc);
     // janelas abertas acompanham o relógio
     if (!$('pedidos').hidden) this.redesenharPedidosDevagar();
   }

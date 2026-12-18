@@ -7,7 +7,7 @@ import { som } from './audio';
 import * as R from './rules';
 import { emailNoFeedback, iniciarAnalytics, track } from './analytics';
 import { Conta } from './conta';
-import { Cartas, ICONE } from './cartas';
+import { cartaHtml, Cartas, ICONE } from './cartas';
 import { avisos } from './avisos';
 import { BANDEIRA, estrelasHtml, Painel } from './painel';
 import { ITEM_SVG, Tarefas, telaPequena } from './tarefas';
@@ -82,7 +82,7 @@ function hud() {
 function festaDoNivel() {
   // nem no meio de uma leva de toques nos canteiros: a janela engoliria os próximos
   const pendentes = R.niveisParaReceber(save);
-  if ((!subiuPara && !pendentes.length) || arrasto || serie.n || Date.now() - ultimaAcao < 1400 || document.querySelector('.overlay:not([hidden])')) return;
+  if ((!subiuPara && !pendentes.length) || arrasto || fio.elos.length || Date.now() - ultimaAcao < 1400 || document.querySelector('.overlay:not([hidden])')) return;
   const nivel = subiuPara || R.nivelDe(save.xp).nivel;
   subiuPara = 0;
   // quem pulou vários níveis de uma vez (ou chegou de um save antigo) vê tudo o que liberou desde o último prêmio
@@ -122,41 +122,135 @@ $('subiu-receber').onclick = () => {
   cartas.desenhar();
 };
 
-// ---------- colheita em série ----------
+// ---------- a braçada: a colheita emendada num traço ----------
 
-const serie = { n: 0, timer: 0, some: 0 };
-/** Mais uma colheita seguida: o som sobe e, a partir da terceira, o contador aparece. */
-function contarSerie() {
-  som.colher(serie.n);
-  serie.n++;
-  clearTimeout(serie.timer);
-  clearTimeout(serie.some);
-  serie.timer = window.setTimeout(fimDaSerie, 1500);
-  if (serie.n < 3) return;
-  const el = $('serie');
-  el.classList.remove('fim');
-  el.innerHTML = `<b>${serie.n}</b> em série`;
-  el.hidden = false;
+// Cada planta colhida colada na anterior (vale a diagonal) entra no traço. A faixa mostra o que a braçada já vale; ela
+// fecha quando o dedo sai da roça e passa um instante sem colher, ou quando a próxima colheita não está colada.
+const fio = { elos: [] as R.Elo[], timer: 0, some: 0 };
+const FIO_ESPERA = 1600;
+const fioEl = $('fio');
+const ELOS_NA_FAIXA = 9;
+
+function emendar(i: number, crop: R.CropId, sorte: 'gigante' | 'dourada' | null) {
+  const ult = fio.elos[fio.elos.length - 1];
+  if (ult && !R.colados(ult.i, i)) fecharFio();
+  som.colher(fio.elos.length);
+  fio.elos.push({ i, crop, sorte });
+  clearTimeout(fio.timer);
+  fio.timer = window.setTimeout(esperarFio, FIO_ESPERA);
+  fazenda.fio(fio.elos.map((e) => e.i));
+  desenharFio();
+}
+/** Com o dedo ainda na roça, a braçada espera. */
+function esperarFio() {
+  if (arrasto) fio.timer = window.setTimeout(esperarFio, 250);
+  else fecharFio();
+}
+function bater(el: HTMLElement) {
   el.style.animation = 'none';
   void el.offsetWidth;
   el.style.animation = '';
 }
-function fimDaSerie() {
-  const n = serie.n;
-  serie.n = 0;
-  const el = $('serie');
-  const r = R.premiarSerie(save, n);
+function desenharFio() {
+  const n = fio.elos.length;
+  if (n < 2) return;
+  clearTimeout(fio.some);
+  const a = R.avaliarBracada(fio.elos, R.jogadaDoDia(save.sorte, R.chaveDoDia(Date.now())));
+  const mostra = fio.elos.slice(-ELOS_NA_FAIXA);
+  fioEl.classList.remove('fim');
+  fioEl.querySelector('.elos')!.innerHTML =
+    (n > mostra.length ? `<em>${n - mostra.length}+</em>` : '') + mostra.map((e) => `<img src="${icones[e.crop]}" alt=""${e.sorte ? ` class="${e.sorte}"` : ''}>`).join('');
+  fioEl.querySelector('.conta b')!.textContent = `+${a.pct}%`;
+  fioEl.querySelector('.conta span')!.innerHTML = a.jogadas.map((j) => `<i${j.dobro ? ' class="dobro"' : ''}>${j.nome}${j.dobro ? ' em dobro' : ''}</i>`).join('');
+  fioEl.querySelector<HTMLElement>('.capricho')!.hidden = true;
+  fioEl.querySelector<HTMLElement>('.livro')!.hidden = true;
+  fioEl.hidden = false;
+  bater(fioEl);
+}
+function fecharFio() {
+  const elos = fio.elos;
+  fio.elos = [];
+  clearTimeout(fio.timer);
+  fazenda.fio([]);
+  if (elos.length < 2) return;
+  const r = R.fecharBracada(save, elos, Date.now());
   if (!r.ok) {
-    el.hidden = true;
+    fioEl.hidden = true;
     return;
   }
-  el.classList.add('fim');
-  el.innerHTML = `Série de <b>${n}</b> <span>+${r.xp} xp</span>`;
-  el.hidden = false;
-  track('serie', { n });
+  // o nome que vai em cima: a jogada que mais rendeu
+  const melhor = [...r.jogadas].sort((x, y) => y.pct - x.pct)[0];
+  fioEl.classList.add('fim');
+  fioEl.querySelector('.conta b')!.textContent = `${melhor.nome}!`;
+  fioEl.querySelector('.conta span')!.innerHTML =
+    `<i class="ganho">${MOEDA_SVG}+${r.moedas.toLocaleString('pt-BR')}</i>${r.xp ? `<i class="xp">+${r.xp} xp</i>` : ''}${r.recorde ? '<i class="dobro">recorde!</i>' : ''}` +
+    r.jogadas.filter((j) => j !== melhor).map((j) => `<i${j.dobro ? ' class="dobro"' : ''}>${j.nome}</i>`).join('');
+  // o capricho que a braçada juntou para a prenda de hoje
+  const meta = R.metaDaPrenda(save.jog);
+  const cap = fioEl.querySelector<HTMLElement>('.capricho')!;
+  cap.hidden = meta === null && !r.prenda;
+  cap.querySelector<HTMLElement>('u')!.style.width = `${r.prenda ? 100 : meta ? Math.min(100, (save.jog.pts / meta) * 100) : 0}%`;
+  cap.querySelector('small')!.textContent = r.prenda ? 'Prenda!' : meta ? `capricho ${save.jog.pts} de ${meta}` : '';
+  fioEl.hidden = false;
+  bater(fioEl);
+  if (r.marcos.length || r.prenda) setTimeout(() => som.nivel(), 200);
+  else som.fecha(r.pct);
+  // jogada feita pela primeira vez: entra no livro, com o prêmio
+  const livro = fioEl.querySelector<HTMLElement>('.livro')!;
+  livro.hidden = !r.marcos.length;
+  if (r.marcos.length) {
+    const nomes = r.marcos.map((m) => m.nome);
+    const lista = nomes.length > 1 ? `${nomes.slice(0, -1).join(', ')} e ${nomes[nomes.length - 1]}` : nomes[0];
+    const premio = [r.premio.moedas ? `+${r.premio.moedas.toLocaleString('pt-BR')} moedas` : '', r.premio.carta ? `a carta ${R.CARTA[r.premio.carta].nome.toLowerCase()}` : ''].filter(Boolean).join(' e ');
+    livro.innerHTML = `<b>${nomes.length > 1 ? 'Jogadas novas' : 'Jogada nova'} no livro:</b> ${lista}. ${premio}.`;
+    for (const m of r.marcos) track('jogada_nova', { jogada: m.id });
+  }
+  if (r.prenda) prendaAdiada = false;
+  track('bracada', { n: r.n, pct: r.pct, jogadas: r.jogadas.map((j) => j.tipo).join('+') });
+  ultimaAcao = Date.now();
   salvar();
   hud();
-  serie.some = window.setTimeout(() => (el.hidden = true), 1800);
+  cartas.desenhar();
+  fio.some = window.setTimeout(() => (fioEl.hidden = true), r.marcos.length ? 5200 : r.prenda ? 3200 : 2600);
+}
+
+// A prenda: o capricho das braçadas enche a medida (três por dia) e dá a escolha de uma carta entre três.
+let prendaAdiada = false;
+function abrirPrenda() {
+  const esc = save.jog.esc;
+  if (!esc) return;
+  const box = $('prenda-cartas');
+  box.innerHTML = '';
+  const meta = R.metaDaPrenda(save.jog);
+  $('prenda-sub').textContent = `Suas braçadas juntaram capricho. Escolha uma carta. ${meta === null ? 'Foi a última prenda de hoje.' : `A próxima de hoje sai com ${meta} de capricho.`}`;
+  esc.forEach((id, k) => {
+    const b = document.createElement('button');
+    b.className = `carta r-${R.CARTA[id].raridade}`;
+    b.innerHTML = cartaHtml(id);
+    b.onclick = () => {
+      const cheia = save.mao.length >= R.maoMax(save);
+      const r = R.escolherPrenda(save, k);
+      if (!r.ok) return;
+      som.carta();
+      track('prenda', { carta: id });
+      $('prenda').hidden = true;
+      aviso(cheia ? `Mão cheia: ${R.CARTA[id].nome.toLowerCase()} virou ${r.moedas} moedas.` : `${R.CARTA[id].nome} na mão.`, true);
+      salvar();
+      hud();
+      cartas.desenhar();
+      painel.desenhar();
+    };
+    box.appendChild(b);
+  });
+  som.nivel();
+  $('prenda').hidden = false;
+}
+/** Abre a prenda quando a pessoa solta a roça (como a festa do nível). */
+function prendaNaVez() {
+  if (!save.jog.esc || prendaAdiada || arrasto || fio.elos.length || !fioEl.hidden || Date.now() - ultimaAcao < 1800 || document.querySelector('.overlay:not([hidden])')) return;
+  // fechou sem escolher: não insiste (a plaquinha fica na roça)
+  prendaAdiada = true;
+  abrirPrenda();
 }
 
 // ---------- sementes ----------
@@ -387,6 +481,11 @@ function passo() {
     else if (tem('grama') && !tem('plantado')) txt = 'Toque num canteiro de grama para arar';
     else if (tem('plantado')) txt = 'Agora é esperar crescer';
   }
+  // a braçada, para quem ainda não fez nenhuma: com duas prontas coladas, o convite é arrastar (vale desde o primeiro toque)
+  if (!save.jog.m.length && $('abertura').hidden && (!txt || txt.startsWith('Toque na plantação pronta'))) {
+    const prontas = save.plots.flatMap((p, i) => (R.pronta(p, now, save.chuvas) ? [i] : []));
+    if (prontas.some((a) => prontas.some((b) => R.colados(a, b)))) txt = 'Arraste pelas prontas coladas: rende mais';
+  }
   if (enxada) txt = 'Enxada na mão: toque numa planta para arrancar';
   const parado = !save.plots.some((p) => p.k === 'plantado');
   if (!txt && parado && save.moedas < R.custoPlantio(save, save.semente) && R.ocupado(save) > 0) txt = 'Faltou moeda? Venda a colheita no celeiro, no botão do lado';
@@ -425,7 +524,7 @@ function agir(i: number, acao: R.Acao): boolean {
       const escolhaAntes = save.escolha;
       r = R.colher(save, i, now);
       if (r.ok && p.k === 'plantado') {
-        contarSerie();
+        emendar(i, p.crop, r.info?.sorte ?? null);
         fazenda.poeira(i, [0xf2b632, 0xffe27a, 0x8fd457], 16, 1.2);
         if (r.info) colheitaEspecial(i, p.crop, r.info);
         if (!escolhaAntes && save.escolha) setTimeout(() => painel.abrirEscolha(), 900);
@@ -626,14 +725,16 @@ function desenharDica() {
       const adianto = R.adiantoPlantio(save, dicaDe, now);
       const comeu = comidos.get(dicaDe);
       const rastro = comeu && now - comeu.t < RASTRO ? `<small class="bonus ruim">um corvo comeu ${R.CROP[comeu.crop].g} ${R.CROP[comeu.crop].nome.toLowerCase()} daqui</small>` : '';
-      html = `Plantar ${R.CROP[save.semente].nome.toLowerCase()} <span class="apagado">· ${R.custoPlantio(save, save.semente) || 'grátis'}</span>${linhaBonus(bonus, 'na venda')}${linhaBonus(adianto, 'mais rápido')}${rastro}`;
+      const junto = R.prontasJunto(save, dicaDe, save.semente, now);
+      const emenda = junto ? `<small class="bonus">amadurece junto com ${junto === 1 ? 'a vizinha' : `${junto} vizinhas`}: dá para emendar</small>` : '';
+      html = `Plantar ${R.CROP[save.semente].nome.toLowerCase()} <span class="apagado">· ${R.custoPlantio(save, save.semente) || 'grátis'}</span>${linhaBonus(bonus, 'na venda')}${linhaBonus(adianto, 'mais rápido')}${emenda}${rastro}`;
       break;
     }
     case 'colher':
       if (p.k === 'plantado') {
         const pv = R.previaColheita(save, dicaDe, now);
         const cheio = R.ocupado(save) >= R.capacidade(save);
-        html = `Colher ${R.CROP[p.crop].nome.toLowerCase()} <span class="apagado">· ${cheio ? `celeiro cheio, vende por ${R.precoAgora(save, p.crop, now) + pv.venda - R.CROP[p.crop].venda}` : 'vai para o celeiro'}</span>${linhaBonus(pv.bonus, 'na hora')}`;
+        html = `Colher ${R.CROP[p.crop].nome.toLowerCase()} <span class="apagado">· ${cheio ? `celeiro cheio, vende por ${R.precoAgora(save, p.crop, now) + pv.venda - R.CROP[p.crop].venda}` : 'vai para o celeiro'}</span>${linhaBonus(pv.bonus, 'na hora')}${R.emendaveis(save, dicaDe, now) > 1 ? `<small class="bonus">${R.emendaveis(save, dicaDe, now)} prontas coladas: arraste para emendar</small>` : ''}`;
       }
       break;
     case 'tratar':
@@ -846,6 +947,10 @@ function trocarSitio(novo: R.Save) {
   subiuPara = 0;
   if (corvo.i >= 0) corvoSai();
   if (enxada) pegarEnxada(false);
+  fio.elos = [];
+  clearTimeout(fio.timer);
+  fazenda.fio([]);
+  fioEl.hidden = true;
   hud();
   segSom();
   passo();
@@ -893,6 +998,7 @@ const painel = new Painel({
   plantar: (id) => pacotes.get(id)?.click(),
   expoRanking: () => conta?.expoRanking() ?? null,
   lembrete: () => abrirLembrete(),
+  prenda: () => abrirPrenda(),
 });
 
 const tarefas = new Tarefas({
@@ -1319,6 +1425,7 @@ setInterval(() => {
   corvos(500);
   objetivos?.desenhar();
   festaDoNivel();
+  prendaNaVez();
   // com a aba escondida, o título conta o que está pronto esperando
   const esperando = document.hidden ? R.totalProntos(R.prontos(save, Date.now())) : 0;
   const titulo = esperando ? `(${esperando}) arado · tem coisa pronta` : TITULO;
@@ -1341,6 +1448,7 @@ setInterval(() => {
 addEventListener('visibilitychange', () => {
   if (!document.hidden) return;
   if (enxada) pegarEnxada(false);
+  fecharFio();
   salvar();
   void conta?.enviar(true);
   void avisos.marcar(save, true);

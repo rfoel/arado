@@ -4,7 +4,7 @@
 import { track } from './analytics';
 import { som } from './audio';
 import { ICONE } from './cartas';
-import { DESENHO, MOEDA, REL_SVG } from './painel';
+import { DESENHO, JOGADA_SVG, MOEDA, REL_SVG } from './painel';
 import * as R from './rules';
 import { CELEIRO_SVG, ITEM_SVG, PANELA_SVG } from './tarefas';
 
@@ -38,6 +38,8 @@ export function iconeTarefa(t: Pick<R.Tarefa, 'tipo' | 'crop'>, icones: Record<s
       return DESENHO.gigante;
     case 'vender':
       return CELEIRO_SVG;
+    case 'fio':
+      return JOGADA_SVG.fio;
     default:
       return ALVO;
   }
@@ -142,7 +144,7 @@ export class Objetivos {
     for (const b of box.querySelectorAll<HTMLButtonElement>('button[data-k]')) b.onclick = () => this.receber(Number(b.dataset.k));
     const abrir = box.querySelector<HTMLButtonElement>('button[data-bau]');
     if (abrir) abrir.onclick = () => this.abrirBau();
-    $('tarefas-rodape').textContent = `Tarefas novas em ${R.fmtTempo(Math.ceil((meiaNoite(now) - now) / 1000))}.`;
+    $('tarefas-rodape').textContent = `Jogada do dia: ${R.NOME_JOGADA[R.jogadaDoDia(s.sorte, R.chaveDoDia(now))].toLowerCase()} vale o dobro na braçada. Tarefas novas em ${R.fmtTempo(Math.ceil((meiaNoite(now) - now) / 1000))}.`;
   }
 
   /** Os dias seguidos: a semana de visitas em bolinhas (carta no 3º e no 7º) e o que vem amanhã. */

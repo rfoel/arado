@@ -823,11 +823,29 @@ button.carta:not(:disabled):hover { transform: translateY(-5px) rotate(-1deg); }
 .objetivo.calmo > svg { width: 22px; height: 22px; opacity: 0.7; }
 @keyframes chama { 0%, 60%, 100% { transform: rotate(-1deg); } 70% { transform: rotate(-3deg) scale(1.05); } 80% { transform: rotate(1.5deg) scale(1.05); } 90% { transform: rotate(-2deg) scale(1.03); } }
 
-.serie { position: fixed; left: 50%; top: calc(max(12px, env(safe-area-inset-top)) + 118px); transform: translateX(-50%) rotate(-2deg); z-index: 6; pointer-events: none; font-family: var(--titulo); font-weight: 900; font-size: 26px; color: var(--branco); -webkit-text-stroke: 5px var(--tinta); paint-order: stroke fill; text-shadow: 2px 3px 0 var(--tinta); white-space: nowrap; animation: bate 0.22s var(--mola); }
-.serie b { font-weight: 900; font-size: 46px; color: var(--sol); vertical-align: -5px; }
-.serie.fim { font-size: 30px; animation: bate 0.4s var(--mola); }
-.serie.fim b { font-size: 36px; vertical-align: -2px; }
-.serie.fim span { color: #a9e07f; }
+/* a braçada: a faixa do traço (as plantas emendadas num barbante, o bônus subindo e as jogadas) */
+.fio { --cx: var(--cx-creme); position: fixed; left: 50%; top: calc(max(12px, env(safe-area-inset-top)) + 112px); transform: translateX(-50%) rotate(-1.5deg); z-index: 6; pointer-events: none; border: 0 solid transparent; border-image: var(--cx) 32 fill / 16px / 0 3px 3px 0 stretch; padding: 7px 18px 11px 14px; text-align: center; max-width: calc(100vw - 16px); animation: bate 0.2s var(--mola); }
+.fio .elos { position: relative; display: flex; justify-content: center; align-items: center; gap: 1px; }
+.fio .elos::before { content: ''; position: absolute; left: 6px; right: 6px; top: 50%; border-top: 3px solid var(--sol); box-shadow: 0 1.5px 0 var(--tinta), 0 -1.5px 0 var(--tinta); border-radius: 2px; }
+.fio .elos img { position: relative; width: 30px; height: 30px; flex: none; }
+.fio .elos img:last-child { width: 40px; height: 40px; }
+.fio .elos img.gigante, .fio .elos img.dourada { filter: drop-shadow(0 0 3px var(--sol)) drop-shadow(0 0 1px var(--sol)); }
+.fio .elos em { position: relative; font-style: normal; font-size: 12px; color: var(--apagado); background: var(--kraft); padding: 0 4px; }
+.fio .conta { margin: 2px 0 0; display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 2px 8px; }
+.fio .conta b { font-family: var(--titulo); font-weight: 900; font-size: 34px; line-height: 1; color: var(--folha-escura); }
+.fio .conta span { display: contents; }
+.fio .conta i { font-style: normal; font-size: 13.5px; white-space: nowrap; }
+.fio .conta i.dobro { color: var(--tomate); }
+.fio .conta i.xp { color: var(--folha-escura); }
+.fio .conta i.ganho { font-family: var(--titulo); font-weight: 900; font-size: 24px; }
+.fio .conta i.ganho svg { width: 19px; height: 19px; vertical-align: -2px; margin-right: 3px; }
+.fio.fim { --cx: var(--cx-branca); animation: bate 0.4s var(--mola); }
+.fio.fim .conta b { flex: 1 1 100%; font-size: 30px; color: var(--tinta); }
+.fio .livro { margin: 6px 0 0; font-size: 13.5px; font-weight: 500; line-height: 1.25; max-width: 340px; color: var(--folha-escura); }
+.fio .capricho { margin: 5px 0 0; display: flex; align-items: center; gap: 7px; justify-content: center; }
+.fio .capricho > i { display: block; width: 96px; height: 9px; border: 2px solid var(--tinta); border-radius: 6px 4px 5px 4px; background: var(--kraft-escuro); overflow: hidden; }
+.fio .capricho u { display: block; height: 100%; background: var(--sol); transition: width 0.5s; }
+.fio .capricho small { font-size: 12px; color: var(--apagado); white-space: nowrap; }
 @keyframes bate { from { transform: translateX(-50%) rotate(-2deg) scale(1.35); } }
 
 .tarefas-lista { display: grid; gap: 8px; margin: 0 0 10px; }
@@ -869,8 +887,10 @@ button.carta:not(:disabled):hover { transform: translateY(-5px) rotate(-1deg); }
   .chip { font-size: 13.5px; }
   .chip.clicavel { font-size: 13.5px; }
   .chip svg { width: 26px; height: 26px; }
-  .serie { font-size: 22px; }
-  .serie b { font-size: 38px; }
+  .fio { padding: 5px 14px 9px 11px; }
+  .fio .elos img { width: 24px; height: 24px; }
+  .fio .elos img:last-child { width: 32px; height: 32px; }
+  .fio .conta b { font-size: 28px; }
   .tarefa { flex-wrap: wrap; }
   .tarefa > div { flex: 1 1 60%; }
   .tarefa .botao { flex: 1 1 100%; }
@@ -966,6 +986,13 @@ h4 small { font-family: var(--texto); font-weight: 500; font-size: 12.5px; color
 .expo { --cx: var(--cx-branca); border: 0 solid transparent; border-image: var(--cx) 32 fill / 16px / 0 3px 3px 0 stretch; padding: 12px 16px 12px 13px; margin-top: 12px; }
 .expo .estacao-topo img { width: 46px; height: 46px; flex: none; }
 .expo .sub { margin: 6px 0 0; }
+/* o livro de jogadas, no caderno */
+.jogadas { --cx: var(--cx-branca); border: 0 solid transparent; border-image: var(--cx) 32 fill / 16px / 0 3px 3px 0 stretch; padding: 12px 16px 12px 13px; margin-top: 12px; }
+.jogadas .sub { margin: 6px 0 0; }
+.jogadas .prenda-linha { display: flex; align-items: center; gap: 8px; margin: 6px 0 8px; font-size: 13px; }
+.jogadas .prenda-linha .barra { flex: 1; width: auto; }
+.jogadas .lista-caderno li.feita em { color: var(--folha-escura); font-weight: 700; }
+.jogadas .lista-caderno em svg { width: 13px; height: 13px; vertical-align: -2px; margin-right: 2px; }
 .fitas { list-style: none; margin: 4px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .fita { display: flex; align-items: center; gap: 4px; opacity: 0.7; }
 .fita.ganha { opacity: 1; }

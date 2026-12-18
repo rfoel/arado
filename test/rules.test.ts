@@ -899,10 +899,6 @@ test('colheita em série, o que cada nível libera e o resumo de quem volta', ()
   assert.equal(R.xpDaSerie(4), 0);
   assert.equal(R.xpDaSerie(5), 2);
   assert.equal(R.xpDaSerie(14), 4);
-  const s = R.novoSitio(VERAO);
-  assert.equal(R.premiarSerie(s, 3).ok, false);
-  assert.ok(R.premiarSerie(s, 10).ok);
-  assert.equal(s.xp, 4);
   assert.ok(R.novidadesDoNivel(2).some((x) => /milho/.test(x)));
   assert.ok(R.novidadesDoNivel(2).some((x) => /Cozinha/.test(x)));
   assert.ok(R.novidadesDoNivel(4).some((x) => /curral/.test(x)));
@@ -1363,4 +1359,155 @@ test('sítio novo já vem com alfaces prontas e continua intocado', () => {
   assert.equal(R.prontos(s, VERAO).canteiros, 3);
   assert.ok(R.intocado(s));
   assert.ok(R.validar(JSON.parse(JSON.stringify(s))));
+});
+
+// ---------- a braçada ----------
+
+const elos = (lista: [number, R.CropId][]): R.Elo[] => lista.map(([i, crop]) => ({ i, crop }));
+
+test('braçada: o que emenda (vale a diagonal) e o que cada jogada rende', () => {
+  assert.ok(R.colados(0, 1));
+  assert.ok(R.colados(0, 6));
+  assert.equal(R.colados(0, 2), false);
+  // a ponta de uma fileira não cola no começo da outra
+  assert.equal(R.colados(4, 5), false);
+  assert.equal(R.colados(3, 3), false);
+
+  // uma planta só não é jogada
+  assert.deepEqual(R.avaliarBracada(elos([[0, 'milho']])).jogadas, []);
+  // fio de 2: +3% do lucro das duas
+  const dois = R.avaliarBracada(elos([[0, 'milho'], [1, 'tomate']]));
+  assert.equal(dois.pct, R.FIO_PCT);
+  assert.equal(dois.base, 30 + 55);
+  // carreira: iguais em fila no traço (a quebrada no meio não conta)
+  const car = R.avaliarBracada(elos([[0, 'milho'], [1, 'milho'], [2, 'milho'], [3, 'milho']]));
+  assert.deepEqual(car.jogadas.map((j) => j.nome), ['Fio de 4', 'Carreira de 4']);
+  assert.equal(car.pct, 3 * R.FIO_PCT + R.CARREIRA_PCT[1]);
+  const quebrada = R.avaliarBracada(elos([[0, 'milho'], [1, 'milho'], [2, 'tomate'], [3, 'milho']]));
+  assert.equal(quebrada.jogadas.some((j) => j.tipo === 'carreira'), false);
+  // sortida: culturas diferentes no mesmo traço
+  const sor = R.avaliarBracada(elos([[0, 'milho'], [1, 'tomate'], [2, 'alface'], [3, 'cenoura'], [4, 'trigo']]));
+  assert.deepEqual(sor.jogadas.map((j) => j.nome), ['Braçada de 5', 'Sortida de 5']);
+  assert.equal(sor.pct, 4 * R.FIO_PCT + 3 * R.SORTIDA_PCT);
+  // a jogada do dia vale o dobro; gigante e dourada pesam no lucro
+  assert.equal(R.avaliarBracada(elos([[0, 'milho'], [1, 'tomate']]), 'fio').pct, 2 * R.FIO_PCT);
+  assert.equal(R.avaliarBracada([{ i: 0, crop: 'milho', sorte: 'gigante' }, { i: 1, crop: 'milho', sorte: 'dourada' }]).base, 30 * 3 + 30 * 5);
+  // a carreira para de crescer em 5: monocultura sozinha não é a melhor jogada
+  const seis = R.avaliarBracada(elos([0, 1, 2, 3, 4, 9].map((i) => [i, 'alface'])));
+  assert.equal(seis.jogadas.find((j) => j.tipo === 'carreira')!.pct, R.CARREIRA_PCT[2]);
+});
+
+test('braçada: fecha pagando o bônus, carimba o livro uma vez só e guarda o recorde', () => {
+  const s = sitio();
+  s.moedas = 0;
+  s.xp = 0;
+  s.mao = [];
+  const dobro = R.jogadaDoDia(s.sorte, R.chaveDoDia(VERAO));
+  const traco = elos([[0, 'milho'], [1, 'milho'], [2, 'milho'], [7, 'tomate'], [12, 'alface']]);
+  const a = R.avaliarBracada(traco, dobro);
+  const r = R.fecharBracada(s, traco, VERAO);
+  assert.ok(r.ok);
+  assert.equal(r.moedas, Math.round((a.base * a.pct) / 100));
+  assert.equal(r.xp, 2);
+  // primeira vez: fio de 3 e de 5, carreira e sortida entram no livro e pagam
+  assert.deepEqual(r.marcos.map((m) => m.id), ['fio3', 'fio5', 'car3', 'sor3']);
+  assert.equal(s.moedas, r.moedas + 20 + 60 + 40 + 50);
+  assert.deepEqual(s.jog.m, ['fio3', 'fio5', 'car3', 'sor3']);
+  assert.equal(s.jog.rec[0], 5);
+  assert.equal(r.recorde, false);
+  // de novo: paga o bônus, não o livro
+  const antes = s.moedas;
+  const r2 = R.fecharBracada(s, traco, VERAO);
+  assert.ok(r2.ok && r2.marcos.length === 0);
+  assert.equal(s.moedas, antes + r.moedas);
+  // traço que não está colado, repetido ou de uma planta só não fecha
+  assert.equal(R.fecharBracada(s, elos([[0, 'milho'], [2, 'milho']]), VERAO).ok, false);
+  assert.equal(R.fecharBracada(s, elos([[0, 'milho'], [1, 'milho'], [0, 'milho']]), VERAO).ok, false);
+  assert.equal(R.fecharBracada(s, elos([[0, 'milho']]), VERAO).ok, false);
+  // um traço mais comprido é recorde
+  const maior = R.fecharBracada(s, elos([0, 1, 2, 3, 4, 9].map((i) => [i, 'milho'])), VERAO);
+  assert.ok(maior.ok && maior.recorde);
+});
+
+test('braçada: o capricho enche a prenda, três por dia, e a escolha dá uma carta', () => {
+  const s = sitio();
+  s.mao = [];
+  // a roça inteira num traço em zigue-zague
+  const cobra = Array.from({ length: 25 }, (_, k) => {
+    const r = Math.floor(k / 5);
+    return r * 5 + (r % 2 ? 4 - (k % 5) : k % 5);
+  });
+  const traco = elos(cobra.map((i) => [i, 'alface']));
+  const r = R.fecharBracada(s, traco, VERAO);
+  assert.ok(r.ok);
+  assert.ok(r.jogadas.some((j) => j.tipo === 'roca'));
+  assert.ok(r.marcos.some((m) => m.id === 'roca'));
+  assert.ok(r.pontos >= R.PRENDAS[0]);
+  assert.ok(r.prenda);
+  assert.equal(s.jog.esc?.length, 3);
+  assert.equal(new Set(s.jog.esc).size, 3);
+  assert.equal(s.jog.pr, 1);
+  // com uma prenda esperando, a próxima não abre
+  const r2 = R.fecharBracada(s, traco, VERAO);
+  assert.ok(r2.ok && !r2.prenda);
+  const carta = s.jog.esc![1];
+  const mao = s.mao.length;
+  assert.ok(R.escolherPrenda(s, 1).ok);
+  assert.equal(s.mao.length, mao + 1);
+  assert.equal(s.mao[s.mao.length - 1], carta);
+  // os pontos guardados já abriram a segunda
+  assert.equal(s.jog.pr, 2);
+  assert.ok(s.jog.esc);
+  // no máximo três por dia; no dia seguinte a conta zera
+  R.escolherPrenda(s, 0);
+  for (let k = 0; k < 6; k++) {
+    R.fecharBracada(s, traco, VERAO);
+    if (s.jog.esc) R.escolherPrenda(s, 0);
+  }
+  assert.equal(s.jog.pr, 3);
+  assert.equal(R.metaDaPrenda(s.jog), null);
+  const amanha = R.jogadasDeHoje(s, VERAO + 86_400_000);
+  assert.equal(amanha.pr, 0);
+  assert.equal(amanha.pts, 0);
+  // o livro não some com o dia
+  assert.ok(amanha.m.includes('roca'));
+});
+
+test('braçada: conta para o guia e a tarefa do dia pelo traço mais comprido, e o save antigo ganha o livro', () => {
+  const s = R.novoSitio(VERAO);
+  s.guia = { k: R.OBJETIVOS.findIndex((o) => o.id === 'fio'), p: 0 };
+  R.fecharBracada(s, elos([[0, 'alface'], [1, 'alface'], [2, 'alface']]), VERAO);
+  assert.equal(s.guia.p, 3);
+  // um traço menor depois não desfaz
+  R.fecharBracada(s, elos([[0, 'alface'], [1, 'alface']]), VERAO);
+  assert.equal(s.guia.p, 3);
+  R.fecharBracada(s, elos([0, 1, 2, 3, 4].map((i) => [i, 'alface'])), VERAO);
+  assert.ok(R.objetivoFeito(s));
+  assert.equal(R.textoTarefa({ tipo: 'fio', alvo: 6 }), 'Emende 6 colheitas num traço só');
+
+  const velho = JSON.parse(JSON.stringify(R.novoSitio(VERAO)));
+  delete velho.jog;
+  assert.deepEqual(R.validar(velho)!.jog, R.jogadasNovas());
+  velho.jog = { m: ['fio3', 'nada'], rec: [4, 20, 'x'], pr: 9, esc: ['chuva', 'bobagem'] };
+  const v = R.validar(velho)!.jog;
+  assert.deepEqual(v.m, ['fio3']);
+  assert.deepEqual(v.rec, [0, 0, 0]);
+  assert.equal(v.pr, R.PRENDAS.length);
+  assert.equal(v.esc, null);
+});
+
+test('braçada: o que dá para emendar e o que amadurece junto', () => {
+  const s = sitio();
+  const pronta = (i: number, crop: R.CropId) => (s.plots[i] = { k: 'plantado', crop, t: VERAO - R.CROP[crop].tempo * 1000 - 1000 });
+  pronta(0, 'milho');
+  pronta(1, 'tomate');
+  pronta(7, 'alface');
+  pronta(4, 'milho');
+  assert.equal(R.emendaveis(s, 0, VERAO), 3);
+  assert.equal(R.emendaveis(s, 4, VERAO), 1);
+  assert.equal(R.emendaveis(s, 12, VERAO), 0);
+  // alface plantada agora ao lado de alface plantada agora: amadurecem juntas; ao lado de mandioca, não
+  s.plots[20] = { k: 'plantado', crop: 'alface', t: VERAO };
+  s.plots[22] = { k: 'plantado', crop: 'mandioca', t: VERAO };
+  assert.equal(R.prontasJunto(s, 21, 'alface', VERAO), 1);
 });
